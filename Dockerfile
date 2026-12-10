@@ -7,5 +7,6 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY engine /app/engine
 COPY db/migrations /app/db/migrations
 COPY config /app/config
+RUN chmod -R a+rX /app
 USER 10001:10001
 CMD ["python", "-m", "engine.api"]

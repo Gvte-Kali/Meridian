@@ -1,0 +1,12 @@
+{
+  "version": "meridian-v1",
+  "components": {
+    "profitability": {"field": "roic", "poor": 0.02, "strong": 0.20, "weight": 20},
+    "growth": {"field": "revenue_growth", "poor": -0.10, "strong": 0.15, "weight": 15},
+    "balance_sheet": {"field": "net_debt_to_ebitda", "poor": 5, "strong": 0, "weight": 15},
+    "valuation": {"field": "fair_value_upside", "poor": -0.25, "strong": 0.35, "weight": 25},
+    "momentum": {"field": "price_return_1y", "poor": -0.25, "strong": 0.30, "weight": 15},
+    "resilience": {"field": "max_drawdown", "poor": -0.65, "strong": -0.15, "weight": 10}
+  },
+  "freshness": {"price_days": 7, "fundamentals_days": 180, "valuation_days": 180}
+}

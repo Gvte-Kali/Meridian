@@ -1,0 +1,4 @@
+source,ticker,venue,currency,day,open,high,low,close,volume
+fixture,DEMO,XNAS,USD,2025-01-02,100,103,99,102,1000
+fixture,DEMO,XNAS,USD,2025-01-03,102,106,101,105,1100
+fixture,DEMO,XNAS,USD,2025-01-06,105,105,99,100,1200

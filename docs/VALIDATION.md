@@ -1,0 +1,34 @@
+# Recette Raspberry Pi 5
+
+Après lecture de la [migration](MIGRATION.md), vérifier l’architecture et l’état initial depuis le Pi :
+
+```bash
+uname -m
+docker compose version
+docker ps --filter network=meridian_net --format 'table {{.Names}}\t{{.Status}}\t{{.Ports}}'
+```
+
+Attendu : `aarch64`, Compose disponible, PostgreSQL et n8n actifs avec les mêmes volumes et ports qu’avant la migration, Engine en état `healthy`. Engine et PostgreSQL n’ont aucun port hôte publié.
+
+## Recette sur une instance isolée
+
+Sur une instance de recette fraîche ou une copie isolée de l’installation :
+
+```bash
+install -m 644 tests/fixtures/prices.csv private/imports/prices.csv
+docker compose -f compose.engine.yaml exec -T engine python - < tests/smoke_api.py
+./scripts/diagnostic.sh
+./scripts/backup.sh
+```
+
+Attendu : API et PostgreSQL prêts, requête sans jeton refusée, trois séances synthétiques, zéro changement au réimport, analyse et rapport lisibles. Vérifier les droits SQL limités et effectuer une restauration vers une autre base de recette selon [MIGRATION.md](MIGRATION.md). Pour une instance de données réelles, utiliser un CSV autorisé à la place du fichier synthétique.
+
+## Recette dans n8n
+
+- Accéder à l’éditeur par la connexion privée existante et confirmer que les workflows et credentials historiques s’ouvrent. Pour une nouvelle instance, configurer le propriétaire en local. Pour un accès distant, utiliser Tailscale Serve avec HTTPS sur le tailnet et les cookies sécurisés, ou la configuration LAN privée validée. Conserver Funnel désactivé.
+- Importer `diagnostic.json`, configurer le credential puis lancer le déclencheur manuel. Attendu : `{"status":"ready"}`. Vérifier qu’un mauvais jeton renvoie HTTP 401.
+- Importer `import-prices.json`, configurer le même credential et exécuter manuellement deux fois. Attendu : CSV accepté lors de la première exécution, `changed: 0` lors de la seconde à contenu identique.
+- Importer `reports.json`, vérifier les trois heures Europe/Paris. Consulter l’exécution après chaque échéance activée.
+- Si l’export Sheets est souhaité, suivre [AUTOMATION.md](AUTOMATION.md) avec un onglet dédié et vérifier le remplacement des lignes après deux exécutions.
+
+Pour Alpha Vantage, essayer une seule cotation avec une clé gratuite et vérifier la source, le MIC, la devise et la fraîcheur avant élargissement.
