@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const { chromium } = createRequire(import.meta.url)("playwright");
 
@@ -17,6 +18,7 @@ const portfolio = "Recette " + ticker;
 const errors = [];
 try {
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url + "/watchlist");
   await page.getByRole("heading", { name: /Premier démarrage|Connexion/ }).waitFor();
@@ -55,13 +57,13 @@ try {
   await page.getByRole("link", { name: "Portefeuilles", exact: true }).click();
   await page.getByLabel("Nom", { exact: true }).fill(portfolio);
   await page.getByRole("button", { name: "Créer le portefeuille" }).click();
-  await page.getByLabel("Portefeuille", { exact: true }).selectOption({ label: portfolio });
-  await page.getByLabel("Instrument", { exact: true }).selectOption({ label: ticker + " · XPAR" });
+  await page.locator('select[name=portfolio]').selectOption({ label: portfolio });
+  await page.locator('select[name=instrument]').selectOption({ label: ticker + " · XPAR" });
   await page.getByLabel("Quantité").fill("1.5");
   await page.getByLabel("Prix unitaire ou dividende brut total").fill("10");
   await page.getByRole("button", { name: "Enregistrer l’opération" }).click();
   await page.getByRole("heading", { name: portfolio + " · PEA" }).waitFor();
-  const result = page.getByRole("row").filter({ hasText: ticker });
+  const result = page.getByRole("row").filter({ hasText: ticker }).first();
   assert.match(await result.innerText(), /18,00/);
 
   for (const pageName of ["compare", "providers", "automation", "reports", "system", "demo"]) {
@@ -71,6 +73,55 @@ try {
   await page.goto(url + "/reports");
   await page.getByRole("button", { name: "Générer le rapport" }).click();
   await page.getByText("Matin ·").waitFor();
+  await page.goto(url + "/trade-republic");
+  const [header, ...entries] = readFileSync(new URL("fixtures/trade_republic_fr.csv", import.meta.url), "utf8").trimEnd().split("\n");
+  const alias = "Synthese " + ticker;
+  async function preview(records) {
+    await page.getByLabel("Alias privé du compte").fill(alias);
+    await page.getByLabel("CSV Trade Republic").setInputFiles({
+      name: "test-tr.csv", mimeType: "text/csv", buffer: Buffer.from([header, ...records].join("\n")),
+    });
+    await page.getByRole("button", { name: "Prévisualiser le relevé" }).click();
+    await page.getByRole("heading", { name: "Aperçu de l’import" }).waitFor();
+    assert(!(await page.locator("main").innerText()).includes("PRIVATE-FAKE"));
+  }
+  async function validate() {
+    await page.getByRole("button", { name: "Valider l’import" }).click();
+    await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
+    await page.getByRole("heading", { name: "Couverture de l’historique" }).waitFor();
+  }
+  await preview([entries[0], entries[1], entries[3], entries[4], entries[5]]);
+  await validate();
+  assert.match(await page.locator("main").innerText(), /0\.6234567891/);
+  await preview(entries.slice(2));
+  assert.match(await page.locator("main").innerText(), /3 déjà enregistrée/);
+  await validate();
+  assert.match(await page.locator("main").innerText(), /13\.96/);
+  await preview(entries);
+  assert.match(await page.locator("main").innerText(), /10 déjà enregistrée/);
+  await validate();
+  const batches = page.locator(".activity").filter({ hasText: alias });
+  assert.equal(await batches.count(), 3);
+  page.once("dialog", dialog => dialog.accept());
+  await batches.first().getByRole("button", { name: "Annuler l’import" }).click();
+  await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
+  assert.match(await page.locator("main").innerText(), /13\.96/);
+  await preview([entries[0].replace('"59.05"', '"59.06"')]);
+  assert.match(await page.locator("main").innerText(), /1 conflit/);
+  assert.equal(await page.getByRole("button", { name: "Valider l’import" }).count(), 0);
+  page.once("dialog", dialog => dialog.accept());
+  await page.locator(".activity").filter({ hasText: alias }).last().getByRole("button", { name: "Annuler l’import" }).click();
+  await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
+  assert.match(await page.locator("main").innerText(), /Acquisitions manquantes/);
+  await page.goto(url + "/backup");
+  await page.locator('[name="password"]').fill("synthetic-browser-archive-password");
+  await page.locator('[name="confirmation"]').fill("synthetic-browser-archive-password");
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Télécharger l’archive" }).click();
+  const download = await downloadPromise;
+  const encrypted = readFileSync(await download.path());
+  assert.equal(encrypted.subarray(0,8).toString(), "MERIDIAN");
+  assert(!encrypted.includes(Buffer.from(alias)));
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url + "/dashboard");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
@@ -78,7 +129,7 @@ try {
   await page.goto(url + "/portfolios");
   await page.getByRole("heading", { name: "Connexion" }).waitFor();
   assert.deepEqual(errors, []);
-  console.log("Chromium : création du compte, import, analyse, portefeuille, pages, rapport, mobile et logout.");
+  console.log("Chromium : création du compte, import, analyse, portefeuille, pages, rapport, Trade Republic avec chevauchement et annulation, mobile et logout.");
 } finally {
   await browser.close();
 }

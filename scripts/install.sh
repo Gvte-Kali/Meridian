@@ -1,7 +1,7 @@
 #!/usr/bin/bash
 source "$(dirname -- "$0")/common.sh"
 umask 077
-for program in docker git openssl flock; do
+for program in docker git flock; do
     command -v "$program" >/dev/null || { echo "Prérequis absent : $program" >&2; exit 1; }
 done
 case "$(uname -m)" in x86_64|aarch64|arm64) ;; *) echo "Architecture non prise en charge." >&2; exit 1 ;; esac
@@ -40,33 +40,10 @@ case "${1:-}" in
         exit 2
         ;;
 esac
-if [[ ! -e .env ]]; then
-    (
-        set -o noclobber
-        while IFS= read -r line; do
-            case "$line" in
-                POSTGRES_PASSWORD=|N8N_DB_PASSWORD=|N8N_ENCRYPTION_KEY=|ENGINE_DB_PASSWORD=|ENGINE_API_TOKEN=)
-                    printf '%s%s\n' "$line" "$(openssl rand -hex 32)" ;;
-                *) printf '%s\n' "$line" ;;
-            esac
-        done < .env.example > .env
-    )
-fi
-# Upgrade a phase-1 environment without replacing its existing values.
-for key in WEB_ENGINE_TOKEN WEB_SETUP_CODE MERIDIAN_MASTER_KEY; do
-    if ! grep -Eq "^$key=.+" .env; then
-        if [[ $key == MERIDIAN_MASTER_KEY ]]; then
-            value=$(openssl rand -base64 32 | tr '+/' '-_')
-        else
-            value=$(openssl rand -hex 32)
-        fi
-        if grep -q "^$key=" .env; then
-            sed -i "s|^$key=.*|$key=$value|" .env
-        else
-            printf '\n%s=%s\n' "$key" "$value" >> .env
-        fi
-    fi
-done
+docker run --rm --user "$(id -u):$(id -g)" \
+    --mount "type=bind,source=$PWD,target=/checkout" \
+    python:3.12.12-slim-bookworm@sha256:593bd06efe90efa80dc4eee3948be7c0fde4134606dd40d8dd8dbcade98e669c \
+    python /checkout/engine/bootstrap.py --profile "${MERIDIAN_PROFILE:-server}"
 case "$1" in
     --fresh) "${base[@]}" up -d --wait ;;
 esac

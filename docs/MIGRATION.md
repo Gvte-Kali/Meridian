@@ -1,6 +1,6 @@
 # Adopter le dépôt sur le Raspberry Pi
 
-Cette procédure suppose que le Compose historique fonctionne déjà dans `/opt/meridian` et que la PR a été relue puis intégrée sur `main`. Les deux projets Compose partageront `meridian_net`. Le nouveau projet `meridian-engine` ajoute uniquement l’Engine.
+Cette procédure suppose que le Compose historique fonctionne déjà dans `/opt/meridian` et que la PR a été relue puis intégrée sur `main`. Les deux projets Compose partageront `meridian_net`. Le nouveau projet `meridian-engine` ajoute l’Engine et Meridian Web. PostgreSQL et n8n conservent leurs conteneurs et leurs volumes.
 
 1. Identifier le fichier Compose réellement chargé et les montages avec `docker compose ls`, `docker network inspect meridian_net` et `docker inspect --format '{{json .Mounts}}' meridian-db meridian-n8n`. Comparer les noms aux valeurs d’`AGENTS.md`. Depuis `/opt/meridian`, relever `git status --short` et conserver l’historique local.
 2. Configurer l’accès GitHub en lecture seule sur le Pi, puis créer un checkout voisin et contrôler son origine.
@@ -21,8 +21,8 @@ Cette procédure suppose que le Compose historique fonctionne déjà dans `/opt/
    ./scripts/diagnostic.sh
    ```
 
-   Entrer le mot de passe de `meridian_admin` **dans l'invite**. Le nouveau `.env` généré fournit `ENGINE_DB_PASSWORD` et `ENGINE_API_TOKEN`. Les noms historiques `meridian-db` et `meridian` sont les valeurs par défaut. Si l’administrateur local utilise un autre rôle, lancer le script avec `PGUSER` défini. L’application utilise le rôle dédié `meridian_engine` et le schéma `meridian`. Si un schéma ou un rôle de ce nom existe déjà pour une autre application, interrompre la migration avant exécution et comparer les objets. La migration applique ses changements dans une transaction et sérialise les exécutions.
-5. Suivre la [recette](VALIDATION.md). Pour une version ultérieure, lancer `./scripts/update.sh` depuis `/opt/meridian-engine` après relecture de la version et sauvegarde. Ce checkout suit l’historique GitHub. Le checkout historique reste utilisable pour les services de base.
+   Entrer le mot de passe de `meridian_admin` **dans l'invite**. Le nouveau `.env` fournit les identifiants Engine, le jeton interne Web, le code d’installation et `MERIDIAN_MASTER_KEY`. Conserver cette clé avec les secrets de reprise. Elle protège les clés de fournisseurs et de n8n stockées dans PostgreSQL. Les noms historiques `meridian-db` et `meridian` sont les valeurs par défaut. Si l’administrateur local utilise un autre rôle, lancer le script avec `PGUSER` défini. L’application utilise le rôle dédié `meridian_engine` et le schéma `meridian`. Si un schéma ou un rôle de ce nom existe déjà pour une autre application, interrompre la migration avant exécution et comparer les objets. La migration applique ses changements dans une transaction et sérialise les exécutions.
+5. Afficher le code local avec `./scripts/setup-code.sh`, créer le compte administrateur dans Meridian Web puis suivre la [recette](VALIDATION.md). Pour une version ultérieure, lancer `./scripts/update.sh` depuis `/opt/meridian-engine` après relecture de la version et sauvegarde. Ce checkout suit l’historique GitHub. Le checkout historique reste utilisable pour les services de base.
 
 ## Retour arrière
 
@@ -37,3 +37,5 @@ Sur une **instance de recette isolée** utilisant la même version PostgreSQL :
 ```
 
 Le script crée une nouvelle base et échoue si le nom existe. Il restaure les données sans modifier les ACL et propriétaires globaux de l’instance de recette. Une erreur laisse une base de recette vide à inspecter. Contrôler ensuite les tables et les comptages attendus avec `psql`. En reprise réelle, rétablir les rôles, permissions, volume n8n et sa clé de chiffrement avant le démarrage des services.
+
+Pour une migration vers une autre machine, utiliser l’[archive Web Meridian](BACKUP.md) et la [restauration d’amorçage](RESTORE.md). Reprendre en parallèle l’état n8n via ses sauvegardes opérateur avant de réactiver les intégrations.

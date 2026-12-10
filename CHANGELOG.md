@@ -9,3 +9,13 @@
 - Workflows n8n pour diagnostic, import horaire, trois rapports et un snapshot Sheets.
 - Scripts d’installation et d’administration, sauvegarde et restauration en base de recette, fixtures et tests hors ligne.
 - Calculs JSON locaux pour ratios fondamentaux, valorisation DCF et par multiples, score versionné et backtest exploratoire mono-cotation.
+
+## 0.2.0 · Meridian Web et Trade Republic
+
+- Ajout du conteneur Web, de l’administration protégée, des graphiques et des portefeuilles manuels.
+- Ajout du coffre chiffré, des quotas et de la collecte périodique Alpha Vantage. Les workflows n8n peuvent être consultés et activés via l’API Community configurée.
+- Publication de rapports structurés en base et d’un export Sheets facultatif des données de couverture.
+- Import natif Trade Republic FR avec prévisualisation, validation transactionnelle, annulation préservant les chevauchements, positions et flux par compte.
+- Les données du relevé restent dans PostgreSQL après élimination des descriptions et coordonnées de tiers. Les exports de couverture contiennent uniquement des dates et un nombre d’opérations.
+- Bootstrap de configuration portable, installateur PowerShell, profils Server et Desktop et limites de ressources Docker configurables.
+- Archives Meridian v1 chiffrées, exports sélectifs et restauration d’amorçage sur base vierge après vérification.

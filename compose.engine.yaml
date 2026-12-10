@@ -4,13 +4,16 @@ services:
     build:
       context: .
       target: engine
-    restart: unless-stopped
+    restart: "${MERIDIAN_RESTART:-unless-stopped}"
+    mem_limit: ${MERIDIAN_ENGINE_MEMORY:-512m}
+    cpus: ${MERIDIAN_ENGINE_CPUS:-2.0}
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     environment:
       NO_PROXY: localhost,127.0.0.1,engine,db,meridian-db
       no_proxy: localhost,127.0.0.1,engine,db,meridian-db
+      MERIDIAN_PROFILE: ${MERIDIAN_PROFILE:-server}
       PGHOST: ${ENGINE_DB_HOST:-meridian-db}
       PGDATABASE: ${POSTGRES_DB:-meridian}
       PGUSER: meridian_engine
@@ -36,12 +39,14 @@ services:
     depends_on:
       engine:
         condition: service_healthy
-    restart: unless-stopped
+    restart: "${MERIDIAN_RESTART:-unless-stopped}"
+    mem_limit: ${MERIDIAN_WEB_MEMORY:-256m}
+    cpus: ${MERIDIAN_WEB_CPUS:-1.0}
     read_only: true
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     tmpfs:
-      - /tmp:size=16m,mode=1777
+      - /tmp:size=32m,mode=1777
     environment:
       ENGINE_URL: http://engine:8765
       WEB_ENGINE_TOKEN: ${WEB_ENGINE_TOKEN:?WEB_ENGINE_TOKEN required}

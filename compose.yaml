@@ -3,8 +3,9 @@ services:
   db:
     image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     container_name: meridian-db
-    restart: unless-stopped
-    mem_limit: 1g
+    restart: "${MERIDIAN_RESTART:-unless-stopped}"
+    mem_limit: ${MERIDIAN_DB_MEMORY:-1g}
+    cpus: ${MERIDIAN_DB_CPUS:-2.0}
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-meridian}
       POSTGRES_USER: ${POSTGRES_USER:-meridian_admin}
@@ -23,8 +24,9 @@ services:
   n8n:
     image: docker.n8n.io/n8nio/n8n:3.5.6@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03
     container_name: meridian-n8n
-    restart: unless-stopped
-    mem_limit: 1536m
+    restart: "${MERIDIAN_RESTART:-unless-stopped}"
+    mem_limit: ${MERIDIAN_N8N_MEMORY:-1536m}
+    cpus: ${MERIDIAN_N8N_CPUS:-2.0}
     depends_on:
       db:
         condition: service_healthy
@@ -43,7 +45,7 @@ services:
       WEBHOOK_URL: ${N8N_BASE_URL:-http://localhost:5678}
       N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
     ports:
-      - "${N8N_BIND_IP:-127.0.0.1}:5678:5678"
+      - "${N8N_BIND_IP:-127.0.0.1}:${N8N_PORT:-5678}:5678"
     volumes:
       - n8n_data:/home/node/.n8n
     networks: [meridian]

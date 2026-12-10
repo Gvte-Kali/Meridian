@@ -18,13 +18,16 @@
 {% else %}<p class="empty">Aucun cours disponible pour cette cotation.</p>{% endif %}
 {% endmacro %}
 {% macro flash() %}{% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}{% endmacro %}
-{% if page in ('login','setup') %}
+{% if page in ('login','setup','restore') %}
 <main class="auth">
   <div class="brand"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>Investment Intelligence</small></span></div>
   <section class="panel">
     <h1>{{ title }}</h1>
     {% if page == 'setup' %}<p>Créez le compte administrateur avec le code de premier démarrage généré sur votre serveur.</p>{% endif %}
     {{ flash() }}
+    {% if page == 'restore' %}
+    {% include 'restore.html' %}
+    {% else %}
     <form method="post" action="/{{ page }}" class="stack">
       {{ csrf_field() }}
       {% if page == 'setup' %}<label>Code d’installation<input name="code" type="password" maxlength="128" required autocomplete="off"></label>{% endif %}
@@ -32,6 +35,8 @@
       <label>Mot de passe<input name="password" type="password" minlength="{{ 12 if page == 'setup' else 1 }}" maxlength="128" required autocomplete="{{ 'new-password' if page == 'setup' else 'current-password' }}"></label>
       <button>{{ 'Créer le compte' if page == 'setup' else 'Se connecter' }}</button>
     </form>
+    {% if page == 'setup' %}<p><a href="/restore">Restaurer une archive Meridian</a></p>{% endif %}
+    {% endif %}
   </section>
 </main>
 {% else %}
@@ -40,7 +45,7 @@
     <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>Investment Intelligence</small></span></a>
     <nav aria-label="Navigation principale">
       {% for route, label in nav.items() %}
-      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙')[loop.index0] }}</span>{{ label }}</a>
+      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩')[loop.index0] }}</span>{{ label }}</a>
       {% endfor %}
     </nav>
     <form method="post" action="/action/logout" class="logout">{{ csrf_field() }}<button class="ghost">Se déconnecter</button></form>

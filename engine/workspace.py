@@ -1,4 +1,5 @@
 """Financial workspace endpoints used by Meridian Web."""
+import base64
 import csv
 from datetime import date, datetime
 from io import StringIO
@@ -14,7 +15,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from . import alpha_vantage, n8n, portfolio, tr_repository, web_auth
+from . import alpha_vantage, archive, n8n, portfolio, tr_repository, web_auth
 from .analytics import analyze
 from .provider import IDENTITY, import_prices
 from .scoring import score
@@ -329,7 +330,40 @@ def view(conn, path, query):
     raise LookupError
 
 
+def archive_export(data):
+    password = data.get("password")
+    if password != data.get("confirmation"):
+        raise ValueError("Les mots de passe d’archive diffèrent.")
+    group = data.get("group")
+    if not isinstance(group,str):
+        raise ValueError("Type d’export inconnu.")
+    with psycopg.connect() as conn:
+        document = archive.gather(conn, group, setting, vault())
+    encrypted = archive.encode(document,password)
+    return 200, {"archive": base64.b64encode(encrypted).decode()}
+
+
+def bootstrap_restore(conn, path, data):
+    if web_auth.configured(conn) or not archive.bootstrap_code(data.get("code")):
+        return 403, {"error":"Accès à la restauration d’amorçage refusé."}
+    document, fingerprint = archive.decode_input(data)
+    if path == "restore-preview":
+        return 200, {
+            "metadata":document["metadata"],
+            "counts":{table:len(rows) for table,rows in document["tables"].items()},
+            "digest":fingerprint,
+        }
+    if data.get("confirmed") != "yes" or data.get("digest") != fingerprint:
+        raise ValueError("Validez d’abord l’aperçu de ce fichier.")
+    archive.restore(conn,document,set_setting,vault())
+    return 200, {}
+
+
 def mutate(conn, path, data):
+    if path in ("restore-preview","restore-apply"):
+        return bootstrap_restore(conn,path,data)
+    if path == "archive-export":
+        return archive_export(data)
     if path in ("setup", "login"):
         conn.execute("SELECT pg_advisory_xact_lock(706831023)")
         conn.execute("DELETE FROM meridian.login_attempt WHERE attempted_at < now() - interval '15 minutes'")
@@ -447,7 +481,7 @@ def dispatch(handler, target, method):
         return
     try:
         data = handler.json_body() if method == "POST" else {}
-        if method == "POST" and path in ("setup", "login"):
+        if method == "POST" and path in ("setup", "login", "restore-preview", "restore-apply"):
             public = True
         else:
             public = method == "GET" and path == "status"

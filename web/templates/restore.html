@@ -1,0 +1,19 @@
+<p>Restauration Meridian sur une base vierge. Les identifiants locaux de l’hôte et le chiffrement n8n restent ceux de la destination.</p>
+{% if data.digest %}
+<h2>Contenu vérifié · {{ data.metadata.group }}</h2>
+<p>Version {{ data.metadata.version }} · schéma {{ data.metadata.schema }}</p>
+<dl class="metrics">{% for name,count in data.counts.items() %}<dt>{{ name }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+{% endif %}
+<form method="post" action="/restore" enctype="multipart/form-data" class="stack">
+{{ csrf_field() }}
+<input type="hidden" name="intent" value="{{ 'apply' if data.digest else 'preview' }}">
+{% if data.digest %}
+<input type="hidden" name="digest" value="{{ data.digest }}">
+<label class="checkbox"><input type="checkbox" name="confirmed" value="yes" required>Restaurer ce contenu sur cette instance vierge.</label>
+{% endif %}
+<label>Archive chiffrée<input type="file" name="file" accept=".meridian" required></label>
+<label>Mot de passe de l’archive<input type="password" name="password" minlength="12" maxlength="128" required autocomplete="off"></label>
+<label>Code d’installation local<input type="password" name="code" maxlength="128" required autocomplete="off"></label>
+<button>{{ 'Restaurer' if data.digest else 'Vérifier l’archive' }}</button>
+</form>
+<p><a href="/setup">Retour au premier démarrage</a></p>

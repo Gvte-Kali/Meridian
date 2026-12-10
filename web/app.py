@@ -1,4 +1,5 @@
 """Render Meridian from the container-side Engine API."""
+import base64
 from datetime import date
 import csv
 import hmac
@@ -21,10 +22,11 @@ ROOT = Path(__file__).parent
 PAGES = {
     "dashboard": "Tableau de bord", "watchlist": "Watchlist", "portfolios": "Portefeuilles",
     "trade-republic": "Trade Republic", "compare": "Comparateur", "providers": "Fournisseurs", "automation": "Automatisation",
-    "reports": "Rapports", "system": "Système",
+    "reports": "Rapports", "system": "Système", "backup": "Sauvegarde",
 }
 FILES_LIMIT = 4 * 1024**2
-FORM_LIMIT = FILES_LIMIT + 64 * 1024
+ARCHIVE_LIMIT = 8 * 1024**2
+FORM_LIMIT = ARCHIVE_LIMIT + 64 * 1024
 ACTIONS = {
     "instruments": "watchlist", "toggle": "watchlist", "remove": "watchlist",
     "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "portfolio-import": "portfolios",
@@ -33,7 +35,7 @@ ACTIONS = {
     "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",
 }
 TITLES = {**PAGES, "instrument": "Fiche instrument", "setup": "Premier démarrage",
-          "login": "Connexion", "demo": "Démonstration"}
+          "login": "Connexion", "demo": "Démonstration", "restore": "Restaurer Meridian"}
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 templates = Jinja2Templates(directory=ROOT / "templates")
@@ -95,7 +97,7 @@ async def protections(request, call_next):
     )
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
-    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Cache-Control"] = "no-store"
     if secure:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
@@ -137,6 +139,44 @@ def redirect(page):
     return RedirectResponse("/" + page, status_code=303)
 
 
+@app.get("/restore")
+def restore_view(request: Request):
+    try:
+        if login_or_setup(request) != "setup":
+            return redirect("login")
+        return browser_context(request,"restore")
+    except EngineError as exc:
+        return browser_context(request,"restore",message=str(exc),status=exc.status)
+
+
+@app.post("/restore")
+async def restore_submit(request: Request):
+    try:
+        data = await form_data(request)
+        action = "restore-apply" if data.get("intent") == "apply" else "restore-preview"
+        result = await run_in_threadpool(engine,action,"",data)
+        if action == "restore-apply":
+            return redirect("login")
+        return browser_context(request,"restore",data=result)
+    except EngineError as exc:
+        return browser_context(request,"restore",message=str(exc),status=exc.status)
+
+
+@app.post("/backup")
+async def backup_export(request: Request):
+    try:
+        token = await run_in_threadpool(current_session,request)
+        if not token:
+            return redirect("login")
+        data = await form_data(request)
+        result = await run_in_threadpool(engine,"archive-export",token,data)
+        return Response(base64.b64decode(result["archive"]), media_type="application/octet-stream", headers={
+            "Content-Disposition": f'attachment; filename="meridian-{date.today()}.meridian"',
+        })
+    except EngineError as exc:
+        return browser_context(request,"backup",message=str(exc),status=exc.status)
+
+
 @app.get("/healthz")
 def health():
     return {"status": "ok"}
@@ -171,6 +211,14 @@ async def form_data(request):
         raise EngineError(403, "Formulaire expiré. Rechargez la page.")
     values = {key: value for key, value in form.items() if isinstance(value, str) and key != "csrf"}
     try:
+        if request.url.path == "/restore":
+            upload = form.get("file")
+            if upload is None or isinstance(upload,str):
+                raise EngineError(422,"Sélectionnez une archive Meridian.")
+            raw = await upload.read(ARCHIVE_LIMIT+1)
+            if len(raw) > ARCHIVE_LIMIT:
+                raise EngineError(413,"Archive limitée à 8 Mio.")
+            values["archive"] = base64.b64encode(raw).decode()
         if request.url.path in ("/action/import", "/action/portfolio-import", "/action/tr-preview"):
             upload = form.get("file")
             if upload is None or isinstance(upload, str):
@@ -239,6 +287,8 @@ def page_data(request, page, token):
         return {"version": "0.2.0", "engine": True, "online": n8n_online()}
     if page == "demo":
         return json.loads((ROOT / "demo.json").read_text())
+    if page == "backup":
+        return {}
     if page in PAGES:
         result = engine(page, token)
         if page == "dashboard":

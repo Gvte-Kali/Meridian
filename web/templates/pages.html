@@ -189,6 +189,15 @@
 <form method="post" action="/action/report" class="row-actions">{{ csrf_field() }}<label>Édition<select name="edition"><option value="morning">Matin</option><option value="midday">Après-midi</option><option value="closing">Soir</option></select></label><button>Générer le rapport</button></form>
 {% for item in data.get('reports',[]) %}<div class="activity"><div>{{ {'morning':'Matin','midday':'Après-midi','closing':'Soir'}.get(item.edition,item.edition) }} · {{ item.generated_at[:16]|replace('T',' ') }}<small>{{ item.listing_count }} cotation(s) avec prix · dernière séance {{ item.latest_price_day or '—' }}</small></div></div>{% else %}<p class="empty">Aucun rapport archivé.</p>{% endfor %}</section>
 
+{% elif page == 'backup' %}
+<section class="panel"><h2>Exporter une archive chiffrée</h2>
+<p>L’archive Web Meridian comprend les données et le compte Meridian ainsi que les clés externes sélectionnées. Les workflows, credentials et volumes n8n nécessitent une sauvegarde séparée. Limite de 8 Mio.</p>
+<form method="post" action="/backup" class="stack">{{ csrf_field() }}
+<label>Contenu<select name="group"><option value="meridian">Application Meridian</option><option value="market">Données de marché</option><option value="portfolios">Portefeuilles et Trade Republic</option><option value="watchlist">Watchlist</option></select></label>
+<div class="fields"><label>Mot de passe<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
+<label>Confirmer le mot de passe<input name="confirmation" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label></div>
+<button>Télécharger l’archive</button></form>
+<p>Conservez le mot de passe hors de l’archive. Il est indispensable à la récupération.</p></section>
 {% elif page == 'system' %}
 <section class="panel"><h2>État des services</h2><dl class="metrics"><dt>Version Web</dt><dd>{{ data.version }}</dd><dt>Meridian Web</dt><dd>Disponible</dd><dt>Engine et PostgreSQL</dt><dd>{{ 'Disponibles' if data.engine else 'Indisponibles' }}</dd><dt>n8n</dt><dd>{{ 'Disponible' if data.online else 'Non joignable' }}</dd></dl></section>
 <section class="panel"><h2>Documentation et sauvegardes</h2><p>Les scripts de sauvegarde et de restauration s’exécutent depuis le serveur.</p><a href="https://github.com/Gvte-Kali/Meridian/blob/codex/meridian-mvp/docs/USER_GUIDE.md">Guide utilisateur et exploitation ↗</a></section>

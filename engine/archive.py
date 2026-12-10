@@ -1,0 +1,163 @@
+"""Bounded portable Meridian data archive, using authenticated encryption."""
+import base64
+from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+import os
+
+from cryptography.exceptions import InvalidTag
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from psycopg import sql
+
+MAGIC = b"MERIDIAN\x01"
+VERSION = "0.2.0"
+SCHEMA = 4
+MAX_BYTES = 8 * 1024**2
+TABLES = (
+    "web_admin", "instrument", "daily_price", "portfolio", "operation", "model_snapshot",
+    "report_archive", "activity", "tr_batch", "tr_event", "tr_batch_row",
+)
+GROUPS = {
+    "meridian": TABLES,
+    "market": ("instrument", "daily_price", "model_snapshot", "report_archive"),
+    "portfolios": ("instrument", "portfolio", "operation", "tr_batch", "tr_event", "tr_batch_row"),
+    "watchlist": ("instrument",),
+}
+IDENTITIES = {"instrument", "portfolio", "operation", "activity"}
+
+
+def derive(password, salt):
+    if not isinstance(password, str) or not 12 <= len(password) <= 128:
+        raise ValueError("Le mot de passe d’archive doit comporter 12 à 128 caractères.")
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**16, r=8, p=1, dklen=32, maxmem=128 * 1024**2)
+
+
+def encode(document, password):
+    payload = json.dumps(document, allow_nan=False, separators=(",", ":"), ensure_ascii=False).encode()
+    if len(payload) > MAX_BYTES - 64:
+        raise ValueError("L’export Web dépasse 8 Mio. Utilisez les dumps PostgreSQL de maintenance.")
+    salt, nonce = os.urandom(16), os.urandom(12)
+    header = MAGIC + salt + nonce
+    return header + AESGCM(derive(password, salt)).encrypt(nonce, payload, header)
+
+
+def decode(blob, password):
+    offset = len(MAGIC)
+    if not offset + 44 < len(blob) <= MAX_BYTES or not blob.startswith(MAGIC):
+        raise ValueError("Format d’archive Meridian non reconnu.")
+    header = blob[:offset + 28]
+    try:
+        box = AESGCM(derive(password, blob[offset:offset + 16]))
+        payload = box.decrypt(header[-12:], blob[len(header):], header)
+        document = json.loads(payload)
+    except (InvalidTag, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Mot de passe incorrect ou archive modifiée.") from exc
+    if not isinstance(document, dict) or set(document) != {"metadata","tables","settings"}:
+        raise ValueError("Manifeste invalide.")
+    manifest, tables, settings = (document[key] for key in ("metadata","tables","settings"))
+    if not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA or manifest.get("version") != VERSION:
+        raise ValueError("Version de l’archive incompatible.")
+    group = manifest.get("group")
+    if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) or set(tables) != set(GROUPS[group]):
+        raise ValueError("Composants de l’archive incohérents.")
+    try:
+        valid_tables = all(isinstance(rows,list) and all(
+            isinstance(row,str) and isinstance(json.loads(row),dict) for row in rows
+        ) for rows in tables.values())
+    except (ValueError, RecursionError):
+        valid_tables = False
+    if not valid_tables:
+        raise ValueError("Table logique invalide.")
+    if not isinstance(settings, dict) or set(settings) - {
+        "alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled"
+    } or (settings and group != "meridian"):
+        raise ValueError("Configuration d’archive invalide.")
+    if group == "meridian" and len(tables["web_admin"]) != 1:
+        raise ValueError("L’archive doit contenir exactement un compte administrateur.")
+    return document
+
+
+def gather(conn, group, read_setting, vault):
+    if group not in GROUPS:
+        raise ValueError("Type d’export inconnu.")
+    conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+    tables = {}
+    total = 0
+    for table in GROUPS[group]:
+        suffix = {
+            "daily_price": sql.SQL(" WHERE source <> 'fixture'"),
+            "tr_batch": sql.SQL(" WHERE status <> 'preview'"),
+        }.get(table, sql.SQL(""))
+        query = sql.SQL("SELECT to_jsonb(record)::text FROM meridian.{} record").format(sql.Identifier(table)) + suffix
+        tables[table] = []
+        with conn.cursor(name="archive_export") as cursor:
+            cursor.execute(query)
+            for record, in cursor:
+                total += len(record.encode())
+                if total > MAX_BYTES - 64:
+                    raise ValueError("L’export Web dépasse 8 Mio. Utilisez les dumps PostgreSQL de maintenance.")
+                # Keep PostgreSQL numerics lossless, including prices and fee amounts.
+                tables[table].append(record)
+    settings = {}
+    if group == "meridian":
+        for key in ("alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled"):
+            setting = read_setting(conn, key)
+            if setting is not None:
+                settings[key] = (vault.decrypt(setting.encode()).decode() if key.endswith("_key") else setting)
+    # Preserve the PostgreSQL JSON record text verbatim for exact numeric round-trips.
+    return {
+        "metadata": {"version": VERSION, "schema": SCHEMA, "group": group,
+                     "created_at": datetime.now(timezone.utc).isoformat()},
+        "tables": tables,
+        "settings": settings,
+    }
+
+
+def restore(conn, document, write_setting, vault):
+    if document["metadata"]["group"] != "meridian":
+        raise ValueError("Cette archive partielle est réservée à l’export.")
+    conn.execute("SELECT pg_advisory_xact_lock(706831023)")
+    for table in TABLES:
+        check = sql.SQL("SELECT EXISTS (SELECT FROM meridian.{})").format(sql.Identifier(table))
+        if conn.execute(check).fetchone()[0]:
+            raise ValueError("La restauration Web est réservée à une installation vierge.")
+    for table in TABLES:
+        rows = document["tables"][table]
+        if not rows:
+            continue
+        name = sql.Identifier("meridian",table)
+        query = sql.SQL("""
+            INSERT INTO {} OVERRIDING SYSTEM VALUE SELECT * FROM jsonb_populate_recordset(NULL::{}, %s::jsonb)
+        """).format(name,name)
+        conn.execute(query, ("[" + ",".join(rows) + "]",))
+        if table in IDENTITIES:
+            conn.execute(sql.SQL("SELECT setval(%s::regclass, greatest(1,max(id))) FROM {}").format(name),
+                         (f"meridian.{table}_id_seq",))
+    for key, setting in document["settings"].items():
+        if key == "alpha_enabled":
+            continue
+        if key.endswith("_key"):
+            if not isinstance(setting, str) or len(setting) > 8192:
+                raise ValueError("Identifiant externe mal formé.")
+            setting = vault.encrypt(setting.encode()).decode()
+        write_setting(conn,key,setting)
+    write_setting(conn,"alpha_enabled",False)
+
+
+def decode_input(data):
+    archive = data.get("archive","")
+    if not isinstance(archive,str) or len(archive) > (MAX_BYTES * 4 // 3) + 8:
+        raise ValueError("Archive trop volumineuse.")
+    try:
+        blob = base64.b64decode(archive, validate=True)
+    except ValueError as exc:
+        raise ValueError("Archive invalide.") from exc
+    fingerprint = hashlib.sha256(blob).hexdigest()
+    document = decode(blob, data.get("password"))
+    return document, fingerprint
+
+
+def bootstrap_code(value):
+    expected = os.environ.get("WEB_SETUP_CODE","")
+    return isinstance(value,str) and bool(expected) and hmac.compare_digest(value.encode(),expected.encode())

@@ -11,3 +11,7 @@ Le workflow de rapports appelle l’Engine à 08h00, 15h00 et 22h30 Europe/Paris
 3. Exécuter manuellement. Vérifier les six colonnes `source`, `ticker`, `venue`, `currency`, `as_of`, `observations`. Le nombre de lignes doit correspondre à la réponse `/v1/listings`, plus l’en-tête. Le remplacement des anciennes lignes s’effectue par une unique requête Google Sheets `batchUpdate`.
 
 Le périmètre actuel couvre l’inventaire et la fraîcheur des cours. Les tableaux de portefeuille PEA/CTO, signaux, valorisations et alertes nécessitent les modèles et les données correspondantes. PostgreSQL reste la source de vérité.
+
+## Couverture Trade Republic
+
+`sheets-tr-coverage.json` suit la configuration Sheets ci-dessus avec son propre onglet. Le workflow appelle `/v1/trade-republic-summary` et exporte uniquement les colonnes `active_events`, `from`, `to`. Les rapports JSON incluent le même objet `trade_republic`. L’import de relevés reste dans Meridian Web.

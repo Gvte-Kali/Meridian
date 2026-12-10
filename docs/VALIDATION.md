@@ -32,3 +32,9 @@ Attendu : API et PostgreSQL prêts, requête sans jeton refusée, trois séances
 - Si l’export Sheets est souhaité, suivre [AUTOMATION.md](AUTOMATION.md) avec un onglet dédié et vérifier le remplacement des lignes après deux exécutions.
 
 Pour Alpha Vantage, essayer une seule cotation avec une clé gratuite et vérifier la source, le MIC, la devise et la fraîcheur avant élargissement.
+
+## Meridian Web et Trade Republic
+
+Après migration, lancer `./scripts/setup-code.sh` et ouvrir Meridian Web sur le port configuré. Créer le compte, ajouter une cotation vérifiée, importer le CSV de recette sur une instance isolée et ouvrir sa fiche. Créer un portefeuille PEA ou CTO et enregistrer un achat fractionnaire. Vérifier la déconnexion et le blocage des pages authentifiées.
+
+Dans **Trade Republic**, importer `tests/fixtures/trade_republic_fr.csv` sous un alias de recette, vérifier l’aperçu puis valider. Attendu : dix opérations, comptes DEFAULT et PEA séparés, un transfert interne rapproché, frais et taxes visibles. Réimporter le même fichier sous le même alias. Les dix UUID doivent être reconnus et la couverture inchangée. Annuler l’un des imports. L’autre garde les opérations actives. Vérifier l’agrégat exporté depuis un rapport. L’essai réel s’effectue uniquement sur le serveur privé avec un autre alias.
