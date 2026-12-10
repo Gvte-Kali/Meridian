@@ -5,15 +5,15 @@ from io import StringIO
 import json
 import logging
 import os
-from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from threading import Event, Thread
 from urllib.parse import parse_qs, urlsplit
-from zoneinfo import ZoneInfo
 
 import psycopg
 
 from .analytics import analyze, compare
+from . import scheduler, workspace
 from .provider import IDENTITY, import_prices
 
 IMPORT_FILE = Path("/imports/prices.csv")
@@ -38,15 +38,27 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def authorized(self):
+    def authorized(self, expected=None):
         token = self.headers.get("Authorization", "").encode()
-        if hmac.compare_digest(token, self.server.authorization):
+        if hmac.compare_digest(token, expected.encode() if expected else self.server.authorization):
             return True
         self.reply(401, {"error": "authorization_required"})
         return False
 
+    def json_body(self):
+        size = int(self.headers.get("Content-Length", "0"))
+        if not 0 < size <= MAX_BYTES + 1024**2:
+            raise ValueError("Taille de la requête invalide.")
+        data = json.loads(self.rfile.read(size))
+        if not isinstance(data, dict):
+            raise ValueError("Objet JSON attendu.")
+        return data
+
     def do_GET(self):
         target = urlsplit(self.path)
+        if target.path.startswith("/v1/web/"):
+            workspace.dispatch(self, target, "GET")
+            return
         if target.path == "/healthz":
             self.reply(200, {"status": "ok"})
             return
@@ -57,6 +69,8 @@ class Handler(BaseHTTPRequestHandler):
                 if target.path == "/readyz":
                     conn.execute("SELECT 1 FROM meridian.daily_price LIMIT 1")
                     self.reply(200, {"status": "ready"})
+                elif target.path == "/v1/trade-republic-summary":
+                    self.reply(200, workspace.tr_repository.reporting(conn))
                 elif target.path == "/v1/listings":
                     listings = conn.execute("""
                         SELECT source, ticker, venue, currency, max(day), count(*)
@@ -97,16 +111,9 @@ class Handler(BaseHTTPRequestHandler):
                     edition = query.get("edition", [])
                     if edition not in (["morning"], ["midday"], ["closing"]):
                         raise ValueError("Édition inconnue")
-                    latest, listing_count = conn.execute("""
-                        SELECT max(day), count(DISTINCT (source, ticker, venue, currency))
-                        FROM meridian.daily_price
-                    """).fetchone()
-                    self.reply(200, {
-                        "edition": edition[0],
-                        "generated_at": datetime.now(ZoneInfo("Europe/Paris")).isoformat(),
-                        "latest_price_day": latest.isoformat() if latest else None,
-                        "listing_count": listing_count,
-                    })
+                    payload = workspace.report(conn, edition[0])
+                    conn.commit()
+                    self.reply(200, payload)
                 else:
                     self.reply(404, {"error": "unknown_route"})
         except ValueError as exc:
@@ -116,6 +123,10 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(503, {"error": "database_unavailable"})
 
     def do_POST(self):
+        target = urlsplit(self.path)
+        if target.path.startswith("/v1/web/"):
+            workspace.dispatch(self, target, "POST")
+            return
         if not self.authorized():
             return
         if self.path != "/v1/import":
@@ -147,9 +158,14 @@ def main():
     if len(token) < 32 or not token.isascii():
         raise SystemExit("ENGINE_API_TOKEN must contain at least 32 ASCII characters")
     logging.basicConfig(level=logging.INFO)
+    stop = Event()
+    Thread(target=scheduler.run, args=(stop,), daemon=True).start()
     with ThreadingHTTPServer(("0.0.0.0", 8765), Handler) as server:
         server.authorization = f"Bearer {token}".encode()
-        server.serve_forever()
+        try:
+            server.serve_forever()
+        finally:
+            stop.set()
 
 
 if __name__ == "__main__":

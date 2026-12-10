@@ -6,3 +6,6 @@
 !db/migrations/**
 !config/
 !config/**
+!web/
+!web/**
+**/__pycache__

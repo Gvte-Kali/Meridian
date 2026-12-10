@@ -1,0 +1,111 @@
+{
+  "name": "Meridian · Couverture Trade Republic vers Sheets",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Lancer manuellement",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "id": "5caa2160-a317-54c7-93dc-6ed057456f8b"
+    },
+    {
+      "name": "Lire les cotations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8765/v1/trade-republic-summary",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "79527d0e-3a25-54d1-95f0-49994ed252a5"
+    },
+    {
+      "name": "Configurer la feuille privée",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "12d392a5-5c8d-5580-915f-d21592875cc8",
+      "parameters": {
+        "jsCode": "const spreadsheetId = '';\nconst sheetId = -1;\nif (!/^[A-Za-z0-9_-]+$/.test(spreadsheetId) || !Number.isInteger(sheetId) || sheetId < 0) {\n  throw new Error('Configurer spreadsheetId et sheetId dans ce nœud.');\n}\nconst keys = ['active_events', 'from', 'to'];\nconst report = $input.first().json;\nif (!Number.isInteger(report.active_events)) throw new Error('Couverture invalide');\nconst values = [keys, keys.map(key => report[key] ?? '')];\nreturn [{ json: {\n  spreadsheetId,\n  body: { requests: [{ updateCells: {\n    range: { sheetId, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: keys.length },\n    rows: values.map(row => ({ values: row.map(value => ({\n      userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: String(value) },\n    })) })),\n    fields: 'userEnteredValue',\n  } }] },\n} }];"
+      }
+    },
+    {
+      "name": "Remplacer les lignes de cotations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        0
+      ],
+      "id": "9f80b71b-e678-5d03-970a-f3c7afc01209",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lancer manuellement": {
+      "main": [
+        [
+          {
+            "node": "Lire les cotations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les cotations": {
+      "main": [
+        [
+          {
+            "node": "Configurer la feuille privée",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurer la feuille privée": {
+      "main": [
+        [
+          {
+            "node": "Remplacer les lignes de cotations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

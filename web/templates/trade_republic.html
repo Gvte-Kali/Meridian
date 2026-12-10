@@ -1,0 +1,50 @@
+<section class="panel">
+  <h2>Prévisualiser un relevé</h2>
+  <p>Export natif français CSV UTF-8. Utilisez le même alias pour les exports successifs du même compte, y compris lorsque le fichier contient les sections PEA et DEFAULT.</p>
+  <form method="post" action="/action/tr-preview" enctype="multipart/form-data" class="stack">
+    {{ csrf_field() }}
+    <label>Alias privé du compte<input name="account" value="{{ data.account or '' }}" maxlength="48" placeholder="Compte principal" required></label>
+    <label>CSV Trade Republic<input type="file" name="file" accept=".csv,text/csv" required></label>
+    <button>Prévisualiser le relevé</button>
+  </form>
+</section>
+{% if data.preview %}
+<section class="panel">
+  {% set preview = data.preview %}
+  <h2>Aperçu de l’import</h2>
+  <p>{{ preview.rows }} opération(s) reconnue(s) · {{ preview.known }} déjà enregistrée(s) · {{ preview.conflicts }} conflit(s) · {{ preview.issue_count }} ligne(s) à vérifier</p>
+  <p>Période du fichier : {{ preview.from or '—' }} au {{ preview.to or '—' }}.</p>
+  <dl class="metrics">{% for kind,count in preview.counts.items() %}<dt>{{ kind }}</dt><dd>{{ count }}</dd>{% endfor %}</dl>
+  <ul>{% for issue in preview.issues %}<li>Ligne {{ issue.line }} · {{ issue.reason }}</li>{% endfor %}</ul>
+  {% if preview.id %}
+  <form method="post" action="/action/tr-commit">{{ csrf_field() }}<input type="hidden" name="id" value="{{ preview.id }}"><button>Valider l’import</button></form>
+  {% else %}<p>Vérifiez les lignes signalées avant de soumettre un nouveau fichier.</p>{% endif %}
+</section>
+{% endif %}
+{% if data.accounts %}
+<section class="panel">
+  <div class="section-title"><h2>Couverture de l’historique</h2>
+  <form method="get" action="/trade-republic" class="row-actions">
+    <label>Compte<select name="account">{% for account in data.accounts %}<option {{ 'selected' if account == data.account else '' }}>{{ account }}</option>{% endfor %}</select></label>
+    <button class="ghost">Afficher</button>
+  </form></div>
+  <dl class="metrics">{% for account, dates in data.coverage.items() %}<dt>{{ account }}</dt><dd>{{ dates[0] }} → {{ dates[1] }}</dd>{% endfor %}
+  <dt>Opérations uniques actives</dt><dd>{{ data.event_count }}</dd><dt>Transferts internes rapprochés</dt><dd>{{ data.matched_pairs }}</dd></dl>
+  <p>Les quantités et flux couvrent seulement les opérations importées. Une période affichée peut contenir des lacunes. Une vente sans achat correspondant signale un historique incomplet.</p>
+</section>
+<section class="panel"><h2>Positions reconstituées</h2><div class="table-wrap">
+<table><thead><tr><th>Compte</th><th>Titre</th><th>Qté nette</th><th>Coût restant</th><th>Gain réalisé</th><th>Frais / taxes</th><th>Valorisation</th><th>Couverture</th></tr></thead><tbody>
+{% for item in data.positions %}
+<tr><td>{{ item.account_type }}</td><td>{% if item.listing_id %}<a href="/instrument?id={{ item.listing_id }}">{{ item.ticker }} · {{ item.venue }}</a><small>{{ item.isin }}</small>{% else %}<a href="/watchlist?isin={{ item.isin }}#instrument">{{ item.isin }}</a><small>Cotation à vérifier</small>{% endif %}</td><td>{{ item.quantity }}</td><td>{{ item.cost if item.cost is not none else '—' }}</td><td>{{ item.realized if item.realized is not none else '—' }}</td><td>{{ item.fees }} / {{ item.taxes }} {{ item.currency }}</td><td>{{ item.value or '—' }} {{ item.currency }}<small>{{ item.price_date or '' }}</small></td><td>{{ 'Acquisitions manquantes' if item.incomplete else ('Montants à rapprocher' if item.uncertain else 'Historique observé') }}</td></tr>
+{% else %}<tr><td colspan="8">Aucune opération sur titres dans l’historique actif.</td></tr>{% endfor %}</tbody></table>
+</div></section>
+<section class="panel"><h2>Flux de liquidités observés</h2><div class="table-wrap">
+<table><thead><tr><th>Compte</th><th>Devise</th><th>Flux déclarés</th><th>Apports identifiés</th><th>Transferts internes</th><th>Transferts à qualifier</th><th>Dépenses</th><th>Parrainage</th></tr></thead><tbody>
+{% for item in data.cash %}<tr><td>{{ item.account_type }}</td><td>{{ item.currency }}</td><td>{{ item.declared }}</td><td>{{ item.identified_deposits }}</td><td>{{ item.internal_transfers }}</td><td>{{ item.unresolved_transfers }}</td><td>{{ item.spending }}</td><td>{{ item.rewards }}</td></tr>{% endfor %}</tbody></table>
+</div><p>Le total des flux déclarés sur la période ne permet pas de déduire le solde de départ ou le solde actuel.</p></section>
+{% endif %}
+<section class="panel"><h2>Historique des imports</h2>
+{% for item in data.get('history',[]) %}<div class="activity"><div>{{ item.account }} · {{ item.rows }} opérations · {{ 'Validé' if item.status == 'committed' else 'Annulé' }}<small>{{ item.date }}</small></div>
+{% if item.status == 'committed' %}<form method="post" action="/action/tr-revert" data-confirm="Annuler cet import ? Les opérations présentes dans un autre import actif resteront visibles.">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><button class="ghost danger">Annuler l’import</button></form>{% endif %}</div>
+{% else %}<p>Aucun import validé.</p>{% endfor %}
+</section>

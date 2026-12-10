@@ -1,0 +1,341 @@
+"""Render Meridian from the container-side Engine API."""
+from datetime import date
+import csv
+import hmac
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import secrets
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlencode, urlsplit
+from urllib.request import ProxyHandler, Request as APIRequest, build_opener
+
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from starlette.concurrency import run_in_threadpool
+
+ROOT = Path(__file__).parent
+PAGES = {
+    "dashboard": "Tableau de bord", "watchlist": "Watchlist", "portfolios": "Portefeuilles",
+    "trade-republic": "Trade Republic", "compare": "Comparateur", "providers": "Fournisseurs", "automation": "Automatisation",
+    "reports": "Rapports", "system": "Système",
+}
+FILES_LIMIT = 4 * 1024**2
+FORM_LIMIT = FILES_LIMIT + 64 * 1024
+ACTIONS = {
+    "instruments": "watchlist", "toggle": "watchlist", "remove": "watchlist",
+    "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "portfolio-import": "portfolios",
+    "providers": "providers", "collect": "providers", "logout": "login",
+    "tr-preview": "trade-republic", "tr-commit": "trade-republic", "tr-revert": "trade-republic",
+    "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",
+}
+TITLES = {**PAGES, "instrument": "Fiche instrument", "setup": "Premier démarrage",
+          "login": "Connexion", "demo": "Démonstration"}
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+templates = Jinja2Templates(directory=ROOT / "templates")
+secure = os.environ.get("WEB_SECURE_COOKIE", "false") == "true"
+session_cookie = "__Host-meridian_session" if secure else "meridian_session"
+csrf_cookie = "__Host-meridian_csrf" if secure else "meridian_csrf"
+
+
+def percentage(value):
+    return "—" if not isinstance(value, (int, float)) else f"{100 * value:+.2f} %".replace(".", ",")
+
+
+def formatted_number(value):
+    return "—" if not isinstance(value, (int, float)) else f"{value:,.2f}".replace(",", " ").replace(".", ",")
+
+
+templates.env.filters.update(pct=percentage, num=formatted_number)
+
+
+class EngineError(Exception):
+    def __init__(self, status, message):
+        self.status = status
+        super().__init__(message)
+
+
+def engine(path, token="", data=None):
+    base = os.environ.get("ENGINE_URL", "http://engine:8765")
+    headers = {
+        "Authorization": "Bearer " + os.environ.get("WEB_ENGINE_TOKEN", ""),
+        "X-Meridian-Session": token,
+        "Content-Type": "application/json",
+    }
+    request = APIRequest(base + "/v1/web/" + path, headers=headers,
+                         data=json.dumps(data).encode() if data is not None else None)
+    try:
+        # Fixed, operator-configured internal URL. The client never supplies it.
+        with build_opener(ProxyHandler({})).open(request, timeout=25) as response:
+            return json.load(response)
+    except HTTPError as exc:
+        try:
+            error = json.load(exc).get("error") or "Requête refusée."
+        except (ValueError, AttributeError):
+            error = "Le moteur a refusé la requête."
+        raise EngineError(exc.code, error) from exc
+    except (URLError, TimeoutError, ValueError) as exc:
+        raise EngineError(503, "Meridian Engine est momentanément indisponible.") from exc
+
+
+@app.middleware("http")
+async def protections(request, call_next):
+    if request.method == "POST":
+        size = request.headers.get("content-length", "")
+        if not size.isdecimal() or len(size) > 8 or int(size) > FORM_LIMIT:
+            return PlainTextResponse("Taille de formulaire refusée.", 413)
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
+        "connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+    )
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Cache-Control"] = "no-store"
+    if secure:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+    return response
+
+
+def browser_context(request, page, data=None, message=None, status=200):
+    csrf = request.cookies.get(csrf_cookie)
+    if not csrf or len(csrf) != 43:
+        csrf = secrets.token_urlsafe(32)
+    response = templates.TemplateResponse(request, "layout.html", {
+        "page": page, "title": TITLES[page], "nav": PAGES, "csrf": csrf,
+        "data": data or {}, "message": message,
+        "today": date.today().isoformat(),
+        "n8n_url": os.environ.get("WEB_N8N_URL", "http://localhost:5678"),
+    }, status_code=status)
+    response.set_cookie(csrf_cookie, csrf, secure=secure, httponly=True, samesite="strict", max_age=43200)
+    return response
+
+
+def login_or_setup(request):
+    return "login" if engine("status")["configured"] else "setup"
+
+
+def current_session(request):
+    token = request.cookies.get(session_cookie, "")
+    if not token:
+        return None
+    try:
+        engine("session", token)
+        return token
+    except EngineError as exc:
+        if exc.status == 401:
+            return None
+        raise
+
+
+def redirect(page):
+    return RedirectResponse("/" + page, status_code=303)
+
+
+@app.get("/healthz")
+def health():
+    return {"status": "ok"}
+
+
+@app.get("/")
+def index():
+    return redirect("dashboard")
+
+
+@app.get("/setup")
+@app.get("/login")
+def login_view(request: Request):
+    try:
+        if current_session(request):
+            return redirect("dashboard")
+        page = login_or_setup(request)
+    except EngineError as exc:
+        return browser_context(request, "login", message=str(exc), status=exc.status)
+    return browser_context(request, page)
+
+
+async def form_data(request):
+    origin = request.headers.get("origin")
+    if origin and urlsplit(origin).netloc.casefold() != request.headers.get("host", "").casefold():
+        raise EngineError(403, "Origine de formulaire refusée.")
+    form = await request.form(max_files=1, max_fields=40, max_part_size=65536)
+    csrf = form.get("csrf", "")
+    expected = request.cookies.get(csrf_cookie, "")
+    if not isinstance(csrf, str) or not expected or not hmac.compare_digest(csrf.encode(), expected.encode()):
+        await form.close()
+        raise EngineError(403, "Formulaire expiré. Rechargez la page.")
+    values = {key: value for key, value in form.items() if isinstance(value, str) and key != "csrf"}
+    try:
+        if request.url.path in ("/action/import", "/action/portfolio-import", "/action/tr-preview"):
+            upload = form.get("file")
+            if upload is None or isinstance(upload, str):
+                raise EngineError(422, "Sélectionnez un fichier CSV.")
+            raw = await upload.read(FILES_LIMIT + 1)
+            if len(raw) > FILES_LIMIT:
+                raise EngineError(413, "Le fichier est limité à 4 Mio.")
+            try:
+                values["csv"] = raw.decode("utf-8-sig")
+            except UnicodeError as exc:
+                raise EngineError(422, "Le fichier CSV doit être encodé en UTF-8.") from exc
+        return values
+    finally:
+        await form.close()
+
+
+@app.post("/setup")
+@app.post("/login")
+async def login_submit(request: Request):
+    page = request.url.path[1:]
+    try:
+        data = await form_data(request)
+        result = await run_in_threadpool(engine, page, "", data)
+    except EngineError as exc:
+        return browser_context(request, page, message=str(exc), status=exc.status)
+    response = redirect("dashboard" if page == "login" else "login")
+    if page == "login":
+        response.set_cookie(session_cookie, result["token"], secure=secure, httponly=True,
+                            samesite="strict", max_age=43200)
+        response.delete_cookie(csrf_cookie, secure=secure, httponly=True, samesite="strict")
+    return response
+
+
+def n8n_online():
+    url = os.environ.get("N8N_INTERNAL_URL", "http://meridian-n8n:5678") + "/healthz/readiness"
+    try:
+        with build_opener(ProxyHandler({})).open(url, timeout=2) as response:
+            return response.status == 200
+    except (URLError, TimeoutError):
+        return False
+
+
+def page_data(request, page, token):
+    if page == "watchlist":
+        response = engine("watchlist", token)
+        isin = request.query_params.get("isin", "")
+        if len(isin) == 12 and isin.isascii() and isin.isalnum():
+            response["prefill_isin"] = isin
+        return response
+    if page == "trade-republic":
+        account = request.query_params.get("account", "")
+        return engine("trade-republic?" + urlencode({"account": account}), token)
+    if page == "instrument":
+        return engine("instrument?" + urlencode({"id": request.query_params.get("id", "")}), token)
+    if page == "compare":
+        selected = request.query_params.getlist("id")
+        catalog = engine("watchlist", token)
+        compared = engine("compare?" + urlencode([("id", key) for key in selected]), token) if selected else {}
+        return {"catalog": catalog["instruments"], "compared": compared.get("instruments", []), "selected": selected}
+    if page == "automation":
+        workflow = request.query_params.get("workflow")
+        query = "?" + urlencode({"workflow": workflow}) if workflow else ""
+        result = engine("automation" + query, token)
+        return {"online": n8n_online(), **result}
+    if page == "system":
+        return {"version": "0.2.0", "engine": True, "online": n8n_online()}
+    if page == "demo":
+        return json.loads((ROOT / "demo.json").read_text())
+    if page in PAGES:
+        result = engine(page, token)
+        if page == "dashboard":
+            latest = max((i for i in result["instruments"] if i["active"] and i["as_of"]),
+                         key=lambda i: i["as_of"], default=None)
+            if latest:
+                result["featured"] = engine(f"instrument?id={latest['id']}", token)
+        return result
+    raise EngineError(404, "Page inconnue.")
+
+
+@app.get("/export/portfolio")
+def export_portfolio(request: Request, id: int):
+    try:
+        token = current_session(request)
+        if not token:
+            return redirect("login")
+        portfolio = next((p for p in engine("portfolios", token)["portfolios"] if p["id"] == id), None)
+        if not portfolio:
+            raise EngineError(404, "Portefeuille introuvable.")
+        buffer = StringIO()
+        writer = csv.writer(buffer)
+        writer.writerow(["date", "source", "ticker", "venue", "currency", "operation", "quantite", "prix", "frais", "eur_par_devise"])
+        for day, source, ticker, venue, currency, side, quantity, price, fee, fx in portfolio["operations"]:
+            # Prevent spreadsheet formula interpretation.
+            ticker = "'" + ticker if ticker.startswith(("=", "+", "-", "@")) else ticker
+            writer.writerow([day, source, ticker, venue, currency, side, quantity, price, fee, fx])
+        return Response(buffer.getvalue(), media_type="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="meridian-portefeuille-{id}.csv"'
+        })
+    except EngineError as exc:
+        return PlainTextResponse(str(exc), exc.status)
+
+
+@app.get("/export/reports")
+def export_reports(request: Request):
+    try:
+        token = current_session(request)
+        if not token:
+            return redirect("login")
+        return JSONResponse(engine("reports", token), headers={
+            "Content-Disposition": 'attachment; filename="meridian-rapports.json"'
+        })
+    except EngineError as exc:
+        return PlainTextResponse(str(exc), exc.status)
+
+
+@app.get("/{page}")
+def render_page(request: Request, page: str):
+    if page not in {*PAGES, "instrument", "demo"}:
+        return PlainTextResponse("Page inconnue.", 404)
+    try:
+        token = current_session(request)
+        if not token:
+            return redirect("login")
+        return browser_context(request, page, page_data(request, page, token),
+                               "Enregistrement effectué." if request.query_params.get("saved") == "1" else None)
+    except EngineError as exc:
+        if exc.status == 401:
+            return redirect("login")
+        return browser_context(request, page, message=str(exc), status=exc.status)
+
+
+@app.post("/action/{action}")
+async def process_action(request: Request, action: str):
+    if action not in ACTIONS:
+        return PlainTextResponse("Action inconnue.", 404)
+    page = ACTIONS[action]
+    try:
+        token = await run_in_threadpool(current_session, request)
+    except EngineError as exc:
+        return browser_context(request, page, message=str(exc), status=exc.status)
+    if not token:
+        return redirect("login")
+    data = {}
+    try:
+        data = await form_data(request)
+        result = await run_in_threadpool(engine, action, token, data)
+        if action == "tr-preview":
+            page_state = await run_in_threadpool(page_data, request, page, token)
+            return browser_context(request, page, {**page_state, "preview": result})
+    except EngineError as exc:
+        if exc.status == 401:
+            return redirect("login")
+        context = {}
+        if page == "instrument" and data.get("id", "").isdigit():
+            context = await run_in_threadpool(engine, "instrument?id=" + data["id"], token)
+        elif page != "login" and page != "instrument":
+            try:
+                context = await run_in_threadpool(page_data, request, page, token)
+            except EngineError:
+                pass
+        return browser_context(request, page, context, str(exc), exc.status)
+    if action == "logout":
+        response = redirect("login")
+        response.delete_cookie(session_cookie, secure=secure, httponly=True, samesite="strict")
+        return response
+    if page == "instrument":
+        return redirect("instrument?" + urlencode({"id": data["id"], "saved": 1}))
+    return redirect(page + "?saved=1")

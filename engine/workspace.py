@@ -1,0 +1,473 @@
+"""Financial workspace endpoints used by Meridian Web."""
+import csv
+from datetime import date, datetime
+from io import StringIO
+import json
+import os
+from pathlib import Path
+import re
+from urllib.parse import parse_qs
+from zoneinfo import ZoneInfo
+
+from cryptography.fernet import Fernet, InvalidToken
+import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+
+from . import alpha_vantage, n8n, portfolio, tr_repository, web_auth
+from .analytics import analyze
+from .provider import IDENTITY, import_prices
+from .scoring import score
+from .valuation import valuation
+
+FIELD_NAMES = ("source", "ticker", "venue", "currency")
+SCORING_PATH = Path(__file__).resolve().parents[1] / "config" / "scoring.v1.json"
+
+
+def text(data, key, size=120, required=True):
+    value = data.get(key, "")
+    if not isinstance(value, str) or len(value) > size or any(ord(char) < 32 for char in value):
+        raise ValueError(f"Champ invalide : {key}.")
+    value = value.strip()
+    if required and not value:
+        raise ValueError(f"Renseignez le champ {key}.")
+    return value
+
+
+def isin_valid(isin):
+    if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", isin):
+        return False
+    digits = "".join(str(int(char, 36)) for char in isin)
+    total = sum(sum(map(int, str(int(digit) * (1 + index % 2)))) for index, digit in enumerate(reversed(digits)))
+    return total % 10 == 0
+
+
+def record(conn, kind, status, detail):
+    conn.execute("INSERT INTO meridian.activity (kind,status,detail) VALUES (%s,%s,%s)", (kind, status, detail))
+
+
+def setting(conn, key, default=None):
+    row = conn.execute("SELECT value FROM meridian.settings WHERE key=%s", (key,)).fetchone()
+    return row[0] if row else default
+
+
+def set_setting(conn, key, value):
+    conn.execute("""
+        INSERT INTO meridian.settings (key, value) VALUES (%s,%s)
+        ON CONFLICT (key) DO UPDATE SET value=excluded.value
+    """, (key, Jsonb(value)))
+
+
+def vault():
+    return Fernet(os.environ["MERIDIAN_MASTER_KEY"])
+
+
+def instruments(conn, instrument=None):
+    with conn.cursor(row_factory=dict_row) as cursor:
+        return cursor.execute("""
+            SELECT i.*, p.close::float AS last_close, p.day::text AS as_of
+            FROM meridian.instrument i
+            LEFT JOIN LATERAL (
+                SELECT day,close FROM meridian.daily_price p
+                WHERE (p.source,p.ticker,p.venue,p.currency)=(i.source,i.ticker,i.venue,i.currency)
+                ORDER BY day DESC LIMIT 1
+            ) p ON true
+            WHERE (%s::bigint IS NULL OR i.id=%s)
+            ORDER BY i.ticker, i.venue
+        """, (instrument, instrument)).fetchall()
+
+
+def add_instrument(conn, data):
+    source, ticker, venue, currency = (text(data, key, 40) for key in FIELD_NAMES)
+    if not IDENTITY.fullmatch(source) or not IDENTITY.fullmatch(ticker) or source == "fixture":
+        raise ValueError("Source ou ticker invalide. La source fixture est réservée.")
+    if not re.fullmatch(r"[A-Z0-9]{4}", venue) or not re.fullmatch(r"[A-Z]{3}", currency):
+        raise ValueError("Confirmez un MIC sur 4 caractères et une devise ISO sur 3 lettres.")
+    isin = text(data, "isin", 12, False)
+    country = text(data, "country", 2, False)
+    if isin and not isin_valid(isin):
+        raise ValueError("L’ISIN est invalide.")
+    if country and not re.fullmatch(r"[A-Z]{2}", country):
+        raise ValueError("Utilisez un code pays ISO sur deux lettres.")
+    if data.get("confirmed") != "yes":
+        raise ValueError("Confirmez avoir vérifié l’identité, la place et la devise.")
+    asset = text(data, "asset_type", 16)
+    if asset not in ("action", "etf", "obligation", "autre"):
+        raise ValueError("Type d’actif inconnu.")
+    symbol = text(data, "provider_symbol", 40, False)
+    if symbol and not IDENTITY.fullmatch(symbol):
+        raise ValueError("Symbole fournisseur invalide.")
+    conn.execute("""
+        INSERT INTO meridian.instrument (source,ticker,venue,currency,name,isin,country,sector,asset_type,provider_symbol)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+    """, (source,ticker,venue,currency,text(data,"name"),isin or None,country,
+          text(data,"sector",60,False),asset,symbol or None))
+
+
+def detail(conn, instrument, include_history=True):
+    found = instruments(conn, instrument)
+    if not found:
+        raise ValueError("Instrument introuvable.")
+    item = found[0]
+    rows = conn.execute("""
+        SELECT day,high,low,close,retrieved_at FROM meridian.daily_price
+        WHERE (source,ticker,venue,currency)=(%s,%s,%s,%s) ORDER BY day
+    """, tuple(item[k] for k in FIELD_NAMES)).fetchall()
+    item["analysis"] = analyze([row[:4] for row in rows])
+    item["retrieved_at"] = rows[-1][4].isoformat() if rows else None
+    if include_history:
+        item["history"] = [[r[0].isoformat(), float(r[3])] for r in rows[-1000:]]
+    item["models"] = {
+        kind: {"as_of": day.isoformat(), "source": source, "result": result}
+        for kind, day, source, result in conn.execute("""
+            SELECT DISTINCT ON (kind) kind, as_of, source, result FROM meridian.model_snapshot
+            WHERE instrument_id=%s ORDER BY kind, as_of DESC
+        """, (instrument,))
+    }
+    return item
+
+
+def portfolios(conn):
+    catalog = {row["id"]: row for row in instruments(conn)}
+    result = []
+    for key, name, kind in conn.execute("SELECT id,name,kind FROM meridian.portfolio ORDER BY id"):
+        positions = []
+        for instrument, values in portfolio.ledger(portfolio.entries(conn, key)).items():
+            item = catalog[instrument]
+            units, cost = float(values["quantity"]), float(values["cost"])
+            current = None
+            if not units:
+                current = 0.0
+            elif item["currency"] == "EUR" and item["last_close"] is not None:
+                current = units * item["last_close"]
+            positions.append({
+                **item, "units": units, "cost": cost, "market_value": current,
+                "gain": current - cost if current is not None else None,
+                "realized": float(values["realized"]), "dividends": float(values["dividends"]),
+            })
+        operations = [
+            [day.isoformat(), *(catalog[instrument][field] for field in FIELD_NAMES),
+             side, str(qty), str(price), str(fee), str(fx)]
+            for day, instrument, side, qty, price, fee, fx in conn.execute("""
+                SELECT day,instrument_id,kind,quantity,price,fee,fx
+                FROM meridian.operation WHERE portfolio_id=%s ORDER BY day,id
+            """, (key,))
+        ]
+        current_complete = all(item["market_value"] is not None for item in positions)
+        exposure = {}
+        if current_complete:
+            for field in ("sector", "country", "currency"):
+                grouped = {}
+                for item in positions:
+                    if item["units"]:
+                        label = item[field] or "Non renseigné"
+                        grouped[label] = grouped.get(label, 0) + item["market_value"]
+                exposure[field] = grouped
+        result.append({
+            "id": key, "name": name, "kind": kind, "positions": positions, "operations": operations,
+            "value": sum(item["market_value"] for item in positions) if current_complete else None,
+            "unrealized": sum(item["gain"] for item in positions) if current_complete else None,
+            "realized": sum(item["realized"] for item in positions),
+            "dividends": sum(item["dividends"] for item in positions),
+            "exposure": exposure,
+        })
+    return {"portfolios": result, "instruments": list(catalog.values())}
+
+
+def import_operations(conn, account, payload):
+    columns = ["date", *FIELD_NAMES, "operation", "quantite", "prix", "frais", "eur_par_devise"]
+    if not isinstance(payload, str):
+        raise ValueError("Choisissez un CSV d’opérations.")
+    reader = csv.reader(StringIO(payload, newline=""), strict=True)
+    if next(reader, None) != columns:
+        raise ValueError("Entête invalide. Utilisez le format de l’export portefeuille.")
+    catalog = {tuple(item[field] for field in FIELD_NAMES): item["id"] for item in instruments(conn)}
+    operations = []
+    for line, entry in enumerate(reader, 2):
+        if line > 1001 or len(entry) != len(columns):
+            raise ValueError("CSV limité à 1 000 opérations et au format de l’export.")
+        day, source, ticker, venue, currency, side, qty, price, fee, fx = entry
+        instrument = catalog.get((source, ticker, venue, currency))
+        if instrument is None and ticker.startswith("'"):
+            instrument = catalog.get((source, ticker[1:], venue, currency))
+        if instrument is None:
+            raise ValueError(f"Cotation absente de la watchlist, ligne {line}.")
+        operations.append({"portfolio": account, "instrument": instrument, "day": day,
+                           "kind": side, "quantity": qty, "price": price, "fee": fee, "fx": fx})
+    if not operations:
+        raise ValueError("Le fichier ne contient aucune opération.")
+    for operation in sorted(operations, key=lambda operation: operation["day"]):
+        portfolio.add_operation(conn, operation, validate_ledger=False)
+    portfolio.ledger(portfolio.entries(conn, account))
+    return {"rows": len(operations)}
+
+
+def activity(conn, kinds=("import", "provider"), limit=25):
+    return [
+        {"kind": kind, "status": status, "detail": detail, "at": at.isoformat()}
+        for kind, status, detail, at in conn.execute("""
+            SELECT kind,status,detail,created_at FROM meridian.activity
+            WHERE kind=ANY(%s) ORDER BY id DESC LIMIT %s
+        """, (list(kinds), limit))
+    ]
+
+
+def provider_settings(conn):
+    return {
+        "configured": setting(conn, "alpha_key") is not None,
+        "enabled": setting(conn, "alpha_enabled", False),
+        "quota": setting(conn, "alpha_quota", 25),
+        "interval": setting(conn, "alpha_interval", 1440),
+        "history": activity(conn, ("provider",)),
+        "used": provider_usage(conn),
+    }
+
+
+def provider_usage(conn):
+    return conn.execute("""
+        SELECT count(*) FROM meridian.activity WHERE kind='provider' AND status='attempt'
+        AND created_at >= date_trunc('day',now(),'UTC')
+    """).fetchone()[0]
+
+
+def collect(conn, instrument):
+    found = instruments(conn, instrument)
+    if not found or found[0]["source"] != "alpha_vantage" or not found[0]["provider_symbol"]:
+        raise ValueError("Choisissez une cotation Alpha Vantage avec son symbole fournisseur vérifié.")
+    item = found[0]
+    conn.execute("SELECT pg_advisory_xact_lock(706831024)")
+    ciphertext = setting(conn, "alpha_key")
+    if not ciphertext or not setting(conn, "alpha_enabled", False):
+        raise ValueError("Alpha Vantage doit être activé et sa clé configurée.")
+    if provider_usage(conn) >= setting(conn, "alpha_quota", 25):
+        raise ValueError("Quota quotidien local atteint.")
+    record(conn, "provider", "attempt", str(item["id"]))
+    conn.commit()
+    try:
+        key = vault().decrypt(ciphertext.encode()).decode()
+        csv_text = alpha_vantage.fetch(key, item["provider_symbol"], item["ticker"], item["venue"], item["currency"])
+        result = import_prices(conn, StringIO(csv_text))
+    except Exception as exc:
+        conn.rollback()
+        record(conn, "provider", "error", f"{item['ticker']} · requête ou import refusé")
+        conn.commit()
+        raise ValueError("La collecte a échoué. Vérifiez la clé, la cotation et le quota fournisseur.") from exc
+    record(conn, "provider", "ok", f"{item['ticker']} · {result['changed']} lignes modifiées")
+    return result
+
+
+def report(conn, edition):
+    if edition not in ("morning", "midday", "closing"):
+        raise ValueError("Édition inconnue.")
+    now = datetime.now(ZoneInfo("Europe/Paris"))
+    latest, count = conn.execute("""
+        SELECT max(day), count(DISTINCT (source,ticker,venue,currency))
+        FROM meridian.daily_price WHERE source <> 'fixture'
+    """).fetchone()
+    payload = {
+        "edition": edition, "generated_at": now.isoformat(),
+        "latest_price_day": latest.isoformat() if latest else None, "listing_count": count,
+        "trade_republic": tr_repository.reporting(conn),
+    }
+    conn.execute("""
+        INSERT INTO meridian.report_archive VALUES (%s,%s,%s)
+        ON CONFLICT (edition,day) DO UPDATE SET payload=excluded.payload
+    """, (edition, now.date(), Jsonb(payload)))
+    return payload
+
+
+def view(conn, path, query):
+    if path == "status":
+        return {"configured": web_auth.configured(conn)}
+    if path == "session":
+        return {"valid": True}
+    if path == "trade-republic":
+        return tr_repository.json_decimal(tr_repository.summary(conn, query.get("account", [None])[0]))
+    if path == "watchlist":
+        return {"instruments": instruments(conn)}
+    if path == "instrument":
+        return detail(conn, int(query["id"][0]))
+    if path == "dashboard":
+        tracked = instruments(conn)
+        scores = conn.execute("""
+            SELECT DISTINCT ON (i.id) i.id, m.result->>'score'
+            FROM meridian.instrument i JOIN meridian.model_snapshot m ON m.instrument_id=i.id
+            WHERE i.active AND m.kind='score' ORDER BY i.id, m.as_of DESC
+        """).fetchall()
+        ratings = {key: value for key, value in scores if value is not None}
+        return {"instruments": tracked, "scores": ratings, "activity": activity(conn)}
+    if path == "portfolios":
+        return portfolios(conn)
+    if path == "providers":
+        return {**provider_settings(conn), "targets": [
+            item for item in instruments(conn)
+            if item["source"] == "alpha_vantage" and item["provider_symbol"]
+        ]}
+    if path == "automation":
+        ciphertext = setting(conn, "n8n_key")
+        result = {"configured": bool(ciphertext), "workflows": []}
+        if ciphertext:
+            try:
+                key = vault().decrypt(ciphertext.encode()).decode()
+                result["workflows"] = n8n.registered(key)
+                if query.get("workflow"):
+                    selected = query["workflow"][0]
+                    if any(item["id"] == selected for item in result["workflows"]):
+                        result["executions"] = n8n.last_runs(key, selected)
+            except ValueError as exc:
+                result["error"] = str(exc)
+        return result
+    if path == "reports":
+        return {"reports": [r[0] for r in conn.execute(
+            "SELECT payload FROM meridian.report_archive ORDER BY day DESC, payload->>'generated_at' DESC LIMIT 60"
+        )]}
+    if path == "compare":
+        ids = query.get("id", [])
+        if len(ids) > 5:
+            raise ValueError("Comparez au plus cinq instruments.")
+        return {"instruments": [detail(conn, int(i), False) for i in dict.fromkeys(ids)]}
+    raise LookupError
+
+
+def mutate(conn, path, data):
+    if path in ("setup", "login"):
+        conn.execute("SELECT pg_advisory_xact_lock(706831023)")
+        conn.execute("DELETE FROM meridian.login_attempt WHERE attempted_at < now() - interval '15 minutes'")
+        if conn.execute("SELECT count(*) FROM meridian.login_attempt").fetchone()[0] >= 5:
+            return 429, {"error": "Trop de tentatives. Réessayez dans 15 minutes."}
+        conn.execute("INSERT INTO meridian.login_attempt DEFAULT VALUES")
+        try:
+            if path == "setup":
+                web_auth.create_owner(conn, data)
+                return 200, {}
+            token = web_auth.authenticate(conn, data)
+        except PermissionError:
+            token = None
+        if not token:
+            return 401, {"error": "Identifiant, mot de passe ou code incorrect."}
+        conn.execute("DELETE FROM meridian.login_attempt")
+        return 200, {"token": token}
+    if path == "logout":
+        conn.execute("DELETE FROM meridian.web_session WHERE digest=%s", (web_auth.digest(data["token"]),))
+    elif path == "tr-preview":
+        return 200, tr_repository.preview(conn, data, isin_valid)
+    elif path == "tr-commit":
+        return 200, tr_repository.commit(conn, data.get("id"))
+    elif path == "tr-revert":
+        tr_repository.revert(conn, data.get("id"))
+    elif path == "instruments":
+        add_instrument(conn, data)
+    elif path in ("toggle", "remove"):
+        key = int(data["id"])
+        if path == "toggle":
+            conn.execute("UPDATE meridian.instrument SET active = NOT active WHERE id=%s", (key,))
+        else:
+            conn.execute("DELETE FROM meridian.instrument WHERE id=%s", (key,))
+    elif path == "import":
+        csv_text = data.get("csv")
+        if not isinstance(csv_text, str):
+            raise ValueError("Fichier CSV requis.")
+        result = import_prices(conn, StringIO(csv_text, newline=""))
+        record(conn, "import", "ok", f"{result['changed']} lignes modifiées sur {result['rows']}")
+        return 200, result
+    elif path == "portfolio":
+        kind = text(data, "kind", 3)
+        if kind not in ("PEA", "CTO"):
+            raise ValueError("Type de portefeuille inconnu.")
+        conn.execute("INSERT INTO meridian.portfolio (name,kind) VALUES (%s,%s)", (text(data,"name",80),kind))
+    elif path == "operation":
+        portfolio.add_operation(conn, data)
+    elif path == "portfolio-import":
+        return 200, import_operations(conn, int(data["portfolio"]), data.get("csv"))
+    elif path == "providers":
+        config_key = text(data, "key", 128, False)
+        if config_key and not re.fullmatch(r"[A-Za-z0-9_-]+", config_key):
+            raise ValueError("Format de clé non reconnu.")
+        quota, interval = int(data["quota"]), int(data["interval"])
+        if not 1 <= quota <= 25 or not 60 <= interval <= 10080:
+            raise ValueError("Quota entre 1 et 25 par jour, collecte toutes les 60 à 10080 minutes.")
+        if data.get("remove") == "yes":
+            conn.execute("DELETE FROM meridian.settings WHERE key='alpha_key'")
+        elif config_key:
+            set_setting(conn, "alpha_key", vault().encrypt(config_key.encode()).decode())
+        set_setting(conn, "alpha_quota", quota)
+        set_setting(conn, "alpha_interval", interval)
+        set_setting(conn, "alpha_enabled", data.get("enabled") == "yes" and setting(conn, "alpha_key") is not None)
+    elif path == "collect":
+        return 200, collect(conn, int(data["id"]))
+    elif path == "n8n":
+        if data.get("remove") == "yes":
+            conn.execute("DELETE FROM meridian.settings WHERE key='n8n_key'")
+        else:
+            api_key = text(data, "key", 8192)
+            n8n.registered(api_key)
+            set_setting(conn, "n8n_key", vault().encrypt(api_key.encode()).decode())
+    elif path == "workflow":
+        ciphertext = setting(conn, "n8n_key")
+        if not ciphertext:
+            raise ValueError("Configurez d’abord l’API n8n.")
+        key = vault().decrypt(ciphertext.encode()).decode()
+        n8n.activate(key, text(data,"id",64), data.get("enabled") == "yes")
+    elif path == "report":
+        return 200, report(conn, data.get("edition"))
+    elif path == "model":
+        instrument = int(data["id"])
+        day = date.fromisoformat(data["day"])
+        if day > date.today():
+            raise ValueError("Date d’analyse future.")
+        kind = data.get("kind")
+        raw = data.get("inputs", "")
+        if not isinstance(raw, str) or len(raw) > 30000:
+            raise ValueError("Le document JSON est limité à 30 000 caractères.")
+        inputs = json.loads(raw)
+        if not isinstance(inputs, dict) or kind not in ("valuation", "score"):
+            raise ValueError("Analyse ou document JSON invalide.")
+        if kind == "valuation":
+            result = valuation(inputs)
+        else:
+            if inputs.get("as_of") != day.isoformat():
+                raise ValueError("La date as_of doit correspondre à la date d’analyse.")
+            result = score(inputs, json.loads(SCORING_PATH.read_text()))
+        conn.execute("""
+            INSERT INTO meridian.model_snapshot VALUES (%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (instrument_id,as_of,kind) DO UPDATE SET
+            source=excluded.source,inputs=excluded.inputs,result=excluded.result
+        """, (instrument,day,kind,text(data,"source"),Jsonb(inputs),Jsonb(result)))
+    else:
+        raise LookupError
+    return 200, {}
+
+
+def dispatch(handler, target, method):
+    path = target.path.removeprefix("/v1/web/")
+    web_token = os.environ.get("WEB_ENGINE_TOKEN", "")
+    if not web_token or not handler.authorized("Bearer " + web_token):
+        if not web_token:
+            handler.reply(503, {"error": "Accès Web interne non configuré."})
+        return
+    try:
+        data = handler.json_body() if method == "POST" else {}
+        if method == "POST" and path in ("setup", "login"):
+            public = True
+        else:
+            public = method == "GET" and path == "status"
+        with psycopg.connect() as conn:
+            token = handler.headers.get("X-Meridian-Session", "")
+            if not public and not web_auth.session_valid(conn, token):
+                handler.reply(401, {"error": "Session expirée."})
+                return
+            if method == "GET":
+                status, result = 200, view(conn, path, parse_qs(target.query, max_num_fields=10))
+            else:
+                status, result = mutate(conn, path, {**data, "token": token})
+        handler.reply(status, result)
+    except LookupError:
+        handler.reply(404, {"error": "Action ou paramètre absent."})
+    except InvalidToken:
+        handler.reply(503, {"error": "Les clés enregistrées ne peuvent pas être déchiffrées."})
+    except (ValueError, csv.Error, TypeError) as exc:
+        handler.reply(422, {"error": str(exc) if isinstance(exc, ValueError) else "Données invalides."})
+    except (psycopg.errors.UniqueViolation, psycopg.errors.ForeignKeyViolation):
+        handler.reply(409, {"error": "Donnée déjà présente ou utilisée par un portefeuille ou une analyse."})
+    except psycopg.Error:
+        handler.reply(503, {"error": "PostgreSQL indisponible."})
