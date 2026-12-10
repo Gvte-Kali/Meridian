@@ -1,0 +1,140 @@
+"""Internal API reachable on the Compose network."""
+import hmac
+import json
+import logging
+import os
+from datetime import datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+from zoneinfo import ZoneInfo
+
+import psycopg
+
+from .analytics import analyze
+from .provider import IDENTITY, import_prices
+
+IMPORT_FILE = Path("/imports/prices.csv")
+MAX_BYTES = 16 * 1024 * 1024
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, status, value):
+        body = json.dumps(value, allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def authorized(self):
+        token = self.headers.get("Authorization", "").encode()
+        if hmac.compare_digest(token, self.server.authorization):
+            return True
+        self.reply(401, {"error": "authorization_required"})
+        return False
+
+    def do_GET(self):
+        target = urlsplit(self.path)
+        if target.path == "/healthz":
+            self.reply(200, {"status": "ok"})
+            return
+        if not self.authorized():
+            return
+        try:
+            with psycopg.connect() as conn:
+                if target.path == "/readyz":
+                    conn.execute("SELECT 1 FROM meridian.daily_price LIMIT 1")
+                    self.reply(200, {"status": "ready"})
+                elif target.path == "/v1/listings":
+                    listings = conn.execute("""
+                        SELECT source, ticker, venue, currency, max(day), count(*)
+                        FROM meridian.daily_price GROUP BY 1, 2, 3, 4 ORDER BY 1, 2, 3, 4
+                    """)
+                    fields = ("source", "ticker", "venue", "currency", "as_of", "observations")
+                    self.reply(200, {"listings": [
+                        dict(zip(fields, (*row[:4], row[4].isoformat(), row[5])))
+                        for row in listings
+                    ]})
+                elif target.path == "/v1/analysis":
+                    query = parse_qs(target.query, max_num_fields=4)
+                    keys = ("source", "ticker", "venue", "currency")
+                    if set(query) != set(keys) or any(
+                        len(query[key]) != 1 or not IDENTITY.fullmatch(query[key][0])
+                        for key in keys
+                    ):
+                        raise ValueError("Identité de cotation invalide")
+                    identity = tuple(query[key][0] for key in keys)
+                    rows = conn.execute("""
+                        SELECT day, high, low, close FROM meridian.daily_price
+                        WHERE (source, ticker, venue, currency) = (%s, %s, %s, %s)
+                        ORDER BY day
+                    """, identity).fetchall()
+                    result = analyze(rows)
+                    if result is None:
+                        self.reply(404, {"error": "no_prices"})
+                    else:
+                        self.reply(200, {"listing": dict(zip(keys, identity)), **result})
+                elif target.path == "/v1/report":
+                    query = parse_qs(target.query, max_num_fields=1)
+                    edition = query.get("edition", [])
+                    if edition not in (["morning"], ["midday"], ["closing"]):
+                        raise ValueError("Édition inconnue")
+                    latest, listing_count = conn.execute("""
+                        SELECT max(day), count(DISTINCT (source, ticker, venue, currency))
+                        FROM meridian.daily_price
+                    """).fetchone()
+                    self.reply(200, {
+                        "edition": edition[0],
+                        "generated_at": datetime.now(ZoneInfo("Europe/Paris")).isoformat(),
+                        "latest_price_day": latest.isoformat() if latest else None,
+                        "listing_count": listing_count,
+                    })
+                else:
+                    self.reply(404, {"error": "unknown_route"})
+        except ValueError as exc:
+            self.reply(400, {"error": str(exc)})
+        except psycopg.Error:
+            logging.error("Database query failed")
+            self.reply(503, {"error": "database_unavailable"})
+
+    def do_POST(self):
+        if not self.authorized():
+            return
+        if self.path != "/v1/import":
+            self.reply(404, {"error": "unknown_route"})
+            return
+        try:
+            with IMPORT_FILE.open("rb") as stream:
+                raw = stream.read(MAX_BYTES + 1)
+            if len(raw) > MAX_BYTES:
+                raise ValueError("CSV trop volumineux")
+            from io import StringIO
+
+            with psycopg.connect() as conn:
+                result = import_prices(conn, StringIO(raw.decode("utf-8-sig"), newline=""))
+            self.reply(200, result)
+        except FileNotFoundError:
+            self.reply(404, {"error": "missing_prices_csv"})
+        except (ValueError, UnicodeError) as exc:
+            self.reply(422, {"error": str(exc)})
+        except Exception as exc:
+            logging.error("Import failed (%s)", type(exc).__name__)
+            self.reply(503, {"error": "import_failed"})
+
+    def log_message(self, fmt, *args):
+        logging.info("%s %s", self.command, urlsplit(self.path).path)
+
+
+def main():
+    token = os.environ["ENGINE_API_TOKEN"]
+    if len(token) < 32 or not token.isascii():
+        raise SystemExit("ENGINE_API_TOKEN must contain at least 32 ASCII characters")
+    logging.basicConfig(level=logging.INFO)
+    with ThreadingHTTPServer(("0.0.0.0", 8765), Handler) as server:
+        server.authorization = f"Bearer {token}".encode()
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

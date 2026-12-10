@@ -1,0 +1,27 @@
+name: meridian-engine
+services:
+  engine:
+    build: .
+    restart: unless-stopped
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    environment:
+      PGHOST: ${ENGINE_DB_HOST:-meridian-db}
+      PGDATABASE: ${POSTGRES_DB:-meridian}
+      PGUSER: meridian_engine
+      PGPASSWORD: ${ENGINE_DB_PASSWORD:?ENGINE_DB_PASSWORD required}
+      PGCONNECT_TIMEOUT: "5"
+      ENGINE_API_TOKEN: ${ENGINE_API_TOKEN:?ENGINE_API_TOKEN required}
+    volumes:
+      - ./private/imports:/imports:ro
+    networks: [meridian]
+    healthcheck:
+      test: ["CMD", "python", "-m", "engine.healthcheck"]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+networks:
+  meridian:
+    external: true
+    name: meridian_net

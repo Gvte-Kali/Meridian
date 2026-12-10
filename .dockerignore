@@ -1,0 +1,8 @@
+**
+!engine/
+!engine/**
+!db/
+!db/migrations/
+!db/migrations/**
+!config/
+!config/**
