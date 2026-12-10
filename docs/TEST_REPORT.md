@@ -22,3 +22,21 @@
 - ARM64 : démarrage et fonctionnement sur matériel réel, sauvegarde de l’état n8n existant et comparaison avant/après. Suivre [VALIDATION.md](VALIDATION.md).
 - Alpha Vantage : appel réel et quotas avec clé utilisateur. Google Sheets : OAuth, écriture et remplacement des lignes dans un classeur de recette.
 - Données privées : fondamentaux, dividendes, splits et historiques réels pour analyser la pertinence des scores et backtests.
+
+## Phase 2 et M21–M23 · 11 décembre 2026
+
+| Vérification réellement exécutée | Résultat |
+|---|---|
+| `python -m pytest -q` | 55 tests réussis. Une dépréciation AnyIO remontée par Starlette TestClient. |
+| Construction des images Web et Engine Linux AMD64 | Réussie avec un certificat proxy fourni comme secret BuildKit à la recette Cloud. Les deux images et PostgreSQL en état healthy. |
+| Migration des schémas 002, 003 et 004 | Réussie sur la base Cloud existante, plusieurs passages sur source et bases vierges. |
+| Chromium avec Playwright à 1 400 px puis 390 px | Connexion et déconnexion, cotation, import de cours, graphique, portefeuille fractionnaire, pages, rapport, import Trade Republic avec chevauchement, rejet d’un conflit UUID, annulation et téléchargement d’une archive chiffrée. Le compte a été créé lors du premier passage navigateur. |
+| Cycle d’archive logique vers une nouvelle base | Comptages comparés table par table, secret fictif rechiffré avec une autre clé maîtresse, génération d’un nouvel identifiant SQL et refus de restauration sur une base remplie. |
+| Deux applications Web indépendantes sur le Cloud | Export depuis la source, aperçu et restauration dans un deuxième processus Engine/Web sur une autre base PostgreSQL, connexion avec le compte restauré et affichage des données Trade Republic récupérées. Les processus partagent le démon Docker et le serveur PostgreSQL de recette. |
+| Dumps opérateur des deux bases et restauration financière | Dumps contrôlés par `pg_restore -l`. Base financière restaurée vers une nouvelle base et événements Trade Republic présents. |
+| Confidentialité Trade Republic | Contrôle du contenu Web synthétique et requête SQL sur PostgreSQL confirmant l’absence des marqueurs de noms, IBAN et références bancaires factices. |
+| n8n/Google Sheets | Cinq JSON et leurs connexions validés statiquement. Les deux nœuds de préparation Sheets testés sous Node.js avec des données synthétiques, dont exclusion d’une valeur privée injectée. |
+| Bash, Compose, fichiers Git | Syntaxe Bash, validation des deux Compose, `git diff --check`, exclusion du `.env` et du répertoire d’import. |
+| Linux ARM64 | Dépendances Python des deux images résolues en wheels Linux ARM64 ; images du socle vérifiées dans les manifestes. Pas de démarrage ARM64. |
+
+**Recette restante** : n8n réel et OAuth sont hors recette Cloud. L’image n8n n’a pas été retéléchargée durant les phases suivantes à cause du manque d’espace constaté. Le Raspberry Pi, Windows/WSL2, macOS Intel et Apple Silicon, NAS et UmbrelOS n’ont pas été exécutés. La migration de deux machines physiques et la reprise des credentials n8n restent à vérifier. L’archive Web est limitée aux données Meridian et à 8 Mio ; la reprise n8n utilise les sauvegardes opérateur séparées.
