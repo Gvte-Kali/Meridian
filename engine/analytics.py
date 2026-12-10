@@ -91,3 +91,27 @@ def extreme(returns, days, select):
         return None
     index = select(range(len(returns)), key=returns.__getitem__)
     return {"day": days[index + 1].isoformat(), "return": returns[index]}
+
+
+def compare(rows, benchmark):
+    """Match daily returns only when both series share both endpoints."""
+    from statistics import correlation, covariance, variance
+
+    def intervals(series):
+        return {
+            (previous[0], current[0]): float(current[3] / previous[3]) - 1
+            for previous, current in zip(series, series[1:])
+        }
+
+    asset, reference = intervals(rows), intervals(benchmark)
+    common = sorted(asset.keys() & reference.keys())
+    result = {"observations": len(common), "beta": None, "correlation": None}
+    if len(common) >= 3:
+        asset_returns = [asset[key] for key in common]
+        reference_returns = [reference[key] for key in common]
+        reference_variance = variance(reference_returns)
+        if reference_variance:
+            result["beta"] = covariance(asset_returns, reference_returns) / reference_variance
+            if variance(asset_returns):
+                result["correlation"] = correlation(asset_returns, reference_returns)
+    return result

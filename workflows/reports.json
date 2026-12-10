@@ -1,0 +1,163 @@
+{
+  "name": "Meridian · Rapports quotidiens",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * *"
+            }
+          ]
+        }
+      },
+      "id": "adf93807-9c4e-5971-9db6-0d3e99c79560"
+    },
+    {
+      "name": "Rapport morning",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8765/v1/report?edition=morning",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "bfcca9ff-4b87-56af-bca1-af0db56e525c"
+    },
+    {
+      "name": "Midday",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 15 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cf3e451e-2f3b-556c-972b-6b86ee0aeb29"
+    },
+    {
+      "name": "Rapport midday",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        200
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8765/v1/report?edition=midday",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "977ceff6-d2f4-5901-874d-36cf90f1c6f0"
+    },
+    {
+      "name": "Closing",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        400
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 22 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cc5469db-498e-55a4-b41b-d83aaf951ae7"
+    },
+    {
+      "name": "Rapport closing",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8765/v1/report?edition=closing",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "11c1083c-051b-5641-9fbe-4a8e6786c79a"
+    }
+  ],
+  "connections": {
+    "Morning": {
+      "main": [
+        [
+          {
+            "node": "Rapport morning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Midday": {
+      "main": [
+        [
+          {
+            "node": "Rapport midday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Closing": {
+      "main": [
+        [
+          {
+            "node": "Rapport closing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

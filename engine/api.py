@@ -1,5 +1,7 @@
 """Internal API reachable on the Compose network."""
 import hmac
+import csv
+from io import StringIO
 import json
 import logging
 import os
@@ -11,11 +13,20 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
-from .analytics import analyze
+from .analytics import analyze, compare
 from .provider import IDENTITY, import_prices
 
 IMPORT_FILE = Path("/imports/prices.csv")
 MAX_BYTES = 16 * 1024 * 1024
+LISTING_KEYS = ("source", "ticker", "venue", "currency")
+
+
+def prices(conn, identity):
+    return conn.execute("""
+        SELECT day, high, low, close FROM meridian.daily_price
+        WHERE (source, ticker, venue, currency) = (%s, %s, %s, %s)
+        ORDER BY day
+    """, identity).fetchall()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -57,24 +68,30 @@ class Handler(BaseHTTPRequestHandler):
                         for row in listings
                     ]})
                 elif target.path == "/v1/analysis":
-                    query = parse_qs(target.query, max_num_fields=4)
-                    keys = ("source", "ticker", "venue", "currency")
+                    query = parse_qs(target.query, max_num_fields=8, keep_blank_values=True)
+                    benchmark_keys = tuple("benchmark_" + key for key in LISTING_KEYS)
+                    with_benchmark = bool(query.keys() & set(benchmark_keys))
+                    keys = LISTING_KEYS + benchmark_keys if with_benchmark else LISTING_KEYS
                     if set(query) != set(keys) or any(
                         len(query[key]) != 1 or not IDENTITY.fullmatch(query[key][0])
                         for key in keys
                     ):
                         raise ValueError("Identité de cotation invalide")
-                    identity = tuple(query[key][0] for key in keys)
-                    rows = conn.execute("""
-                        SELECT day, high, low, close FROM meridian.daily_price
-                        WHERE (source, ticker, venue, currency) = (%s, %s, %s, %s)
-                        ORDER BY day
-                    """, identity).fetchall()
+                    identity = tuple(query[key][0] for key in LISTING_KEYS)
+                    rows = prices(conn, identity)
                     result = analyze(rows)
                     if result is None:
                         self.reply(404, {"error": "no_prices"})
                     else:
-                        self.reply(200, {"listing": dict(zip(keys, identity)), **result})
+                        if with_benchmark:
+                            reference = tuple(query[key][0] for key in benchmark_keys)
+                            if reference[-1] != identity[-1]:
+                                raise ValueError("Le benchmark doit utiliser la même devise")
+                            result["benchmark"] = {
+                                "listing": dict(zip(LISTING_KEYS, reference)),
+                                **compare(rows, prices(conn, reference)),
+                            }
+                        self.reply(200, {"listing": dict(zip(LISTING_KEYS, identity)), **result})
                 elif target.path == "/v1/report":
                     query = parse_qs(target.query, max_num_fields=1)
                     edition = query.get("edition", [])
@@ -109,16 +126,15 @@ class Handler(BaseHTTPRequestHandler):
                 raw = stream.read(MAX_BYTES + 1)
             if len(raw) > MAX_BYTES:
                 raise ValueError("CSV trop volumineux")
-            from io import StringIO
 
             with psycopg.connect() as conn:
                 result = import_prices(conn, StringIO(raw.decode("utf-8-sig"), newline=""))
             self.reply(200, result)
         except FileNotFoundError:
             self.reply(404, {"error": "missing_prices_csv"})
-        except (ValueError, UnicodeError) as exc:
+        except (ValueError, csv.Error) as exc:
             self.reply(422, {"error": str(exc)})
-        except Exception as exc:
+        except (OSError, psycopg.Error) as exc:
             logging.error("Import failed (%s)", type(exc).__name__)
             self.reply(503, {"error": "import_failed"})
 

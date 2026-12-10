@@ -1,7 +1,7 @@
 name: meridian
 services:
   db:
-    image: postgres:17.12-bookworm
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
     container_name: meridian-db
     restart: unless-stopped
     mem_limit: 1g
@@ -15,13 +15,13 @@ services:
       - ./db/init:/docker-entrypoint-initdb.d:ro
     networks: [meridian]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 5s
       timeout: 3s
       retries: 20
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n:3.5.6
+    image: docker.n8n.io/n8nio/n8n:3.5.6@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03
     container_name: meridian-n8n
     restart: unless-stopped
     mem_limit: 1536m
