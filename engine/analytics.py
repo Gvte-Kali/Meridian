@@ -2,7 +2,7 @@
 import calendar
 from bisect import bisect_right
 from math import sqrt
-from statistics import mean, pstdev, stdev
+from statistics import correlation, covariance, mean, pstdev, stdev, variance
 
 
 def ema(values, period):
@@ -63,6 +63,19 @@ def analyze(rows):
         for (_, high, low, _), previous in zip(rows[1:], close)
     ]
     duration = (days[-1] - days[0]).days
+    reference_returns = returns[-21:-1]
+    exceptional_move = None
+    if len(reference_returns) == 20:
+        reference_volatility = stdev(reference_returns)
+        if reference_volatility:
+            z_score = (returns[-1] - mean(reference_returns)) / reference_volatility
+            exceptional_move = {"z_score": z_score, "flagged": abs(z_score) >= 3}
+    levels = None
+    if len(rows) >= 20:
+        levels = {
+            "support": float(min(row[2] for row in rows[-20:])),
+            "resistance": float(max(row[1] for row in rows[-20:])),
+        }
     return {
         "from": days[0].isoformat(),
         "as_of": days[-1].isoformat(),
@@ -79,6 +92,8 @@ def analyze(rows):
         "bollinger20": dict(lower=midpoint - width, middle=midpoint, upper=midpoint + width)
             if width is not None else None,
         "atr14": wilder(true_ranges, 14),
+        "trailing_levels20": levels,
+        "latest_exceptional_move": exceptional_move,
         "extremes": {
             "best": extreme(returns, days, max),
             "worst": extreme(returns, days, min),
@@ -95,8 +110,6 @@ def extreme(returns, days, select):
 
 def compare(rows, benchmark):
     """Match daily returns only when both series share both endpoints."""
-    from statistics import correlation, covariance, variance
-
     def intervals(series):
         return {
             (previous[0], current[0]): float(current[3] / previous[3]) - 1

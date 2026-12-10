@@ -52,6 +52,8 @@ yfinance est un client non officiel. Sa licence logicielle et les [conditions Ya
 | MACD | EMA 12 moins EMA 26, puis signal EMA 9. Chaque EMA est amorcée par une moyenne simple. |
 | Bollinger 20 | SMA 20 ± deux écarts-types de population. |
 | ATR 14 | Lissage de Wilder du maximum entre haut-bas et les deux écarts absolus avec la clôture précédente. |
+| Supports et résistances | Plus bas et plus haut des 20 séances observées. Ces niveaux décrivent la fenêtre historique. |
+| Variation exceptionnelle | Rendement récent comparé aux 20 rendements précédents. Seuil de trois écarts-types échantillonnaux, dans les deux sens. |
 | Dates phares | Meilleure et pire variation entre deux observations contiguës, avec leur date de clôture. |
 | Bêta, corrélation | Covariance divisée par la variance du benchmark, et corrélation de Pearson. Appariement par les deux dates de chaque intervalle, même devise, au moins trois intervalles communs. |
 

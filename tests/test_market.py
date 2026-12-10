@@ -107,3 +107,12 @@ def test_alpha_vantage_unavailable(response):
 
     with pytest.raises(ValueError):
         normalize(response, "TEST", "XNAS", "USD")
+
+
+def test_trailing_levels_and_exceptional_move():
+    series = make_prices([100, 101] * 11 + [130])
+    result = analyze(series)
+    assert result["trailing_levels20"] == {"support": 99, "resistance": 131}
+    assert result["latest_exceptional_move"]["flagged"]
+    assert result["latest_exceptional_move"]["z_score"] > 3
+    assert analyze(make_prices([100] * 22))["latest_exceptional_move"] is None

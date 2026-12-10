@@ -24,6 +24,8 @@ def rows(stream):
             if not re.fullmatch(r"[A-Z]{3}", currency):
                 raise ValueError
             day = date.fromisoformat(session)
+            if day.isoformat() != session or day.year < 1800:
+                raise ValueError
             prices = tuple(Decimal(v) for v in (opening, high, low, close))
             if any(not p.is_finite() or not Decimal("0.000000000001") <= p <= 10**12 for p in prices):
                 raise ValueError

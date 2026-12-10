@@ -31,6 +31,8 @@ services:
     environment:
       TZ: ${TZ:-Europe/Paris}
       GENERIC_TIMEZONE: Europe/Paris
+      NO_PROXY: localhost,127.0.0.1,engine,db,meridian-db
+      no_proxy: localhost,127.0.0.1,engine,db,meridian-db
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: db
       DB_POSTGRESDB_DATABASE: meridian_n8n

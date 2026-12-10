@@ -7,6 +7,8 @@ services:
     security_opt: [no-new-privileges:true]
     cap_drop: [ALL]
     environment:
+      NO_PROXY: localhost,127.0.0.1,engine,db,meridian-db
+      no_proxy: localhost,127.0.0.1,engine,db,meridian-db
       PGHOST: ${ENGINE_DB_HOST:-meridian-db}
       PGDATABASE: ${POSTGRES_DB:-meridian}
       PGUSER: meridian_engine
