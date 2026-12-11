@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
@@ -24,6 +25,8 @@ GROUPS = {
     "market": ("instrument", "daily_price", "model_snapshot", "report_archive"),
     "portfolios": ("instrument", "profile", "portfolio", "operation", "tr_account_scope", "tr_batch", "tr_event", "tr_batch_row"),
     "watchlist": ("instrument",),
+    "profile": ("profile","instrument","portfolio","operation","profile_watchlist","profitability_simulation"),
+    "portfolio": ("instrument","portfolio","operation"),
 }
 INTRODUCED = {"profile","tr_account_scope","broker_fee_schedule","tax_rule_version","profitability_simulation","profile_watchlist"}
 IDENTITIES = {"instrument", "portfolio", "operation", "activity", "profile",
@@ -65,7 +68,7 @@ def decode(blob, password):
     if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) :
         raise ValueError("Composants de l’archive incohérents.")
     expected = set(GROUPS[group]) if manifest["schema"] == SCHEMA else set(GROUPS[group]) - INTRODUCED
-    if set(tables) != expected:
+    if set(tables) != expected or (group in ("profile","portfolio") and manifest["schema"] != SCHEMA):
         raise ValueError("Composants de l’archive incohérents.")
     try:
         valid_tables = all(isinstance(rows,list) and all(
@@ -75,9 +78,11 @@ def decode(blob, password):
         valid_tables = False
     if not valid_tables:
         raise ValueError("Table logique invalide.")
-    if not isinstance(settings, dict) or set(settings) - {
-        "alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled","web_language"
-    } or (settings and group != "meridian"):
+    known = {"alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled","web_language"}
+    if not isinstance(settings,dict) or (settings and group != "meridian") or any(
+        key not in known and (not re.fullmatch(r"profile_transfer:[a-f0-9]{64}",key) or value is not True)
+        for key,value in settings.items()
+    ):
         raise ValueError("Configuration d’archive invalide.")
     if "web_language" in settings and settings["web_language"] not in ("en", "fr"):
         raise ValueError("Configuration d’archive invalide.")
@@ -87,7 +92,7 @@ def decode(blob, password):
 
 
 def gather(conn, group, read_setting, vault):
-    if group not in GROUPS:
+    if group not in GROUPS or group in ("profile","portfolio"):
         raise ValueError("Type d’export inconnu.")
     conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
     tables = {}
@@ -113,6 +118,10 @@ def gather(conn, group, read_setting, vault):
             setting = read_setting(conn, key)
             if setting is not None:
                 settings[key] = (vault.decrypt(setting.encode()).decode() if key.endswith("_key") else setting)
+        settings.update(dict(conn.execute("""
+            SELECT key,value FROM meridian.settings
+            WHERE key ~ '^profile_transfer:[a-f0-9]{64}$' AND value='true'::jsonb
+        """).fetchall()))
     # Preserve the PostgreSQL JSON record text verbatim for exact numeric round-trips.
     return {
         "metadata": {"version": VERSION, "schema": SCHEMA, "group": group,

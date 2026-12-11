@@ -1,0 +1,111 @@
+{
+  "name": "Meridian · Snapshot Sheets par profil",
+  "active": false,
+  "nodes": [
+    {
+      "name": "Lancer manuellement",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "id": "624e13ed-25bd-57d9-a16a-c416fb0b736e"
+    },
+    {
+      "name": "Lire les cotations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://engine:8765/v1/profile-report?profile=REPLACE_WITH_PROFILE_ID&edition=closing",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a4806f28-f92c-50d3-b4a2-c613fe68b7d6"
+    },
+    {
+      "name": "Configurer la feuille privée",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        0
+      ],
+      "id": "19ed7fdf-243f-5a99-912d-c59796007b88",
+      "parameters": {
+        "jsCode": "const spreadsheetId = '';\nconst sheetId = -1;\nif (!/^[A-Za-z0-9_-]+$/.test(spreadsheetId) || !Number.isInteger(sheetId) || sheetId < 0) {\n  throw new Error('Configurer spreadsheetId et sheetId dans ce nœud.');\n}\nconst keys = ['profile_id', 'portfolio_id', 'row_type', 'isin', 'currency', 'units', 'cost_eur', 'value_eur', 'as_of'];\nconst report = $input.first().json;\nif (!Number.isInteger(report.profile_id) || !Array.isArray(report.portfolios)) throw new Error('Rapport de profil invalide.');\nconst values = [keys];\nfor (const book of report.portfolios) {\n  values.push([report.profile_id, book.id, 'portfolio', '', 'EUR', book.holdings_count, book.cost, book.value ?? '', '']);\n  for (const item of book.positions) {\n    values.push([report.profile_id, book.id, 'holding', item.isin ?? '', item.currency, item.units, item.cost, item.market_value ?? '', item.as_of ?? '']);\n  }\n}\nreturn [{ json: {\n  spreadsheetId,\n  body: { requests: [{ updateCells: {\n    range: { sheetId, startRowIndex: 0, startColumnIndex: 0, endColumnIndex: keys.length },\n    rows: values.map(row => ({ values: row.map(value => ({\n      userEnteredValue: typeof value === 'number' ? { numberValue: value } : { stringValue: String(value) },\n    })) })),\n    fields: 'userEnteredValue',\n  } }] },\n} }];"
+      }
+    },
+    {
+      "name": "Remplacer les lignes de cotations",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        820,
+        0
+      ],
+      "id": "f37dac29-cf06-5c27-9c39-d15c953a908a",
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $json.spreadsheetId }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Lancer manuellement": {
+      "main": [
+        [
+          {
+            "node": "Lire les cotations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Lire les cotations": {
+      "main": [
+        [
+          {
+            "node": "Configurer la feuille privée",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configurer la feuille privée": {
+      "main": [
+        [
+          {
+            "node": "Remplacer les lignes de cotations",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Paris",
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

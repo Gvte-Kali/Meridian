@@ -39,7 +39,8 @@ ACTIONS = {
     "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "opening-position": "portfolios", "portfolio-import": "portfolios",
     "providers": "providers", "collect": "providers", "logout": "login",
     "tr-preview": "trade-republic", "tr-commit": "trade-republic", "tr-revert": "trade-republic",
-    "profile": "profiles", "portfolio-settings": "portfolios", "profitability": "profitability",
+    "profile": "profiles", "profile-archive": "profiles", "profile-preview": "profiles",
+    "profile-import": "profiles", "portfolio-settings": "portfolios", "profitability": "profitability",
     "pricing-version": "profitability", "watch-personal": "watchlist",
     "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",
 }
@@ -300,7 +301,7 @@ async def form_data(request):
         raise EngineError(403, "Formulaire expiré. Rechargez la page.")
     values = {key: value for key, value in form.items() if isinstance(value, str) and key != "csrf"}
     try:
-        if request.url.path == "/restore":
+        if request.url.path in ("/restore","/action/profile-preview","/action/profile-import"):
             upload = form.get("file")
             if upload is None or isinstance(upload,str):
                 raise EngineError(422,"Sélectionnez une archive Meridian.")
@@ -428,7 +429,7 @@ def page_data(request, page, token):
         return engine(with_scope(request,"trade-republic?" + urlencode({"account": account})), token)
     if page in ("profiles","portfolios","profitability"):
         keys = {"profiles":("include","include_portfolio"), "portfolios":("portfolio",),
-                "profitability":("portfolio","instrument","simulation")}[page]
+                "profitability":("portfolio","instrument","simulation","broker","bucket","isin")}[page]
         params = [(key,value) for key in keys for value in request.query_params.getlist(key)]
         path = page + ("?" + urlencode(params) if params else "")
         return engine(with_scope(request,path),token)
@@ -451,7 +452,7 @@ def page_data(request, page, token):
     if page == "backup":
         return {}
     if page in PAGES:
-        result = engine(page, token)
+        result = engine(with_scope(request,page) if page == "dashboard" else page, token)
         if page == "dashboard":
             latest = max((i for i in result["instruments"] if i["active"] and i["as_of"]),
                          key=lambda i: i["as_of"], default=None)
@@ -556,6 +557,13 @@ async def process_action(request: Request, action: str):
         else:
             data.pop("profile",None)
         result = await run_in_threadpool(engine, action, token, data)
+        if action == "profile-archive":
+            return Response(base64.b64decode(result["archive"]),media_type="application/octet-stream",headers={
+                "Content-Disposition": f'attachment; filename="meridian-{data["group"]}-{date.today()}.meridian"'
+            })
+        if action == "profile-preview":
+            page_state = await run_in_threadpool(page_data,request,page,token)
+            return browser_context(request,page,{**page_state,"transfer_preview":result})
         if action == "profitability":
             page_state = await run_in_threadpool(page_data, request, page, token)
             return browser_context(request,page,{**page_state,"inputs":data,"outcome":result},

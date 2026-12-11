@@ -2,6 +2,7 @@
 import base64
 import csv
 from datetime import date, datetime
+from decimal import Decimal
 from io import StringIO
 import json
 import os
@@ -15,7 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from . import alpha_vantage, archive, n8n, portfolio, profiles, simulations, tr_repository, web_auth
+from . import alpha_vantage, archive, n8n, portfolio, profile_transfer, profiles, simulations, tr_repository, web_auth
 from .analytics import analyze
 from .provider import IDENTITY, import_prices
 from .scoring import score
@@ -214,6 +215,23 @@ def consolidated(conn, scope_ids, portfolio_ids=()):
     return {"rows":rows,"totals":values if rows else {}}
 
 
+def profile_report(conn, scope, edition=None):
+    record = next(p for p in profiles.available(conn) if p["id"] == scope)
+    mode = record["settings"].get("report_export")
+    if edition is not None and (edition not in ("morning","midday","closing") or mode not in ("totals","holdings")):
+        raise ValueError("This profile is not enabled for automatic report export.")
+    position_data = [
+        {"id":p["id"],"name":p["name"],"type":p["kind"],"cost":sum(i["cost"] for i in p["positions"]),
+         "value":p["value"],"holdings_count":p["holdings_count"],"positions":[
+            {key:item[key] for key in ("isin","ticker","venue","currency","as_of","units","cost","market_value","gain")}
+            for item in p["positions"] if item["units"] != "0"
+        ] if edition is None or mode == "holdings" else []}
+        for p in portfolios(conn,scope)["portfolios"] if p["kind"] != "DEMO"
+    ]
+    return {"profile_id":scope,"profile_name":record["name"],"portfolios":position_data,
+            "edition":edition,"generated_at":datetime.now(ZoneInfo("Europe/Paris")).isoformat()}
+
+
 def calculator_context(conn, scope, query):
     data = {"fee_versions":simulations.versions(conn,"fees"), "tax_versions":simulations.versions(conn,"tax"),
             "saved":simulations.saved(conn,scope), "inputs":{}}
@@ -240,6 +258,22 @@ def calculator_context(conn, scope, query):
                     "existing_basis":format(entry["cost"],".12f"), "account":book["kind"].lower() if book["kind"] in ("PEA","CTO") else "none",
                     "portfolio":book["id"],
                 })
+    if query.get("broker") and query.get("bucket") and query.get("isin"):
+        alias, bucket, isin = (query[key][0] for key in ("broker","bucket","isin"))
+        state = tr_repository.summary(conn,scope,alias)
+        if state.get("account") != alias:
+            raise ValueError("The financial profile is unavailable.")
+        matched = next((p for p in state.get("positions",[]) if p["isin"]==isin and p["account_type"]==bucket
+                        and p["currency"]=="EUR" and p["quantity"] > 0 and p["cost"] is not None and p["cost"] > 0),None)
+        if not matched:
+            raise ValueError("This broker holding has insufficient EUR cost history.")
+        average = matched["cost"] / matched["quantity"]
+        data["inputs"] = {"isin":isin,"currency":"EUR","quantity":format(matched["quantity"],"f"),
+                          "buy_price":format(average,".12f"),"existing_basis":format(matched["cost"],".12f"),
+                          "account":"pea" if bucket=="PEA" else "none"}
+        if matched.get("value"):
+            data["inputs"]["sell_price"] = format(Decimal(matched["value"]) / matched["quantity"],".12f")
+        data["historical_fees"] = float(abs(matched["fees"]))
     if query.get("simulation"):
         key = profiles.identifier(query["simulation"][0])
         entry = conn.execute("""
@@ -365,18 +399,11 @@ def view(conn, path, query):
             picked = query.get("include", [])
             portfolio_ids = [profiles.identifier(i) for i in query.get("include_portfolio", [])]
             return {"profiles":records,"selected":scope,"picked":picked,
-                    "available_portfolios":[{"id":key,"name":name,"profile_id":owner} for key,name,owner in conn.execute(
-                        "SELECT id,name,profile_id FROM meridian.portfolio WHERE kind<>'DEMO' ORDER BY name,id")],
+                    "available_portfolios":[{"id":key,"name":name,"profile_id":owner,"kind":kind} for key,name,owner,kind in conn.execute(
+                        "SELECT id,name,profile_id,kind FROM meridian.portfolio ORDER BY name,id") ],
                     "consolidation":consolidated(conn,picked,portfolio_ids) if picked else {}}
         if path == "profile-report":
-            profile = next(p for p in profiles.available(conn) if p["id"] == scope)
-            position_data = [
-                {"id":p["id"],"name":p["name"],"type":p["kind"],"positions":[
-                    {key:item[key] for key in ("isin","ticker","venue","currency","as_of","units","cost","market_value","gain")}
-                    for item in p["positions"] if item["units"] != "0"
-                ]} for p in portfolios(conn,scope)["portfolios"] if p["kind"] != "DEMO"
-            ]
-            return {"profile_id":scope,"profile_name":profile["name"],"portfolios":position_data}
+            return profile_report(conn,scope)
         if path == "portfolios":
             data = portfolios(conn,scope)
             if query.get("portfolio"):
@@ -406,7 +433,9 @@ def view(conn, path, query):
             WHERE i.active AND m.kind='score' ORDER BY i.id, m.as_of DESC
         """).fetchall()
         ratings = {key: value for key, value in scores if value is not None}
-        return {"instruments": tracked, "scores": ratings, "activity": activity(conn)}
+        scope = profiles.selected(conn,query.get("profile",[None])[0],fallback=True)
+        return {"instruments": tracked, "scores": ratings, "activity": activity(conn),
+                "profile_summary":consolidated(conn,[scope])}
     if path == "providers":
         return {**provider_settings(conn), "targets": [
             item for item in instruments(conn)
@@ -527,6 +556,25 @@ def mutate(conn, path, data):
         result = import_prices(conn, StringIO(csv_text, newline=""))
         record(conn, "import", "ok", f"{result['changed']} lignes modifiées sur {result['rows']}")
         return 200, result
+    elif path == "profile-archive":
+        if data.get("password") != data.get("confirmation"):
+            raise ValueError("Les mots de passe d’archive diffèrent.")
+        with psycopg.connect() as snapshot:
+            snapshot.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+            scope = profiles.selected(snapshot,data.get("profile"))
+            document = profile_transfer.export_subset(snapshot,scope,data.get("group"),data.get("portfolio"))
+        return 200, {"archive":base64.b64encode(archive.encode(document,data.get("password"))).decode()}
+    elif path in ("profile-preview","profile-import"):
+        scope = profiles.selected(conn,data.get("profile"))
+        document, digest = archive.decode_input(data)
+        if document["metadata"]["group"] not in profile_transfer.GROUPS:
+            raise ValueError("Use a profile or portfolio transfer archive.")
+        if path == "profile-preview":
+            return 200, {"group":document["metadata"]["group"],"digest":digest,
+                         "counts":{key:len(rows) for key,rows in document["tables"].items()}}
+        if digest != data.get("digest") or data.get("confirmed") != "yes":
+            raise ValueError("Validez d’abord l’aperçu de ce fichier.")
+        return 200, profile_transfer.import_subset(conn,scope,document,profiles.clean(data.get("name",""),80),set_setting)
     elif path == "profile":
         profiles.update_profile(conn,data.get("intent"),data)
     elif path == "portfolio":
@@ -634,7 +682,7 @@ def dispatch(handler, target, method):
                 handler.reply(401, {"error": "Session expirée."})
                 return
             if method == "GET":
-                status, result = 200, view(conn, path, parse_qs(target.query, max_num_fields=10))
+                status, result = 200, view(conn, path, parse_qs(target.query, max_num_fields=None if path == "profiles" else 10))
             else:
                 status, result = mutate(conn, path, {**data, "token": token})
         handler.reply(status, result)

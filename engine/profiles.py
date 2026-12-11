@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 PORTFOLIO_KINDS = ("PEA", "CTO", "AV", "DEMO", "OTHER")
 PROFILE_FIELDS = (
     "description","color","currency","tax_country","horizon","objectives","risk",
-    "sector_targets","country_targets","monthly_budget","benchmark","report_preferences","tax_notes",
+    "sector_targets","country_targets","monthly_budget","benchmark","report_preferences","tax_notes","report_export",
 )
 PORTFOLIO_FIELDS = ("currency", "benchmark", "tax_notes", "initial_capital")
 
@@ -62,6 +62,8 @@ def settings_from(data, keys):
             pattern = r"[A-Z]{3}" if key == "currency" else r"[A-Z]{2}"
             if not re.fullmatch(pattern, value):
                 raise ValueError("Use a valid currency or country code.")
+        if key == "report_export" and value not in ("totals","holdings"):
+            raise ValueError("Invalid report export preference.")
         if key in ("monthly_budget","initial_capital"):
             if not re.fullmatch(r"\d{1,12}(?:[.,]\d{1,2})?", value):
                 raise ValueError("Invalid profile budget.")

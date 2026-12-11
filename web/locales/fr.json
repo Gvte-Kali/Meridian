@@ -25,5 +25,19 @@
   "Use a separate alias for a virtual import.": "Utilisez un alias distinct pour un import fictif.",
   "Use the existing portfolio mapping for this broker account.": "Utilisez la correspondance de portefeuilles existante pour ce compte courtier.",
   "Choose a destination for each account type present in the file.": "Choisissez une destination pour chaque type de compte présent dans le fichier.",
-  "These transactions already exist under another real broker account alias.": "Ces opérations sont déjà présentes sous un autre alias de compte courtier réel."
+  "These transactions already exist under another real broker account alias.": "Ces opérations sont déjà présentes sous un autre alias de compte courtier réel.",
+  "Invalid transfer scope.": "Périmètre de transfert invalide.",
+  "Invalid instrument in profile archive.": "Instrument invalide dans l’archive de profil.",
+  "An existing listing has a different ISIN.": "Une cotation existante a un ISIN différent.",
+  "Duplicate record in profile archive.": "Enregistrement dupliqué dans l’archive de profil.",
+  "Use a profile or portfolio transfer archive.": "Utilisez une archive de transfert de profil ou de portefeuille.",
+  "A portfolio archive must contain one portfolio.": "Une archive de portefeuille doit contenir exactement un portefeuille.",
+  "Enter a new destination name.": "Indiquez un nouveau nom à la destination.",
+  "This transfer archive has already been imported.": "Cette archive de transfert est déjà importée.",
+  "A profile archive must contain one profile.": "Une archive de profil doit contenir exactement un profil.",
+  "Invalid profile archive references.": "Références invalides dans l’archive de profil.",
+  "This broker holding has insufficient EUR cost history.": "L’historique de coût en EUR de cette position est insuffisant.",
+  "Invalid report export preference.": "Préférence d’export de rapport invalide.",
+  "Use another installation for this transfer.": "Utilisez une autre installation pour ce transfert.",
+  "This profile is not enabled for automatic report export.": "Ce profil n’autorise pas les exports automatiques de rapports."
 }

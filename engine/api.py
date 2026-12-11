@@ -71,6 +71,12 @@ class Handler(BaseHTTPRequestHandler):
                     self.reply(200, {"status": "ready"})
                 elif target.path == "/v1/trade-republic-summary":
                     self.reply(200, workspace.tr_repository.reporting(conn))
+                elif target.path == "/v1/profile-report":
+                    query = parse_qs(target.query, max_num_fields=2)
+                    if len(query.get("profile",[])) != 1 or len(query.get("edition",[])) != 1:
+                        raise ValueError("Specify a profile and report edition.")
+                    scope = workspace.profiles.selected(conn, query["profile"][0])
+                    self.reply(200, workspace.profile_report(conn,scope,query["edition"][0]))
                 elif target.path == "/v1/listings":
                     listings = conn.execute("""
                         SELECT source, ticker, venue, currency, max(day), count(*)

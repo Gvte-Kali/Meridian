@@ -15,3 +15,9 @@ Le périmètre actuel couvre l’inventaire et la fraîcheur des cours. Les tabl
 ## Couverture Trade Republic
 
 `sheets-tr-coverage.json` suit la configuration Sheets ci-dessus avec son propre onglet. Le workflow appelle `/v1/trade-republic-summary` et exporte uniquement les colonnes `active_events`, `from`, `to`. Les rapports JSON incluent le même objet `trade_republic`. L’import de relevés reste dans Meridian Web.
+
+## Rapports et Sheets par profil
+
+Dans le profil, renseigner l’autorisation d’export, puis importer `reports-profiles.json` ou `sheets-profiles.json`. Remplacer `REPLACE_WITH_PROFILE_ID` dans chaque URL Engine par l’identifiant du profil. Associer le credential Header Auth habituel. Le premier workflow prépare les éditions à 08h00, 15h00 et 22h30 Europe/Paris. Le second met à jour manuellement un onglet ou un classeur dédié au profil avec les paramètres OAuth habituels. Répéter la configuration du workflow pour chaque profil autorisé. Les deux utilisent les données déjà disponibles et ne déclenchent aucune collecte supplémentaire.
+
+Les sorties transportent des identifiants de profil et de portefeuille. Seuls les portefeuilles réels sont exportés. L’autorisation **Totaux** omet les positions. Aucun relevé, identifiant bancaire, secret ou historique brut ne figure dans les sorties. La consolidation extérieure nécessite une sélection explicite des profils et reste à configurer séparément.

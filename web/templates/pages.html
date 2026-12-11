@@ -2,6 +2,16 @@
 {% set items = data.get('instruments',[]) %}
 {% set covered = items|selectattr('as_of')|list %}
 {% set active = items|selectattr('active')|list %}
+{% if data.get('profile_summary',{}).get('totals') %}
+<section class="panel">
+  <div class="section-title"><h2>{{ t('Patrimoine du profil') }}</h2><a href="/portfolios">{{ t('Portefeuilles') }}</a></div>
+  <dl class="metrics">
+    <dt>{{ t('Coût EUR') }}</dt><dd>{{ data.profile_summary.totals.invested|num }}</dd>
+    <dt>{{ t('Valeur EUR') }}</dt><dd>{{ data.profile_summary.totals.value|num }}</dd>
+    <dt>{{ t('Gain réalisé EUR') }}</dt><dd>{{ data.profile_summary.totals.realized|num }}</dd>
+  </dl>
+</section>
+{% endif %}
 <section class="stats" aria-label="{{ t('Synthèse') }}">
   <article class="panel stat"><span>{{ t('Instruments suivis') }}</span><strong>{{ active|length }}</strong><small>{{ items|length }} {{ t('dans la watchlist') }}</small></article>
   <article class="panel stat"><span>{{ t('Places suivies') }}</span><strong>{{ active|map(attribute='venue')|unique|list|length }}</strong><small>{{ active|map(attribute='venue')|unique|join(', ') or t('Aucune cotation active') }}</small></article>
