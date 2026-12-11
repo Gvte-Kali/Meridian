@@ -65,11 +65,12 @@ try {
   assert.match(await page.locator("main").innerText(), /\+9,09 %/);
 
   await page.getByRole("link", { name: "Portefeuilles", exact: true }).click();
-  await page.getByLabel("Nom", { exact: true }).fill(portfolio);
+  await page.locator('form[action="/action/portfolio"] [name="name"]').fill(portfolio);
   await page.getByRole("button", { name: "Créer le portefeuille" }).click();
-  await page.locator('select[name=portfolio]').selectOption({ label: portfolio });
-  await page.locator('select[name=instrument]').selectOption({ label: ticker + " · XPAR" });
-  await page.getByLabel("Quantité").fill("1.5");
+  const ordinary = page.locator('form[action="/action/operation"]');
+  await ordinary.locator('select[name=portfolio]').selectOption({ label: portfolio });
+  await ordinary.locator('select[name=instrument]').selectOption({ label: ticker + " · XPAR" });
+  await ordinary.locator('[name="quantity"]').fill("1.5");
   await page.getByLabel("Prix unitaire ou dividende brut total").fill("10");
   await page.getByRole("button", { name: "Enregistrer l’opération" }).click();
   await page.getByRole("heading", { name: portfolio + " · PEA" }).waitFor();
@@ -83,6 +84,7 @@ try {
   await page.goto(url + "/reports");
   await page.getByRole("button", { name: "Générer le rapport" }).click();
   await page.getByText("Matin ·").waitFor();
+  await page.goto(url + "/portfolios");
   const opening = page.locator('form[action="/action/opening-position"]');
   await opening.locator('[name="portfolio"]').selectOption({ label: portfolio });
   await opening.locator('[name="isin"]').fill("FR0000120271");
