@@ -21,6 +21,9 @@ try {
   page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url + "/watchlist");
+  await page.getByRole("heading", { name: /First-time setup|Sign in/ }).waitFor();
+  await page.getByLabel("Interface language").selectOption("fr");
+  await page.getByRole("button", { name: "Save language" }).click();
   await page.getByRole("heading", { name: /Premier démarrage|Connexion/ }).waitFor();
   if (await page.getByLabel("Code d’installation").count()) {
     await page.getByLabel("Code d’installation").fill(setupCode);
@@ -125,9 +128,16 @@ try {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(url + "/dashboard");
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
-  await page.getByRole("button", { name: "Se déconnecter" }).click();
+  await page.goto(url + "/system");
+  await page.locator('select[name="language"]').selectOption("en");
+  await page.getByRole("button", { name: "Enregistrer la langue" }).click();
+  await page.getByRole("heading", { name: "Settings" }).waitFor();
+  await page.goto(url + "/dashboard");
+  await page.getByRole("heading", { name: "Dashboard" }).waitFor();
+  assert.equal(await page.locator("html").getAttribute("lang"), "en");
+  await page.getByRole("button", { name: "Sign out" }).click();
   await page.goto(url + "/portfolios");
-  await page.getByRole("heading", { name: "Connexion" }).waitFor();
+  await page.getByRole("heading", { name: "Sign in" }).waitFor();
   assert.deepEqual(errors, []);
   console.log("Chromium : création du compte, import, analyse, portefeuille, pages, rapport, Trade Republic avec chevauchement et annulation, mobile et logout.");
 } finally {

@@ -51,7 +51,7 @@ target, target_jar = client()
 target.open(TARGET + "/restore",timeout=8).close()
 with archive_submit(target,target_jar,{"code":SETUP,"password":KEY,"intent":"preview"},encrypted) as preview:
     html = preview.read().decode()
-assert "Contenu vérifié" in html
+assert "Verified contents" in html
 import re
 fingerprint = re.search(r'name="digest" value="([a-f0-9]{64})"',html)[1]
 with archive_submit(target,target_jar,{"code":SETUP,"password":KEY,"intent":"apply",

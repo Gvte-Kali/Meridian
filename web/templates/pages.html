@@ -2,120 +2,120 @@
 {% set items = data.get('instruments',[]) %}
 {% set covered = items|selectattr('as_of')|list %}
 {% set active = items|selectattr('active')|list %}
-<section class="stats" aria-label="Synthèse">
-  <article class="panel stat"><span>Instruments suivis</span><strong>{{ active|length }}</strong><small>{{ items|length }} dans la watchlist</small></article>
-  <article class="panel stat"><span>Places suivies</span><strong>{{ active|map(attribute='venue')|unique|list|length }}</strong><small>{{ active|map(attribute='venue')|unique|join(', ') or 'Aucune cotation active' }}</small></article>
-  <article class="panel stat"><span>Couverture des cours</span><strong>{{ covered|length }}<em> / {{ items|length }}</em></strong><small>Cotations avec historique</small></article>
-  <article class="panel stat"><span>Dernière séance</span><strong class="date-value">{{ (covered|map(attribute='as_of')|max) if covered else '—' }}</strong><small>Date de marché importée</small></article>
+<section class="stats" aria-label="{{ t('Synthèse') }}">
+  <article class="panel stat"><span>{{ t('Instruments suivis') }}</span><strong>{{ active|length }}</strong><small>{{ items|length }} {{ t('dans la watchlist') }}</small></article>
+  <article class="panel stat"><span>{{ t('Places suivies') }}</span><strong>{{ active|map(attribute='venue')|unique|list|length }}</strong><small>{{ active|map(attribute='venue')|unique|join(', ') or t('Aucune cotation active') }}</small></article>
+  <article class="panel stat"><span>{{ t('Couverture des cours') }}</span><strong>{{ covered|length }}<em> / {{ items|length }}</em></strong><small>{{ t('Cotations avec historique') }}</small></article>
+  <article class="panel stat"><span>{{ t('Dernière séance') }}</span><strong class="date-value">{{ (covered|map(attribute='as_of')|max) if covered else '—' }}</strong><small>{{ t('Date de marché importée') }}</small></article>
 </section>
 <div class="split">
 <section class="panel main-panel">
-  <div class="section-title"><h2>{{ data.featured.ticker ~ ' · Historique des clôtures' if data.featured else 'Historique des clôtures' }}</h2>{% if data.featured %}<a href="/instrument?id={{ data.featured.id }}">Voir la fiche →</a>{% endif %}</div>
-  {% if data.featured %}{{ chart(data.featured.history, 'Clôtures enregistrées pour ' ~ data.featured.ticker) }}
-  {% else %}<div class="empty chart-empty"><div class="empty-symbol" aria-hidden="true">⌁</div><h3>En attente de cours</h3><p>Ajoutez une cotation vérifiée et importez son historique CSV.</p><a class="button secondary" href="/demo">Voir un graphique de démonstration</a></div>{% endif %}
+  <div class="section-title"><h2>{{ data.featured.ticker ~ ' · ' ~ t('Historique des clôtures') if data.featured else t('Historique des clôtures') }}</h2>{% if data.featured %}<a href="/instrument?id={{ data.featured.id }}">{{ t('Voir la fiche →') }}</a>{% endif %}</div>
+  {% if data.featured %}{{ chart(data.featured.history, t('Clôtures enregistrées pour') ~ ' ' ~ data.featured.ticker) }}
+  {% else %}<div class="empty chart-empty"><div class="empty-symbol" aria-hidden="true">⌁</div><h3>{{ t('En attente de cours') }}</h3><p>{{ t('Ajoutez une cotation vérifiée et importez son historique CSV.') }}</p><a class="button secondary" href="/demo">{{ t('Voir un graphique de démonstration') }}</a></div>{% endif %}
 </section>
 <section class="panel">
-  <div class="section-title"><h2>Premiers pas</h2></div>
+  <div class="section-title"><h2>{{ t('Premiers pas') }}</h2></div>
   <ul class="checklist">
-    <li><span class="step done">✓</span><div>Créer le compte<small>Administrateur configuré</small></div></li>
-    <li><span class="step {{ 'done' if items else '' }}">{{ '✓' if items else '2' }}</span><div><a href="/watchlist#instrument">Ajouter une cotation</a><small>Identité, place et devise</small></div></li>
-    <li><span class="step {{ 'done' if covered else '' }}">{{ '✓' if covered else '3' }}</span><div><a href="/watchlist#import">Importer les cours</a><small>CSV ou fournisseur configuré</small></div></li>
-    <li><span class="step">+</span><div><a href="/portfolios">Créer un portefeuille</a><small>PEA ou CTO, saisie manuelle</small></div></li>
-    <li><span class="step">+</span><div><a href="/automation">Configurer l’automatisation</a><small>Facultatif · n8n et Google Sheets</small></div></li>
+    <li><span class="step done">✓</span><div>{{ t('Créer le compte') }}<small>{{ t('Administrateur configuré') }}</small></div></li>
+    <li><span class="step {{ 'done' if items else '' }}">{{ '✓' if items else '2' }}</span><div><a href="/watchlist#instrument">{{ t('Ajouter une cotation') }}</a><small>{{ t('Identité, place et devise') }}</small></div></li>
+    <li><span class="step {{ 'done' if covered else '' }}">{{ '✓' if covered else '3' }}</span><div><a href="/watchlist#import">{{ t('Importer les cours') }}</a><small>{{ t('CSV ou fournisseur configuré') }}</small></div></li>
+    <li><span class="step">+</span><div><a href="/portfolios">{{ t('Créer un portefeuille') }}</a><small>{{ t('PEA ou CTO, saisie manuelle') }}</small></div></li>
+    <li><span class="step">+</span><div><a href="/automation">{{ t('Configurer l’automatisation') }}</a><small>{{ t('Facultatif · n8n et Google Sheets') }}</small></div></li>
   </ul>
 </section>
 </div>
 <div class="split">
-<section class="panel"><div class="section-title"><h2>Cotations suivies</h2><a href="/watchlist">Voir la watchlist →</a></div>
-{% if items %}<div class="table-wrap"><table><thead><tr><th>Instrument</th><th>Cours</th><th>Séance</th><th>Score enregistré</th></tr></thead><tbody>
+<section class="panel"><div class="section-title"><h2>{{ t('Cotations suivies') }}</h2><a href="/watchlist">{{ t('Voir la watchlist →') }}</a></div>
+{% if items %}<div class="table-wrap"><table><thead><tr><th>Instrument</th><th>{{ t('Cours') }}</th><th>{{ t('Séance') }}</th><th>{{ t('Score enregistré') }}</th></tr></thead><tbody>
 {% for item in items[:8] %}<tr><td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.venue }}</small></td><td>{{ item.last_close|num }} {{ item.currency if item.last_close is not none else '' }}</td><td>{{ item.as_of or '—' }}</td><td>{{ data.scores.get(item.id|string,'—') }}</td></tr>{% endfor %}
-</tbody></table></div>{% else %}<p class="empty">Votre watchlist est vide.</p>{% endif %}</section>
-<section class="panel"><div class="section-title"><h2>Dernières collectes</h2></div>
-{% for item in data.get('activity',[])[:6] %}<div class="activity"><span class="status-dot {{ 'error' if item.status == 'error' else '' }}"></span><div>{{ 'Tentative fournisseur' if item.status == 'attempt' else item.detail }}<small>{{ item.at[:16]|replace('T',' ') }} UTC</small></div></div>{% else %}<p class="empty">Aucune collecte enregistrée.</p>{% endfor %}
+</tbody></table></div>{% else %}<p class="empty">{{ t('Votre watchlist est vide.') }}</p>{% endif %}</section>
+<section class="panel"><div class="section-title"><h2>{{ t('Dernières collectes') }}</h2></div>
+{% for item in data.get('activity',[])[:6] %}<div class="activity"><span class="status-dot {{ 'error' if item.status == 'error' else '' }}"></span><div>{{ t('Tentative fournisseur') if item.status == 'attempt' else t(item.detail) }}<small>{{ item.at[:16]|replace('T',' ') }} UTC</small></div></div>{% else %}<p class="empty">{{ t('Aucune collecte enregistrée.') }}</p>{% endfor %}
 </section>
 </div>
 
 {% elif page == 'watchlist' %}
 <section class="panel">
-  <div class="section-title"><h2>Instruments</h2><a href="#instrument">Ajouter une cotation</a></div>
+  <div class="section-title"><h2>Instruments</h2><a href="#instrument">{{ t('Ajouter une cotation') }}</a></div>
   <div class="filters" data-watch-filters>
-    <label>Recherche<input type="search" data-filter="search" placeholder="ISIN, ticker ou nom"></label>
-    {% for field,label in (('country','Pays'),('sector','Secteur'),('currency','Devise'),('asset_type','Type')) %}
-    <label>{{ label }}<select data-filter="{{ field }}"><option value="">Tous</option>{% for item in data.get('instruments',[])|map(attribute=field)|select|unique|sort %}<option>{{ item }}</option>{% endfor %}</select></label>
+    <label>{{ t('Recherche') }}<input type="search" data-filter="search" placeholder="{{ t('ISIN, ticker ou nom') }}"></label>
+    {% for field,label in (('country',t('Pays')),('sector',t('Secteur')),('currency',t('Devise')),('asset_type','Type')) %}
+    <label>{{ label }}<select data-filter="{{ field }}"><option value="">{{ t('Tous') }}</option>{% for item in data.get('instruments',[])|map(attribute=field)|select|unique|sort %}<option value="{{ item }}">{{ localized_label(item) if field == 'asset_type' else item }}</option>{% endfor %}</select></label>
     {% endfor %}
   </div>
-  <div class="table-wrap"><table data-watch><thead><tr><th>Instrument</th><th>Identité</th><th>Dernière séance</th><th>Cours</th><th>Suivi</th><th>Actions</th></tr></thead><tbody>
+  <div class="table-wrap"><table data-watch><thead><tr><th>Instrument</th><th>{{ t('Identité') }}</th><th>{{ t('Dernière séance') }}</th><th>{{ t('Cours') }}</th><th>{{ t('Suivi') }}</th><th>Actions</th></tr></thead><tbody>
   {% for item in data.get('instruments',[]) %}<tr data-search="{{ item.ticker }} {{ item.name }} {{ item.isin or '' }}" data-country="{{ item.country }}" data-sector="{{ item.sector }}" data-currency="{{ item.currency }}" data-asset_type="{{ item.asset_type }}">
-    <td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.name }}</small></td><td>{{ item.venue }} · {{ item.currency }}<small>{{ item.isin or 'ISIN non renseigné' }}</small></td><td>{{ item.as_of or '—' }}</td><td>{{ item.last_close|num }}</td><td>{{ 'Actif' if item.active else 'En pause' }}</td>
-    <td><div class="row-actions"><form method="post" action="/action/toggle">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><button class="ghost">{{ 'Suspendre' if item.active else 'Réactiver' }}</button></form>
-    <form method="post" action="/action/remove" data-confirm="Retirer cette cotation de la watchlist ?">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><button class="ghost danger">Retirer</button></form></div></td>
-  </tr>{% else %}<tr><td colspan="6">Aucun instrument enregistré.</td></tr>{% endfor %}</tbody></table></div>
+    <td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.name }}</small></td><td>{{ item.venue }} · {{ item.currency }}<small>{{ item.isin or t('ISIN non renseigné') }}</small></td><td>{{ item.as_of or '—' }}</td><td>{{ item.last_close|num }}</td><td>{{ t('Actif') if item.active else t('En pause') }}</td>
+    <td><div class="row-actions"><form method="post" action="/action/toggle">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><button class="ghost">{{ t('Suspendre') if item.active else t('Réactiver') }}</button></form>
+    <form method="post" action="/action/remove" data-confirm="{{ t('Retirer cette cotation de la watchlist ?') }}">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><button class="ghost danger">{{ t('Retirer') }}</button></form></div></td>
+  </tr>{% else %}<tr><td colspan="6">{{ t('Aucun instrument enregistré.') }}</td></tr>{% endfor %}</tbody></table></div>
 </section>
 <div class="split">
-<section class="panel" id="instrument"><h2>Nouvelle cotation</h2>
-<p>Renseignez l’identité telle qu’elle apparaît auprès de votre source.</p>
+<section class="panel" id="instrument"><h2>{{ t('Nouvelle cotation') }}</h2>
+<p>{{ t('Renseignez l’identité telle qu’elle apparaît auprès de votre source.') }}</p>
 <form action="/action/instruments" method="post" class="stack">
   {{ csrf_field() }}
   <div class="fields">
-    <label>Nom<input name="name" maxlength="120" required></label><label>Ticker<input name="ticker" maxlength="40" required></label>
-    <label>ISIN (facultatif)<input name="isin" value="{{ data.get('prefill_isin','') }}" minlength="12" maxlength="12"></label><label>Place (MIC)<input name="venue" minlength="4" maxlength="4" placeholder="XPAR" required></label>
-    <label>Devise<input name="currency" maxlength="3" minlength="3" placeholder="EUR" required></label><label>Pays (ISO, facultatif)<input name="country" maxlength="2"></label>
-    <label>Secteur (facultatif)<input name="sector" maxlength="60"></label><label>Type<select name="asset_type"><option value="action">Action</option><option value="etf">ETF</option><option value="obligation">Obligation</option><option value="autre">Autre</option></select></label>
-    <label>Source figurant dans le CSV<input name="source" value="csv" maxlength="40" required></label>
-    <label>Symbole Alpha Vantage (facultatif)<input name="provider_symbol" maxlength="40"></label>
+    <label>{{ t('Nom') }}<input name="name" maxlength="120" required></label><label>Ticker<input name="ticker" maxlength="40" required></label>
+    <label>{{ t('ISIN (facultatif)') }}<input name="isin" value="{{ data.get('prefill_isin','') }}" minlength="12" maxlength="12"></label><label>{{ t('Place (MIC)') }}<input name="venue" minlength="4" maxlength="4" placeholder="XPAR" required></label>
+    <label>{{ t('Devise') }}<input name="currency" maxlength="3" minlength="3" placeholder="EUR" required></label><label>{{ t('Pays (ISO, facultatif)') }}<input name="country" maxlength="2"></label>
+    <label>{{ t('Secteur (facultatif)') }}<input name="sector" maxlength="60"></label><label>Type<select name="asset_type"><option value="action">{{ t('Action') }}</option><option value="etf">ETF</option><option value="obligation">{{ t('Obligation') }}</option><option value="autre">{{ t('Autre') }}</option></select></label>
+    <label>{{ t('Source figurant dans le CSV') }}<input name="source" value="csv" maxlength="40" required></label>
+    <label>{{ t('Symbole Alpha Vantage (facultatif)') }}<input name="provider_symbol" maxlength="40"></label>
   </div>
-  <label class="checkbox"><input type="checkbox" name="confirmed" value="yes" required>J’ai vérifié la place, le symbole et la devise.</label>
-  <button>Ajouter à la watchlist</button>
+  <label class="checkbox"><input type="checkbox" name="confirmed" value="yes" required>{{ t('J’ai vérifié la place, le symbole et la devise.') }}</label>
+  <button>{{ t('Ajouter à la watchlist') }}</button>
 </form>
 </section>
-<section class="panel" id="import"><h2>Importer des cours</h2><p>CSV UTF-8, 4 Mio maximum. Les colonnes source, ticker, marché et devise doivent correspondre à la cotation.</p>
+<section class="panel" id="import"><h2>{{ t('Importer des cours') }}</h2><p>{{ t('CSV UTF-8, 4 Mio maximum. Les colonnes source, ticker, marché et devise doivent correspondre à la cotation.') }}</p>
 <pre>source,ticker,venue,currency,day,open,high,low,close,volume</pre>
-<form action="/action/import" method="post" enctype="multipart/form-data" class="stack">{{ csrf_field() }}<label>Fichier CSV<input type="file" name="file" accept=".csv,text/csv" required></label><button>Importer les cours</button></form>
+<form action="/action/import" method="post" enctype="multipart/form-data" class="stack">{{ csrf_field() }}<label>{{ t('Fichier CSV') }}<input type="file" name="file" accept=".csv,text/csv" required></label><button>{{ t('Importer les cours') }}</button></form>
 </section>
 </div>
 
 {% elif page == 'instrument' and data.id %}
 <div class="split">
-<section class="panel"><div class="section-title"><h2>Historique des clôtures</h2><span>{{ data.currency }}</span></div>
-{{ chart(data.history,'Clôtures enregistrées pour ' ~ data.ticker) }}
-<small>Dernière séance {{ data.as_of or '—' }} · Intégration {{ data.retrieved_at or '—' }}</small>
+<section class="panel"><div class="section-title"><h2>{{ t('Historique des clôtures') }}</h2><span>{{ data.currency }}</span></div>
+{{ chart(data.history,t('Clôtures enregistrées pour') ~ ' ' ~ data.ticker) }}
+<small>{{ t('Dernière séance') }} {{ data.as_of or '—' }} {{ t('· Intégration') }} {{ data.retrieved_at or '—' }}</small>
 </section>
-<section class="panel"><h2>Performances de prix</h2>
+<section class="panel"><h2>{{ t('Performances de prix') }}</h2>
 {% set analysis=data.analysis or {} %}
 <dl class="metrics">
-{% for key,label in (('1y','1 an'),('3y','3 ans'),('5y','5 ans'),('10y','10 ans'),('max','Historique complet')) %}
+{% for key,label in (('1y',t('1 an')),('3y',t('3 ans')),('5y',t('5 ans')),('10y',t('10 ans')),('max',t('Historique complet'))) %}
 <dt>{{ label }}</dt><dd>{{ analysis.get('price_returns',{}).get(key)|pct }}</dd>{% endfor %}
-<dt>Drawdown maximal</dt><dd>{{ analysis.get('max_drawdown')|pct }}</dd><dt>Volatilité annualisée</dt><dd>{{ analysis.get('volatility_252')|pct }}</dd>
+<dt>{{ t('Drawdown maximal') }}</dt><dd>{{ analysis.get('max_drawdown')|pct }}</dd><dt>{{ t('Volatilité annualisée') }}</dt><dd>{{ analysis.get('volatility_252')|pct }}</dd>
 </dl>
 </section>
 </div>
 <div class="split">
-<section class="panel"><h2>Indicateurs techniques</h2>
+<section class="panel"><h2>{{ t('Indicateurs techniques') }}</h2>
 <dl class="metrics"><dt>RSI 14</dt><dd>{{ analysis.get('rsi14')|num }}</dd><dt>ATR 14</dt><dd>{{ analysis.get('atr14')|num }}</dd>
-{% for key, label in (('macd','MACD'),('bollinger20','Bollinger 20'),('sma','Moyennes mobiles'),('trailing_levels20','Niveaux sur 20 séances')) %}
-{% for subkey,value in (analysis.get(key) or {}).items() %}<dt>{{ label }} · {{ subkey }}</dt><dd>{{ value|num }}</dd>{% endfor %}
+{% for key, label in (('macd','MACD'),('bollinger20','Bollinger 20'),('sma',t('Moyennes mobiles')),('trailing_levels20',t('Niveaux sur 20 séances'))) %}
+{% for subkey,value in (analysis.get(key) or {}).items() %}<dt>{{ label }} · {{ localized_label(subkey) }}</dt><dd>{{ value|num }}</dd>{% endfor %}
 {% endfor %}
-{% for key,label in (('best','Meilleure séance'),('worst','Pire séance')) %}{% set extreme=analysis.get('extremes',{}).get(key) %}<dt>{{ label }}</dt><dd>{{ extreme.day ~ ' · ' ~ (extreme.return|pct) if extreme else '—' }}</dd>{% endfor %}</dl>
+{% for key,label in (('best',t('Meilleure séance')),('worst',t('Pire séance'))) %}{% set extreme=analysis.get('extremes',{}).get(key) %}<dt>{{ label }}</dt><dd>{{ extreme.day ~ ' · ' ~ (extreme.return|pct) if extreme else '—' }}</dd>{% endfor %}</dl>
 </section>
-<section class="panel"><h2>Fondamentaux, score et valorisation</h2>
+<section class="panel"><h2>{{ t('Fondamentaux, score et valorisation') }}</h2>
 {% if data.models.score %}{% set score = data.models.score.result %}
 <p>{{ data.models.score.source }} · {{ data.models.score.as_of }} · {{ score.version }}</p>
-<dl class="metrics"><dt>Score sur 100</dt><dd>{{ score.score|num }}</dd><dt>Qualité</dt><dd>{{ score.quality|num }}</dd><dt>Signal estimé à cette date</dt><dd>{{ score.signal or '—' }}</dd>
-{% for name,value in score.components.items() %}<dt>{{ name }}</dt><dd>{{ value|num }}</dd>{% endfor %}</dl>
-<details><summary>Fondamentaux et couverture</summary><pre>{{ score.fundamentals|tojson(indent=2) }}</pre><p>Couverture {{ score.evidence.coverage|pct }}</p></details>
+<dl class="metrics"><dt>{{ t('Score sur 100') }}</dt><dd>{{ score.score|num }}</dd><dt>{{ t('Qualité') }}</dt><dd>{{ score.quality|num }}</dd><dt>{{ t('Signal estimé à cette date') }}</dt><dd>{{ t(score.signal) if score.signal else '—' }}</dd>
+{% for name,value in score.components.items() %}<dt>{{ localized_label(name) }}</dt><dd>{{ value|num }}</dd>{% endfor %}</dl>
+<details><summary>{{ t('Fondamentaux et couverture') }}</summary><dl class="metrics">{% for name, value in score.fundamentals.items() %}<dt>{{ localized_label(name) }}</dt><dd>{{ value|num }}</dd>{% endfor %}</dl><p>{{ t('Couverture') }} {{ score.evidence.coverage|pct }}</p></details>
 {% endif %}
 {% if data.models.valuation %}{% set snapshot = data.models.valuation %}
-<p>{{ snapshot.source }} · {{ snapshot.as_of }} · estimations par action</p>
-{% for key,model in snapshot.result.method.items() %}<h3>{{ 'DCF' if key == 'dcf' else 'Multiple EV/EBITDA' }}</h3>
-<dl class="metrics"><dt>Juste valeur estimée</dt><dd>{{ model.get('fair_value_per_share',model.get('equity_value_per_share'))|num }}</dd><dt>Prix après marge de sécurité</dt><dd>{{ model.margin_of_safety_price|num }}</dd>
-{% for case,label in (('pessimistic','Pessimiste'),('central','Central'),('optimistic','Optimiste')) %}{% if model.scenarios %}<dt>{{ label }}</dt><dd>{{ model.scenarios[case].equity_value_per_share|num }}</dd>{% endif %}{% endfor %}</dl>
+<p>{{ snapshot.source }} · {{ snapshot.as_of }} {{ t('· estimations par action') }}</p>
+{% for key,model in snapshot.result.method.items() %}<h3>{{ 'DCF' if key == 'dcf' else t('Multiple EV/EBITDA') }}</h3>
+<dl class="metrics"><dt>{{ t('Juste valeur estimée') }}</dt><dd>{{ model.get('fair_value_per_share',model.get('equity_value_per_share'))|num }}</dd><dt>{{ t('Prix après marge de sécurité') }}</dt><dd>{{ model.margin_of_safety_price|num }}</dd>
+{% for case,label in (('pessimistic',t('Pessimiste')),('central',t('Central')),('optimistic',t('Optimiste'))) %}{% if model.scenarios %}<dt>{{ label }}</dt><dd>{{ model.scenarios[case].equity_value_per_share|num }}</dd>{% endif %}{% endfor %}</dl>
 {% endfor %}{% endif %}
-{% if not data.models %}<p class="empty">Aucune analyse fondamentale ou valorisation enregistrée pour cette cotation.</p>{% endif %}
-<details><summary>Importer une analyse JSON</summary><form method="post" action="/action/model" class="stack">
+{% if not data.models %}<p class="empty">{{ t('Aucune analyse fondamentale ou valorisation enregistrée pour cette cotation.') }}</p>{% endif %}
+<details><summary>{{ t('Importer une analyse JSON') }}</summary><form method="post" action="/action/model" class="stack">
 {{ csrf_field() }}<input type="hidden" name="id" value="{{ data.id }}">
-<label>Type<select name="kind"><option value="valuation">Valorisation</option><option value="score">Fondamentaux et score</option></select></label>
-<div class="fields"><label>Date d’analyse<input type="date" name="day" value="{{ today }}" required></label><label>Provenance<input name="source" maxlength="120" required></label></div>
-<label>Entrées JSON<textarea name="inputs" rows="6" maxlength="30000" required></textarea></label><button>Calculer et enregistrer</button>
+<label>Type<select name="kind"><option value="valuation">{{ t('Valorisation') }}</option><option value="score">{{ t('Fondamentaux et score') }}</option></select></label>
+<div class="fields"><label>{{ t('Date d’analyse') }}<input type="date" name="day" value="{{ today }}" required></label><label>{{ t('Provenance') }}<input name="source" maxlength="120" required></label></div>
+<label>{{ t('Entrées JSON') }}<textarea name="inputs" rows="6" maxlength="30000" required></textarea></label><button>{{ t('Calculer et enregistrer') }}</button>
 </form></details>
 </section>
 </div>
@@ -123,85 +123,86 @@
 {% elif page == 'trade-republic' %}
 {% include 'trade_republic.html' %}
 {% elif page == 'compare' %}
-<section class="panel"><h2>Sélection</h2><form action="/compare" class="stack">
-<div class="choices">{% for item in data.get('catalog',[]) %}<label class="checkbox"><input type="checkbox" name="id" value="{{ item.id }}" {{ 'checked' if item.id|string in data.selected else '' }}>{{ item.ticker }} · {{ item.venue }}</label>{% else %}<a href="/watchlist">Ajouter un instrument</a>{% endfor %}</div>
-{% if data.catalog %}<button>Comparer jusqu’à cinq cotations</button>{% endif %}</form></section>
-{% if data.compared %}<section class="panel"><div class="table-wrap"><table><thead><tr><th>Instrument</th><th>1 an</th><th>MAX</th><th>Drawdown</th><th>Qualité</th><th>Valorisation /100</th><th>Score /100</th></tr></thead><tbody>
+<section class="panel"><h2>{{ t('Sélection') }}</h2><form action="/compare" class="stack">
+<div class="choices">{% for item in data.get('catalog',[]) %}<label class="checkbox"><input type="checkbox" name="id" value="{{ item.id }}" {{ 'checked' if item.id|string in data.selected else '' }}>{{ item.ticker }} · {{ item.venue }}</label>{% else %}<a href="/watchlist">{{ t('Ajouter un instrument') }}</a>{% endfor %}</div>
+{% if data.catalog %}<button>{{ t('Comparer jusqu’à cinq cotations') }}</button>{% endif %}</form></section>
+{% if data.compared %}<section class="panel"><div class="table-wrap"><table><thead><tr><th>Instrument</th><th>{{ t('1 an') }}</th><th>MAX</th><th>Drawdown</th><th>{{ t('Qualité') }}</th><th>{{ t('Valorisation /100') }}</th><th>Score /100</th></tr></thead><tbody>
 {% for item in data.compared %}{% set a=item.analysis or {} %}{% set model=item.models.get('score',{}).get('result',{}) %}
 <tr><td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.venue }} · {{ item.currency }}</small></td><td>{{ a.get('price_returns',{}).get('1y')|pct }}</td><td>{{ a.get('price_returns',{}).get('max')|pct }}</td><td>{{ a.get('max_drawdown')|pct }}</td><td>{{ model.get('quality')|num }}</td><td>{{ model.get('valuation')|num }}</td><td>{{ model.get('score')|num }}</td></tr>{% endfor %}
 </tbody></table></div></section>{% endif %}
 
 {% elif page == 'portfolios' %}
-<div class="split"><section class="panel"><h2>Nouveau portefeuille</h2><form method="post" action="/action/portfolio" class="stack">{{ csrf_field() }}<label>Nom<input name="name" maxlength="80" required></label><label>Type<select name="kind"><option>PEA</option><option>CTO</option></select></label><button>Créer le portefeuille</button></form></section>
-<section class="panel"><h2>Saisir une opération</h2>
+<div class="split"><section class="panel"><h2>{{ t('Nouveau portefeuille') }}</h2><form method="post" action="/action/portfolio" class="stack">{{ csrf_field() }}<label>{{ t('Nom') }}<input name="name" maxlength="80" required></label><label>Type<select name="kind"><option>PEA</option><option>CTO</option></select></label><button>{{ t('Créer le portefeuille') }}</button></form></section>
+<section class="panel"><h2>{{ t('Saisir une opération') }}</h2>
 {% if data.portfolios and data.instruments %}<form action="/action/operation" method="post" class="stack">{{ csrf_field() }}
-<div class="fields"><label>Portefeuille<select name="portfolio">{% for p in data.portfolios %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label><label>Instrument<select name="instrument">{% for item in data.instruments %}<option value="{{ item.id }}">{{ item.ticker }} · {{ item.venue }}</option>{% endfor %}</select></label>
-<label>Opération<select name="kind"><option value="buy">Achat</option><option value="sell">Vente</option><option value="dividend">Dividende</option></select></label><label>Date<input type="date" name="day" value="{{ today }}" required></label>
-<label>Quantité<input name="quantity" inputmode="decimal" placeholder="Vide pour un dividende"></label><label>Prix unitaire ou dividende brut total<input name="price" inputmode="decimal" required></label><label>Frais dans la devise<input name="fee" inputmode="decimal" value="0"></label><label>EUR par unité de devise<input name="fx" inputmode="decimal" placeholder="Requis hors EUR"></label></div>
-<button>Enregistrer l’opération</button></form>
-{% else %}<p>Créez un portefeuille et ajoutez au moins une cotation à la watchlist.</p>{% endif %}</section></div>
-{% for p in data.get('portfolios',[]) %}<section class="panel"><div class="section-title"><h2>{{ p.name }} · {{ p.kind }}</h2><a href="/export/portfolio?id={{ p.id }}">Exporter les opérations</a></div>
-<p>Valeur EUR : {{ p.value|num }} · Gain latent : {{ p.unrealized|num }} · Gain réalisé : {{ p.realized|num }} · Dividendes nets : {{ p.dividends|num }}</p>
-{% if p.value is none %}<p>La valeur totale exige un prix récent et un taux de change de marché pour chaque position. La conversion actuelle est disponible pour les positions cotées en EUR.</p>{% endif %}
-<details><summary>Importer des opérations CSV</summary><form method="post" action="/action/portfolio-import" enctype="multipart/form-data" class="stack" data-confirm="Ajouter toutes les opérations de ce fichier ? Un second import les ajouterait de nouveau.">{{ csrf_field() }}<input type="hidden" name="portfolio" value="{{ p.id }}"><label>Export d’opérations Meridian<input type="file" name="file" accept=".csv,text/csv" required></label><button>Ajouter les opérations</button></form></details>
-{% if p.exposure %}<details><summary>Répartition en euros</summary>{% for field,label in (('sector','Secteur'),('country','Pays'),('currency','Devise')) %}<h3>{{ label }}</h3><dl class="metrics">{% for name, value in p.exposure[field].items() %}<dt>{{ name }}</dt><dd>{{ value|num }}</dd>{% endfor %}</dl>{% endfor %}</details>{% endif %}
-<div class="table-wrap"><table><thead><tr><th>Cotation</th><th>Quantité</th><th>Coût EUR</th><th>Valeur EUR</th><th>Gain latent EUR</th><th>Gain réalisé EUR</th><th>Dividendes nets EUR</th></tr></thead><tbody>
-{% for item in p.positions %}<tr><td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.currency }} · {{ item.sector or 'Secteur inconnu' }} · {{ item.country or 'Pays inconnu' }}</small></td><td>{{ item.units }}</td><td>{{ item.cost|num }}</td><td>{{ item.market_value|num }}</td><td>{{ item.gain|num }}</td><td>{{ item.realized|num }}</td><td>{{ item.dividends|num }}</td></tr>{% else %}<tr><td colspan="7">Aucune opération enregistrée.</td></tr>{% endfor %}</tbody></table></div>
-{% if p.operations %}<details><summary>Historique des opérations</summary><div class="table-wrap"><table><thead><tr><th>Date</th><th>Source</th><th>Ticker</th><th>Place</th><th>Devise</th><th>Opération</th><th>Quantité</th><th>Prix</th><th>Frais</th><th>EUR/devise</th></tr></thead><tbody>{% for row in p.operations %}<tr>{% for cell in row %}<td>{{ cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}</section>{% endfor %}
+<div class="fields"><label>{{ t('Portefeuille') }}<select name="portfolio">{% for p in data.portfolios %}<option value="{{ p.id }}">{{ p.name }}</option>{% endfor %}</select></label><label>Instrument<select name="instrument">{% for item in data.instruments %}<option value="{{ item.id }}">{{ item.ticker }} · {{ item.venue }}</option>{% endfor %}</select></label>
+<label>{{ t('Opération') }}<select name="kind"><option value="buy">{{ t('Achat') }}</option><option value="sell">{{ t('Vente') }}</option><option value="dividend">{{ t('Dividende') }}</option></select></label><label>Date<input type="date" name="day" value="{{ today }}" required></label>
+<label>{{ t('Quantité') }}<input name="quantity" inputmode="decimal" placeholder="{{ t('Vide pour un dividende') }}"></label><label>{{ t('Prix unitaire ou dividende brut total') }}<input name="price" inputmode="decimal" required></label><label>{{ t('Frais dans la devise') }}<input name="fee" inputmode="decimal" value="0"></label><label>{{ t('EUR par unité de devise') }}<input name="fx" inputmode="decimal" placeholder="{{ t('Requis hors EUR') }}"></label></div>
+<button>{{ t('Enregistrer l’opération') }}</button></form>
+{% else %}<p>{{ t('Créez un portefeuille et ajoutez au moins une cotation à la watchlist.') }}</p>{% endif %}</section></div>
+{% for p in data.get('portfolios',[]) %}<section class="panel"><div class="section-title"><h2>{{ p.name }} · {{ p.kind }}</h2><a href="/export/portfolio?id={{ p.id }}">{{ t('Exporter les opérations') }}</a></div>
+<p>{{ t('Valeur EUR :') }} {{ p.value|num }} {{ t('· Gain latent :') }} {{ p.unrealized|num }} {{ t('· Gain réalisé :') }} {{ p.realized|num }} {{ t('· Dividendes nets :') }} {{ p.dividends|num }}</p>
+{% if p.value is none %}<p>{{ t('La valeur totale exige un prix récent et un taux de change de marché pour chaque position. La conversion actuelle est disponible pour les positions cotées en EUR.') }}</p>{% endif %}
+<details><summary>{{ t('Importer des opérations CSV') }}</summary><form method="post" action="/action/portfolio-import" enctype="multipart/form-data" class="stack" data-confirm="{{ t('Ajouter toutes les opérations de ce fichier ? Un second import les ajouterait de nouveau.') }}">{{ csrf_field() }}<input type="hidden" name="portfolio" value="{{ p.id }}"><label>{{ t('Export d’opérations Meridian') }}<input type="file" name="file" accept=".csv,text/csv" required></label><button>{{ t('Ajouter les opérations') }}</button></form></details>
+{% if p.exposure %}<details><summary>{{ t('Répartition en euros') }}</summary>{% for field,label in (('sector',t('Secteur')),('country',t('Pays')),('currency',t('Devise'))) %}<h3>{{ label }}</h3><dl class="metrics">{% for name, value in p.exposure[field].items() %}<dt>{{ name }}</dt><dd>{{ value|num }}</dd>{% endfor %}</dl>{% endfor %}</details>{% endif %}
+<div class="table-wrap"><table><thead><tr><th>{{ t('Cotation') }}</th><th>{{ t('Quantité') }}</th><th>{{ t('Coût EUR') }}</th><th>{{ t('Valeur EUR') }}</th><th>{{ t('Gain latent EUR') }}</th><th>{{ t('Gain réalisé EUR') }}</th><th>{{ t('Dividendes nets EUR') }}</th></tr></thead><tbody>
+{% for item in p.positions %}<tr><td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.currency }} · {{ item.sector or t('Secteur inconnu') }} · {{ item.country or t('Pays inconnu') }}</small></td><td>{{ item.units }}</td><td>{{ item.cost|num }}</td><td>{{ item.market_value|num }}</td><td>{{ item.gain|num }}</td><td>{{ item.realized|num }}</td><td>{{ item.dividends|num }}</td></tr>{% else %}<tr><td colspan="7">{{ t('Aucune opération enregistrée.') }}</td></tr>{% endfor %}</tbody></table></div>
+{% if p.operations %}<details><summary>{{ t('Historique des opérations') }}</summary><div class="table-wrap"><table><thead><tr><th>Date</th><th>Source</th><th>Ticker</th><th>{{ t('Place') }}</th><th>{{ t('Devise') }}</th><th>{{ t('Opération') }}</th><th>{{ t('Quantité') }}</th><th>{{ t('Prix') }}</th><th>{{ t('Frais') }}</th><th>{{ t('EUR/devise') }}</th></tr></thead><tbody>{% for row in p.operations %}<tr>{% for cell in row %}<td>{{ localized_label(cell) if loop.index0 == 5 else cell }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div></details>{% endif %}</section>{% endfor %}
 
 {% elif page == 'providers' %}
-<div class="split"><section class="panel"><div class="section-title"><h2>Alpha Vantage</h2><span>{{ 'Clé configurée' if data.configured else 'Sans clé' }}</span></div>
-<p>Collecte de clôtures journalières brutes. Vérifiez le symbole fournisseur dans la fiche de la cotation avant une requête.</p>
+<div class="split"><section class="panel"><div class="section-title"><h2>Alpha Vantage</h2><span>{{ t('Clé configurée') if data.configured else t('Sans clé') }}</span></div>
+<p>{{ t('Collecte de clôtures journalières brutes. Vérifiez le symbole fournisseur dans la fiche de la cotation avant une requête.') }}</p>
 <form method="post" action="/action/providers" class="stack">{{ csrf_field() }}
-<label>Nouvelle clé API<input name="key" type="password" maxlength="128" autocomplete="new-password" placeholder="Laisser vide pour la conserver"></label>
-<div class="fields"><label>Quota local par jour<input type="number" name="quota" min="1" max="25" value="{{ data.get('quota',25) }}" required></label><label>Intervalle de collecte automatique (min)<input type="number" name="interval" min="60" max="10080" value="{{ data.get('interval',1440) }}" required></label></div>
-<label class="checkbox"><input type="checkbox" name="enabled" value="yes" {{ 'checked' if data.enabled else '' }}>Activer le fournisseur et la collecte horaire selon l’intervalle</label>
-<label class="checkbox"><input type="checkbox" name="remove" value="yes">Supprimer la clé enregistrée</label><button>Enregistrer le fournisseur</button>
+<label>{{ t('Nouvelle clé API') }}<input name="key" type="password" maxlength="128" autocomplete="new-password" placeholder="{{ t('Laisser vide pour la conserver') }}"></label>
+<div class="fields"><label>{{ t('Quota local par jour') }}<input type="number" name="quota" min="1" max="25" value="{{ data.get('quota',25) }}" required></label><label>{{ t('Intervalle de collecte automatique (min)') }}<input type="number" name="interval" min="60" max="10080" value="{{ data.get('interval',1440) }}" required></label></div>
+<label class="checkbox"><input type="checkbox" name="enabled" value="yes" {{ 'checked' if data.enabled else '' }}>{{ t('Activer le fournisseur et la collecte horaire selon l’intervalle') }}</label>
+<label class="checkbox"><input type="checkbox" name="remove" value="yes">{{ t('Supprimer la clé enregistrée') }}</label><button>{{ t('Enregistrer le fournisseur') }}</button>
 </form>
-</section><section class="panel"><h2>Collecte manuelle</h2><p>{{ data.get('used',0) }} / {{ data.get('quota',25) }} appels réservés depuis minuit UTC.</p>
-{% if data.get('targets') %}<form method="post" action="/action/collect" class="stack">{{ csrf_field() }}<label>Cotation vérifiée<select name="id">{% for i in data.targets %}<option value="{{ i.id }}">{{ i.ticker }} · {{ i.venue }}</option>{% endfor %}</select></label><button>Tester et importer</button></form>{% else %}<p>Ajoutez dans la watchlist une cotation de source <code>alpha_vantage</code> avec son symbole fournisseur.</p>{% endif %}
+</section><section class="panel"><h2>{{ t('Collecte manuelle') }}</h2><p>{{ data.get('used',0) }} / {{ data.get('quota',25) }} {{ t('appels réservés depuis minuit UTC.') }}</p>
+{% if data.get('targets') %}<form method="post" action="/action/collect" class="stack">{{ csrf_field() }}<label>{{ t('Cotation vérifiée') }}<select name="id">{% for i in data.targets %}<option value="{{ i.id }}">{{ i.ticker }} · {{ i.venue }}</option>{% endfor %}</select></label><button>{{ t('Tester et importer') }}</button></form>{% else %}<p>{{ t('Ajoutez dans la watchlist une cotation de source') }} <code>alpha_vantage</code> {{ t('avec son symbole fournisseur.') }}</p>{% endif %}
 </section></div>
-<section class="panel"><h2>Historique des requêtes</h2>
-{% for item in data.get('history',[]) %}<div class="activity"><span class="status-dot {{ 'error' if item.status == 'error' else '' }}"></span><div>{{ 'Tentative réservée' if item.status == 'attempt' else item.detail }}<small>{{ item.at }}</small></div></div>{% else %}<p class="empty">Aucune requête.</p>{% endfor %}</section>
+<section class="panel"><h2>{{ t('Historique des requêtes') }}</h2>
+{% for item in data.get('history',[]) %}<div class="activity"><span class="status-dot {{ 'error' if item.status == 'error' else '' }}"></span><div>{{ t('Tentative réservée') if item.status == 'attempt' else t(item.detail) }}<small>{{ item.at }}</small></div></div>{% else %}<p class="empty">{{ t('Aucune requête.') }}</p>{% endfor %}</section>
 
 {% elif page == 'automation' %}
-<section class="panel"><div class="section-title"><h2>n8n</h2><span>{{ 'Disponible' if data.online else 'Non joignable' }}</span></div>
-<p>Créez le compte propriétaire dans l’éditeur n8n. Importez les workflows Meridian, puis associez un credential Header Auth pour les appels à l’Engine.</p>
-<a class="button secondary" href="{{ n8n_url }}" rel="noreferrer">Ouvrir l’éditeur n8n</a>
+<section class="panel"><div class="section-title"><h2>n8n</h2><span>{{ t('Disponible') if data.online else t('Non joignable') }}</span></div>
+<p>{{ t('Créez le compte propriétaire dans l’éditeur n8n. Importez les workflows Meridian, puis associez un credential Header Auth pour les appels à l’Engine.') }}</p>
+<a class="button secondary" href="{{ n8n_url }}" rel="noreferrer">{{ t('Ouvrir l’éditeur n8n') }}</a>
 </section>
 <div class="split">
-<section class="panel"><h2>API n8n Community</h2><p>{{ 'Clé configurée' if data.configured else 'Créez une clé API depuis les paramètres de votre compte n8n.' }}</p>
-{% if data.error %}<p role="status">{{ data.error }}</p>{% endif %}
-<form method="post" action="/action/n8n" class="stack">{{ csrf_field() }}<label>Nouvelle clé API n8n<input type="password" name="key" maxlength="8192" autocomplete="new-password"></label>
-<label class="checkbox"><input type="checkbox" name="remove" value="yes">Supprimer la clé enregistrée</label><button>Tester et enregistrer</button></form>
+<section class="panel"><h2>{{ t('API n8n Community') }}</h2><p>{{ t('Clé configurée') if data.configured else t('Créez une clé API depuis les paramètres de votre compte n8n.') }}</p>
+{% if data.error %}<p role="status">{{ error_text(data.error) }}</p>{% endif %}
+<form method="post" action="/action/n8n" class="stack">{{ csrf_field() }}<label>{{ t('Nouvelle clé API n8n') }}<input type="password" name="key" maxlength="8192" autocomplete="new-password"></label>
+<label class="checkbox"><input type="checkbox" name="remove" value="yes">{{ t('Supprimer la clé enregistrée') }}</label><button>{{ t('Tester et enregistrer') }}</button></form>
 </section>
-<section class="panel"><h2>Workflows installés</h2>
-{% for item in data.get('workflows',[]) %}<div class="activity"><div><a href="/automation?workflow={{ item.id|urlencode }}">{{ item.name }}</a><small>{{ 'Actif' if item.active else 'Inactif' }}</small></div>
-<form method="post" action="/action/workflow">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="enabled" value="{{ 'no' if item.active else 'yes' }}"><button class="ghost">{{ 'Désactiver' if item.active else 'Activer' }}</button></form></div>
-{% else %}<p>Aucun workflow Meridian détecté.</p>{% endfor %}
-{% for item in data.get('executions',[]) %}<p>Exécution {{ item.id }} · {{ item.status }} · {{ item.startedAt }}</p>{% endfor %}
+<section class="panel"><h2>{{ t('Workflows installés') }}</h2>
+{% for item in data.get('workflows',[]) %}<div class="activity"><div><a href="/automation?workflow={{ item.id|urlencode }}">{{ t(item.name) }}</a><small>{{ t('Actif') if item.active else t('Inactif') }}</small></div>
+<form method="post" action="/action/workflow">{{ csrf_field() }}<input type="hidden" name="id" value="{{ item.id }}"><input type="hidden" name="enabled" value="{{ 'no' if item.active else 'yes' }}"><button class="ghost">{{ t('Désactiver') if item.active else t('Activer') }}</button></form></div>
+{% else %}<p>{{ t('Aucun workflow Meridian détecté.') }}</p>{% endfor %}
+{% for item in data.get('executions',[]) %}<p>{{ t('Exécution') }} {{ item.id }} · {{ localized_label(item.status) if item.status else '—' }} · {{ item.startedAt }}</p>{% endfor %}
 </section>
 </div>
-<section class="panel"><h2>Workflows livrés</h2><ul class="simple"><li>Diagnostic interne</li><li>Import du CSV monté</li><li>Rapports à 08h00, 15h00 et 22h30 Europe/Paris</li><li>Snapshot Google Sheets sur déclenchement manuel</li></ul></section>
+<section class="panel"><h2>{{ t('Workflows livrés') }}</h2><ul class="simple"><li>{{ t('Diagnostic interne') }}</li><li>{{ t('Import du CSV monté') }}</li><li>{{ t('Rapports à 08h00, 15h00 et 22h30 Europe/Paris') }}</li><li>{{ t('Snapshot Google Sheets sur déclenchement manuel') }}</li></ul></section>
 
 {% elif page == 'reports' %}
-<section class="panel"><div class="section-title"><h2>Archives</h2><a href="/export/reports">Exporter en JSON</a></div>
-<form method="post" action="/action/report" class="row-actions">{{ csrf_field() }}<label>Édition<select name="edition"><option value="morning">Matin</option><option value="midday">Après-midi</option><option value="closing">Soir</option></select></label><button>Générer le rapport</button></form>
-{% for item in data.get('reports',[]) %}<div class="activity"><div>{{ {'morning':'Matin','midday':'Après-midi','closing':'Soir'}.get(item.edition,item.edition) }} · {{ item.generated_at[:16]|replace('T',' ') }}<small>{{ item.listing_count }} cotation(s) avec prix · dernière séance {{ item.latest_price_day or '—' }}</small></div></div>{% else %}<p class="empty">Aucun rapport archivé.</p>{% endfor %}</section>
+<section class="panel"><div class="section-title"><h2>{{ t('Archives') }}</h2><a href="/export/reports">{{ t('Exporter en JSON') }}</a></div>
+<form method="post" action="/action/report" class="row-actions">{{ csrf_field() }}<label>{{ t('Édition') }}<select name="edition"><option value="morning">{{ t('Matin') }}</option><option value="midday">{{ t('Après-midi') }}</option><option value="closing">{{ t('Soir') }}</option></select></label><button>{{ t('Générer le rapport') }}</button></form>
+{% for item in data.get('reports',[]) %}<div class="activity"><div>{{ {'morning':t('Matin'),'midday':t('Après-midi'),'closing':t('Soir')}.get(item.edition,item.edition) }} · {{ item.generated_at[:16]|replace('T',' ') }}<small>{{ item.listing_count }} {{ t('cotation(s) avec prix · dernière séance') }} {{ item.latest_price_day or '—' }}</small></div></div>{% else %}<p class="empty">{{ t('Aucun rapport archivé.') }}</p>{% endfor %}</section>
 
 {% elif page == 'backup' %}
-<section class="panel"><h2>Exporter une archive chiffrée</h2>
-<p>L’archive Web Meridian comprend les données et le compte Meridian ainsi que les clés externes sélectionnées. Les workflows, credentials et volumes n8n nécessitent une sauvegarde séparée. Limite de 8 Mio.</p>
+<section class="panel"><h2>{{ t('Exporter une archive chiffrée') }}</h2>
+<p>{{ t('L’archive Web Meridian comprend les données et le compte Meridian ainsi que les clés externes sélectionnées. Les workflows, credentials et volumes n8n nécessitent une sauvegarde séparée. Limite de 8 Mio.') }}</p>
 <form method="post" action="/backup" class="stack">{{ csrf_field() }}
-<label>Contenu<select name="group"><option value="meridian">Application Meridian</option><option value="market">Données de marché</option><option value="portfolios">Portefeuilles et Trade Republic</option><option value="watchlist">Watchlist</option></select></label>
-<div class="fields"><label>Mot de passe<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
-<label>Confirmer le mot de passe<input name="confirmation" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label></div>
-<button>Télécharger l’archive</button></form>
-<p>Conservez le mot de passe hors de l’archive. Il est indispensable à la récupération.</p></section>
+<label>{{ t('Contenu') }}<select name="group"><option value="meridian">{{ t('Application Meridian') }}</option><option value="market">{{ t('Données de marché') }}</option><option value="portfolios">{{ t('Portefeuilles et Trade Republic') }}</option><option value="watchlist">Watchlist</option></select></label>
+<div class="fields"><label>{{ t('Mot de passe') }}<input name="password" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
+<label>{{ t('Confirmer le mot de passe') }}<input name="confirmation" type="password" minlength="12" maxlength="128" required autocomplete="new-password"></label></div>
+<button>{{ t('Télécharger l’archive') }}</button></form>
+<p>{{ t('Conservez le mot de passe hors de l’archive. Il est indispensable à la récupération.') }}</p></section>
 {% elif page == 'system' %}
-<section class="panel"><h2>État des services</h2><dl class="metrics"><dt>Version Web</dt><dd>{{ data.version }}</dd><dt>Meridian Web</dt><dd>Disponible</dd><dt>Engine et PostgreSQL</dt><dd>{{ 'Disponibles' if data.engine else 'Indisponibles' }}</dd><dt>n8n</dt><dd>{{ 'Disponible' if data.online else 'Non joignable' }}</dd></dl></section>
-<section class="panel"><h2>Documentation et sauvegardes</h2><p>Les scripts de sauvegarde et de restauration s’exécutent depuis le serveur.</p><a href="https://github.com/Gvte-Kali/Meridian/blob/codex/meridian-mvp/docs/USER_GUIDE.md">Guide utilisateur et exploitation ↗</a></section>
+<section class="panel"><h2>{{ t('Configuration') }}</h2>{% include 'language.html' %}</section>
+<section class="panel"><h2>{{ t('État des services') }}</h2><dl class="metrics"><dt>{{ t('Version Web') }}</dt><dd>{{ data.version }}</dd><dt>Meridian Web</dt><dd>{{ t('Disponible') }}</dd><dt>{{ t('Engine et PostgreSQL') }}</dt><dd>{{ t('Disponibles') if data.engine else t('Indisponibles') }}</dd><dt>n8n</dt><dd>{{ t('Disponible') if data.online else t('Non joignable') }}</dd></dl></section>
+<section class="panel"><h2>{{ t('Documentation et sauvegardes') }}</h2><p>{{ t('Les scripts de sauvegarde et de restauration s’exécutent depuis le serveur.') }}</p><a href="https://github.com/Gvte-Kali/Meridian/blob/codex/meridian-mvp/docs/USER_GUIDE.md">{{ t('Guide utilisateur et exploitation ↗') }}</a></section>
 
 {% elif page == 'demo' %}
-<section class="panel"><div class="section-title"><h2>Série synthétique</h2><a href="/dashboard">Retour au tableau de bord</a></div><p>Démonstration visuelle. Ces observations fictives sont séparées de vos cotations et ne sont jamais enregistrées.</p>{{ chart(data.get('history',[]),'Démonstration avec cours fictifs') }}</section>
+<section class="panel"><div class="section-title"><h2>{{ t('Série synthétique') }}</h2><a href="/dashboard">{{ t('Retour au tableau de bord') }}</a></div><p>{{ t('Démonstration visuelle. Ces observations fictives sont séparées de vos cotations et ne sont jamais enregistrées.') }}</p>{{ chart(data.get('history',[]),t('Démonstration avec cours fictifs')) }}</section>
 {% endif %}

@@ -40,3 +40,7 @@
 | Linux ARM64 | Dépendances Python des deux images résolues en wheels Linux ARM64 ; images du socle vérifiées dans les manifestes. Pas de démarrage ARM64. |
 
 **Recette restante** : n8n réel et OAuth sont hors recette Cloud. L’image n8n n’a pas été retéléchargée durant les phases suivantes à cause du manque d’espace constaté. Le Raspberry Pi, Windows/WSL2, macOS Intel et Apple Silicon, NAS et UmbrelOS n’ont pas été exécutés. La migration de deux machines physiques et la reprise des credentials n8n restent à vérifier. L’archive Web est limitée aux données Meridian et à 8 Mio ; la reprise n8n utilise les sauvegardes opérateur séparées.
+
+## Interface bilingue
+
+59 tests pytest réussis. Les tests de localisation couvrent toutes les routes de l’interface dans les deux langues, l’anglais par défaut, le changement de langue avec CSRF, la persistance du choix, les erreurs de connexion et le format des nombres. Chromium a exécuté le parcours fonctionnel en français après bascule depuis l’anglais et a vérifié le retour à l’anglais depuis Système → Configuration.

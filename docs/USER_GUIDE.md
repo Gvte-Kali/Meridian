@@ -54,3 +54,7 @@ Pour Sheets, associer un credential Google OAuth dans les workflows d’export, 
 ## Sauvegardes et accès
 
 Utiliser `./scripts/backup.sh` depuis le serveur et conserver le fichier `.env` séparément, avec des droits stricts. La clé maîtresse du `.env` est nécessaire pour déchiffrer les clés sauvegardées dans la base. Les exports CSV bancaires n’ont pas à rester sur le serveur après validation. Pour une restauration d’essai, suivre [MIGRATION.md](MIGRATION.md).
+
+## Langue de l’interface
+
+Meridian s’affiche en anglais au premier accès. Dans **System → Settings**, choisir **Français** dans le menu **Interface language**, puis cliquer sur **Save language**. Une fois l’interface en français, le même menu se trouve dans **Système → Configuration → Langue de l’interface**. Le choix reste enregistré dans le navigateur et est également accessible sur les écrans de connexion et de premier démarrage.

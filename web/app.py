@@ -13,10 +13,15 @@ from urllib.parse import urlencode, urlsplit
 from urllib.request import ProxyHandler, Request as APIRequest, build_opener
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from jinja2 import pass_context
 from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
+from starlette.exceptions import HTTPException
+
+from .i18n import DEFAULT_LANGUAGE, LABELS, LANGUAGES, browser_error, translate
 
 ROOT = Path(__file__).parent
 PAGES = {
@@ -43,13 +48,32 @@ secure = os.environ.get("WEB_SECURE_COOKIE", "false") == "true"
 session_cookie = "__Host-meridian_session" if secure else "meridian_session"
 csrf_cookie = "__Host-meridian_csrf" if secure else "meridian_csrf"
 
-
-def percentage(value):
-    return "—" if not isinstance(value, (int, float)) else f"{100 * value:+.2f} %".replace(".", ",")
+language_cookie = "__Host-meridian_language" if secure else "meridian_language"
 
 
-def formatted_number(value):
-    return "—" if not isinstance(value, (int, float)) else f"{value:,.2f}".replace(",", " ").replace(".", ",")
+def language_for(request):
+    value = request.cookies.get(language_cookie)
+    return value if value in LANGUAGES else DEFAULT_LANGUAGE
+
+
+def localized_error(request, message, status):
+    return PlainTextResponse(browser_error(language_for(request), message), status)
+
+
+@pass_context
+def percentage(context, value):
+    if not isinstance(value, (int, float)):
+        return "—"
+    result = f"{100 * value:+.2f}"
+    return result.replace(".", ",") + " %" if context["language"] == "fr" else result + "%"
+
+
+@pass_context
+def formatted_number(context, value):
+    if not isinstance(value, (int, float)):
+        return "—"
+    result = f"{value:,.2f}"
+    return result.replace(",", " ").replace(".", ",") if context["language"] == "fr" else result
 
 
 templates.env.filters.update(pct=percentage, num=formatted_number)
@@ -89,7 +113,7 @@ async def protections(request, call_next):
     if request.method == "POST":
         size = request.headers.get("content-length", "")
         if not size.isdecimal() or len(size) > 8 or int(size) > FORM_LIMIT:
-            return PlainTextResponse("Taille de formulaire refusée.", 413)
+            return localized_error(request, "Taille de formulaire refusée.", 413)
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -99,6 +123,8 @@ async def protections(request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["Cache-Control"] = "no-store"
+    if "Content-Language" not in response.headers:
+        response.headers["Content-Language"] = language_for(request)
     if secure:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
@@ -108,9 +134,19 @@ def browser_context(request, page, data=None, message=None, status=200):
     csrf = request.cookies.get(csrf_cookie)
     if not csrf or len(csrf) != 43:
         csrf = secrets.token_urlsafe(32)
+    language = language_for(request)
+
+    def t(message):
+        return translate(language, message)
+
     response = templates.TemplateResponse(request, "layout.html", {
-        "page": page, "title": TITLES[page], "nav": PAGES, "csrf": csrf,
-        "data": data or {}, "message": message,
+        "page": page, "title": t(TITLES[page]),
+        "nav": {route: t(label) for route, label in PAGES.items()}, "csrf": csrf,
+        "language": language, "languages": LANGUAGES, "t": t,
+        "localized_label": lambda value: t(LABELS.get(value, value)),
+        "error_text": lambda value: browser_error(language, value),
+        "data": data or {},
+        "message": (browser_error(language, message) if status >= 400 else t(message)) if message else None,
         "today": date.today().isoformat(),
         "n8n_url": os.environ.get("WEB_N8N_URL", "http://localhost:5678"),
     }, status_code=status)
@@ -235,6 +271,36 @@ async def form_data(request):
         await form.close()
 
 
+@app.exception_handler(HTTPException)
+async def http_problem(request, exc):
+    messages = {404: "Page inconnue.", 405: "Action inconnue.", 400: "Formulaire invalide."}
+    return localized_error(request, messages.get(exc.status_code, "Requête refusée."), exc.status_code)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    return localized_error(request, "Données invalides.", 422)
+
+
+@app.post("/language")
+async def select_language(request: Request):
+    try:
+        form = await form_data(request)
+    except EngineError as exc:
+        return localized_error(request, exc, exc.status)
+    language = form.get("language")
+    if language not in LANGUAGES:
+        return localized_error(request, "Langue non prise en charge.", 422)
+    destination = form.get("return_to")
+    if destination not in {"system", "login", "setup", "restore"}:
+        destination = "system"
+    response = redirect(destination + "?saved=1" if destination == "system" else destination)
+    response.set_cookie(language_cookie, language, secure=secure, httponly=True,
+                        samesite="strict", max_age=365 * 86400)
+    response.headers["Content-Language"] = language
+    return response
+
+
 @app.post("/setup")
 @app.post("/login")
 async def login_submit(request: Request):
@@ -320,7 +386,7 @@ def export_portfolio(request: Request, id: int):
             "Content-Disposition": f'attachment; filename="meridian-portefeuille-{id}.csv"'
         })
     except EngineError as exc:
-        return PlainTextResponse(str(exc), exc.status)
+        return localized_error(request, exc, exc.status)
 
 
 @app.get("/export/reports")
@@ -333,13 +399,13 @@ def export_reports(request: Request):
             "Content-Disposition": 'attachment; filename="meridian-rapports.json"'
         })
     except EngineError as exc:
-        return PlainTextResponse(str(exc), exc.status)
+        return localized_error(request, exc, exc.status)
 
 
 @app.get("/{page}")
 def render_page(request: Request, page: str):
     if page not in {*PAGES, "instrument", "demo"}:
-        return PlainTextResponse("Page inconnue.", 404)
+        return localized_error(request, "Page inconnue.", 404)
     try:
         token = current_session(request)
         if not token:
@@ -355,7 +421,7 @@ def render_page(request: Request, page: str):
 @app.post("/action/{action}")
 async def process_action(request: Request, action: str):
     if action not in ACTIONS:
-        return PlainTextResponse("Action inconnue.", 404)
+        return localized_error(request, "Action inconnue.", 404)
     page = ACTIONS[action]
     try:
         token = await run_in_threadpool(current_session, request)

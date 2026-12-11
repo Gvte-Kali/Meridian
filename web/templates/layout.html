@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="{{ language }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,51 +14,52 @@
 {% if points|length > 1 %}
 <div class="chart"><canvas data-series='{{ points|tojson }}' role="img" aria-label="{{ label }}"></canvas></div>
 <p class="axis-caption"><span>{{ points[0][0] }}</span><span>{{ points[-1][0] }}</span></p>
-{% elif points %}<p>Une séance disponible le {{ points[0][0] }} · {{ points[0][1]|num }}</p>
-{% else %}<p class="empty">Aucun cours disponible pour cette cotation.</p>{% endif %}
+{% elif points %}<p>{{ t('Une séance disponible le') }} {{ points[0][0] }} · {{ points[0][1]|num }}</p>
+{% else %}<p class="empty">{{ t('Aucun cours disponible pour cette cotation.') }}</p>{% endif %}
 {% endmacro %}
 {% macro flash() %}{% if message %}<p class="notice" role="status">{{ message }}</p>{% endif %}{% endmacro %}
 {% if page in ('login','setup','restore') %}
 <main class="auth">
-  <div class="brand"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>Investment Intelligence</small></span></div>
+  <div class="brand"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>{{ 'Analyse financière' if language == 'fr' else 'Investment Intelligence' }}</small></span></div>
   <section class="panel">
     <h1>{{ title }}</h1>
-    {% if page == 'setup' %}<p>Créez le compte administrateur avec le code de premier démarrage généré sur votre serveur.</p>{% endif %}
+    {% if page == 'setup' %}<p>{{ t('Créez le compte administrateur avec le code de premier démarrage généré sur votre serveur.') }}</p>{% endif %}
     {{ flash() }}
     {% if page == 'restore' %}
     {% include 'restore.html' %}
     {% else %}
     <form method="post" action="/{{ page }}" class="stack">
       {{ csrf_field() }}
-      {% if page == 'setup' %}<label>Code d’installation<input name="code" type="password" maxlength="128" required autocomplete="off"></label>{% endif %}
-      <label>Identifiant<input name="username" minlength="3" maxlength="48" autocomplete="username" required></label>
-      <label>Mot de passe<input name="password" type="password" minlength="{{ 12 if page == 'setup' else 1 }}" maxlength="128" required autocomplete="{{ 'new-password' if page == 'setup' else 'current-password' }}"></label>
-      <button>{{ 'Créer le compte' if page == 'setup' else 'Se connecter' }}</button>
+      {% if page == 'setup' %}<label>{{ t('Code d’installation') }}<input name="code" type="password" maxlength="128" required autocomplete="off"></label>{% endif %}
+      <label>{{ t('Identifiant') }}<input name="username" minlength="3" maxlength="48" autocomplete="username" required></label>
+      <label>{{ t('Mot de passe') }}<input name="password" type="password" minlength="{{ 12 if page == 'setup' else 1 }}" maxlength="128" required autocomplete="{{ 'new-password' if page == 'setup' else 'current-password' }}"></label>
+      <button>{{ t('Créer le compte') if page == 'setup' else t('Se connecter') }}</button>
     </form>
-    {% if page == 'setup' %}<p><a href="/restore">Restaurer une archive Meridian</a></p>{% endif %}
+    {% if page == 'setup' %}<p><a href="/restore">{{ t('Restaurer une archive Meridian') }}</a></p>{% endif %}
     {% endif %}
+    {% include "language.html" %}
   </section>
 </main>
 {% else %}
 <div class="shell">
   <aside class="sidebar">
-    <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>Investment Intelligence</small></span></a>
-    <nav aria-label="Navigation principale">
+    <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>{{ 'Analyse financière' if language == 'fr' else 'Investment Intelligence' }}</small></span></a>
+    <nav aria-label="{{ t('Navigation principale') }}">
       {% for route, label in nav.items() %}
       <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩')[loop.index0] }}</span>{{ label }}</a>
       {% endfor %}
     </nav>
-    <form method="post" action="/action/logout" class="logout">{{ csrf_field() }}<button class="ghost">Se déconnecter</button></form>
+    <form method="post" action="/action/logout" class="logout">{{ csrf_field() }}<button class="ghost">{{ t('Se déconnecter') }}</button></form>
   </aside>
   <main class="workspace" id="main">
-    <header class="topbar"><span>Espace de travail</span><span>{{ today }} <span class="status-dot"></span></span></header>
+    <header class="topbar"><span>{{ t('Espace de travail') }}</span><span>{{ today }} <span class="status-dot"></span></span></header>
     <div class="page">
       <header class="heading">
         <div><h1>{{ data.get('name',title) if page == 'instrument' else title }}</h1>
-        {% if page == 'dashboard' %}<p>Suivi des cotations, des analyses et des collectes.</p>{% endif %}
+        {% if page == 'dashboard' %}<p>{{ t('Suivi des cotations, des analyses et des collectes.') }}</p>{% endif %}
         {% if page == 'instrument' and data.id %}<p>{{ data.ticker }} · {{ data.venue }} · {{ data.currency }} · {{ data.source }}</p>{% endif %}
         </div>
-        {% if page == 'dashboard' %}<a class="button" href="/watchlist#instrument">Ajouter un instrument</a>{% endif %}
+        {% if page == 'dashboard' %}<a class="button" href="/watchlist#instrument">{{ t('Ajouter un instrument') }}</a>{% endif %}
       </header>
       {{ flash() }}
       {% include 'pages.html' %}

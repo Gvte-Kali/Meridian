@@ -10,7 +10,7 @@
 | M14 · Rapports | Trois workflows planifiés dans un export n8n et métadonnées JSON. | Vérifier les déclenchements sur le Pi et enrichir les charges avec les analyses et positions pertinentes. |
 | M15 · Exploitation | Scripts d’administration, recette, sauvegarde et restauration vers une base neuve. | Charge, restauration complète sur hôte séparé et revue de la configuration réseau du Pi. |
 
-| M16 · Meridian Web | Application FastAPI/Jinja2, thème sombre responsive, graphiques Canvas, compte propriétaire, sessions, CSRF et limites de connexion. | Recette Pi et HTTPS Tailscale, traduction des libellés. |
+| M16 · Meridian Web | Application FastAPI/Jinja2, thème sombre responsive, graphiques Canvas, compte propriétaire, sessions, CSRF et limites de connexion, interface anglaise ou française. | Recette Pi et HTTPS Tailscale. |
 | M17 · Administration | Assistant reconstitué à partir de l’état durable, saisie de cotations vérifiées, clés chiffrées, quotas et collectes périodiques Alpha Vantage. | Validation avec clé réelle, autres fournisseurs et référentiel automatique. |
 | M18 · Dashboard financier | Watchlist filtrable, comparateur, fiche avec graphiques, snapshots de score et valorisation, portefeuilles manuels PEA/CTO et CSV. | Conversion FX des valorisations, performance historique de portefeuille, dividendes/splits de marché et intégration des backtests au tableau de bord. |
 | M19 · Automatisation | État n8n, API Community pour consultation/activation des workflows Meridian, archives et exports de rapports. | Recette réelle de l’API et OAuth, fréquences et exécutions avancées dans l’éditeur n8n. |

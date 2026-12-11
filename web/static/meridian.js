@@ -13,8 +13,8 @@ for (const control of filters) {
     for (const row of rows) {
       row.hidden = !filters.every((field) => {
         const name = field.dataset.filter;
-        const expected = field.value.trim().toLocaleLowerCase("fr");
-        const value = row.dataset[name].toLocaleLowerCase("fr");
+        const expected = field.value.trim().toLocaleLowerCase(document.documentElement.lang);
+        const value = row.dataset[name].toLocaleLowerCase(document.documentElement.lang);
         return !expected || (name === "search" ? value.includes(expected) : value === expected);
       });
     }
@@ -45,7 +45,7 @@ function draw(canvas) {
   const last = values.at(-1)[0];
   const x = (day) => xStart + (day - first) / (last - first || 1) * (xEnd - xStart);
   const y = (price) => yEnd - (price - low) / (high - low) * (yEnd - yStart);
-  const label = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 2, notation: "compact" });
+  const label = new Intl.NumberFormat(document.documentElement.lang, { maximumFractionDigits: 2, notation: "compact" });
   ctx.font = "11px system-ui";
   ctx.textBaseline = "middle";
   for (let i = 0; i <= 4; i += 1) {
