@@ -34,7 +34,7 @@ ARCHIVE_LIMIT = 8 * 1024**2
 FORM_LIMIT = ARCHIVE_LIMIT + 64 * 1024
 ACTIONS = {
     "instruments": "watchlist", "toggle": "watchlist", "remove": "watchlist",
-    "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "portfolio-import": "portfolios",
+    "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "opening-position": "portfolios", "portfolio-import": "portfolios",
     "providers": "providers", "collect": "providers", "logout": "login",
     "tr-preview": "trade-republic", "tr-commit": "trade-republic", "tr-revert": "trade-republic",
     "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",

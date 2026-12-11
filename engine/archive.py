@@ -12,7 +12,7 @@ from psycopg import sql
 
 MAGIC = b"MERIDIAN\x01"
 VERSION = "0.2.0"
-SCHEMA = 4
+SCHEMA = 5
 MAX_BYTES = 8 * 1024**2
 TABLES = (
     "web_admin", "instrument", "daily_price", "portfolio", "operation", "model_snapshot",
@@ -56,7 +56,7 @@ def decode(blob, password):
     if not isinstance(document, dict) or set(document) != {"metadata","tables","settings"}:
         raise ValueError("Manifeste invalide.")
     manifest, tables, settings = (document[key] for key in ("metadata","tables","settings"))
-    if not isinstance(manifest, dict) or manifest.get("schema") != SCHEMA or manifest.get("version") != VERSION:
+    if not isinstance(manifest, dict) or manifest.get("schema") not in (4, SCHEMA) or manifest.get("version") != VERSION:
         raise ValueError("Version de l’archive incompatible.")
     group = manifest.get("group")
     if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) or set(tables) != set(GROUPS[group]):

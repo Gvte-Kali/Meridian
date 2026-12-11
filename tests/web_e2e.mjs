@@ -83,6 +83,40 @@ try {
   await page.goto(url + "/reports");
   await page.getByRole("button", { name: "Générer le rapport" }).click();
   await page.getByText("Matin ·").waitFor();
+  const opening = page.locator('form[action="/action/opening-position"]');
+  await opening.locator('[name="portfolio"]').selectOption({ label: portfolio });
+  await opening.locator('[name="isin"]').fill("FR0000120271");
+  await opening.locator('[name="instrument"]').selectOption("");
+  await opening.locator('[name="quantity"]').fill("10,25");
+  await opening.locator('[name="price"]').fill("39,50");
+  await opening.locator('[name="name"]').fill("Position de recette");
+  await opening.locator('[name="ticker"]').fill(ticker + "O");
+  await opening.locator('[name="venue"]').fill("XPAR");
+  await opening.locator('[name="currency"]').fill("EUR");
+  await opening.locator('[name="confirmed"]').check();
+  await opening.locator('button').click();
+  const holding = page.getByRole("row").filter({ hasText: "FR0000120271" }).filter({ hasText: ticker + "O" });
+  assert.match(await holding.innerText(), /10\.25/);
+  assert.match(await holding.innerText(), /39,50 EUR/);
+  assert.match(await holding.innerText(), /404,88/);
+  const instrumentId = await opening.locator("select[name=instrument] option")
+    .filter({ hasText: ticker + "O" }).getAttribute("value");
+  const openingPortfolioId = await opening.locator("select[name=portfolio] option")
+    .filter({ hasText: portfolio }).getAttribute("value");
+  const csrf = await opening.locator('input[name="csrf"]').getAttribute("value");
+  const duplicate = await page.request.post(url + "/action/opening-position", { form: {
+    csrf, portfolio: openingPortfolioId, instrument: instrumentId, isin: "FR0000120271",
+    quantity: "10.25", price: "39.50", day: "2025-01-03",
+  } });
+  assert.equal(duplicate.status(), 422);
+  assert.match(await duplicate.text(), /a déjà des opérations/);
+  const predating = await page.request.post(url + "/action/operation", { form: {
+    csrf, portfolio: openingPortfolioId, instrument: instrumentId, kind: "buy",
+    quantity: "1", price: "39.50", day: "2025-01-02",
+  } });
+  assert.equal(predating.status(), 422);
+  assert.match(await predating.text(), /antérieure à la position initiale/);
+
   await page.goto(url + "/trade-republic");
   const [header, ...entries] = readFileSync(new URL("fixtures/trade_republic_fr.csv", import.meta.url), "utf8").trimEnd().split("\n");
   const alias = "Synthese " + ticker;

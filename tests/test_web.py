@@ -86,3 +86,15 @@ def test_watchlist_escapes_supplied_labels(monkeypatch):
         assert "&lt;script&gt;alert(1)&lt;/script&gt;" in response.text
         assert "<script>alert(1)</script>" not in response.text
         assert os.environ.get("WEB_ENGINE_TOKEN", "test-token") not in response.text
+
+
+def test_opening_holding_tracks_remaining_average_in_listing_currency():
+    money = Decimal
+    operations = [
+        (1, "opening", money("10.25"), money("39.50"), money(0), money("0.90")),
+        (1, "sell", money("5.125"), money(45), money(0), money("0.95")),
+    ]
+    position = ledger(operations)[1]
+    assert position["quantity"] == money("5.125")
+    assert position["local_cost"] / position["quantity"] == money("39.50")
+    assert position["cost"] == money("182.19375")

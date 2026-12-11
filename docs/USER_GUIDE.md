@@ -58,3 +58,11 @@ Utiliser `./scripts/backup.sh` depuis le serveur et conserver le fichier `.env` 
 ## Langue de l’interface
 
 Meridian s’affiche en anglais au premier accès. Dans **System → Settings**, choisir **Français** dans le menu **Interface language**, puis cliquer sur **Save language**. Une fois l’interface en français, le même menu se trouve dans **Système → Configuration → Langue de l’interface**. Pendant le premier démarrage, le menu sert à choisir la langue avant de créer le compte. La préférence est ensuite enregistrée dans la base Meridian et s’applique aussi à la connexion, après un redémarrage ou depuis un autre navigateur. Seul un administrateur connecté peut la modifier dans la configuration.
+
+### Déclarer ses positions sans CSV
+
+Dans **Portefeuilles → Ajouter une position existante**, choisissez le portefeuille et indiquez l’ISIN, la quantité totale détenue, le prix moyen d’achat par unité frais inclus et la date à laquelle ces données sont valables. La saisie se fait sans nom de titulaire, relevé ou fichier CSV.
+
+Sélectionnez une cotation correspondant à cet ISIN ou ajoutez-en une dans le même formulaire avec son nom, son ticker, sa place et sa devise. Le pays et le secteur restent facultatifs. Pour une cotation hors EUR, indiquez le taux de conversion du prix de revient en euros. Meridian affiche le nombre de lignes détenues, la quantité, le prix moyen et le coût par ligne. La valorisation de marché dépend des cours disponibles.
+
+Cette saisie représente un solde d’ouverture. Meridian refuse une deuxième position initiale pour la même cotation dans le même portefeuille et les opérations datées d’avant son ouverture. Enregistrez ensuite les achats, ventes et dividendes dans **Saisir une opération**.

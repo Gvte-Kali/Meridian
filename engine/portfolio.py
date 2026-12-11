@@ -18,17 +18,20 @@ def amount(value, *, zero=False):
 
 
 def ledger(operations):
-    positions = defaultdict(lambda: {"quantity": Decimal(0), "cost": Decimal(0),
+    positions = defaultdict(lambda: {"quantity": Decimal(0), "cost": Decimal(0), "local_cost": Decimal(0),
                                      "realized": Decimal(0), "dividends": Decimal(0)})
     for instrument, kind, quantity, price, fee, fx in operations:
         position = positions[instrument]
-        if kind == "buy":
+        if kind in ("opening", "buy"):
             position["quantity"] += quantity
+            position["local_cost"] += quantity * price + fee
             position["cost"] += (quantity * price + fee) * fx
         elif kind == "sell":
             if quantity > position["quantity"]:
                 raise ValueError("La vente dépasserait les quantités détenues à cette date.")
-            removed_cost = position["cost"] * quantity / position["quantity"]
+            fraction = quantity / position["quantity"]
+            removed_cost = position["cost"] * fraction
+            position["local_cost"] -= position["local_cost"] * fraction
             position["quantity"] -= quantity
             position["cost"] -= removed_cost
             position["realized"] += (quantity * price - fee) * fx - removed_cost
@@ -47,7 +50,7 @@ def entries(conn, portfolio):
 def add_operation(conn, data, *, validate_ledger=True):
     portfolio, instrument = int(data["portfolio"]), int(data["instrument"])
     kind = data.get("kind")
-    if kind not in ("buy", "sell", "dividend"):
+    if kind not in ("opening", "buy", "sell", "dividend"):
         raise ValueError("Type d'opération inconnu.")
     day = date.fromisoformat(data["day"])
     if day > date.today():
@@ -62,6 +65,18 @@ def add_operation(conn, data, *, validate_ledger=True):
     price = amount(data.get("price", ""))
     fee = amount(data.get("fee") or "0", zero=True)
     conn.execute("SELECT pg_advisory_xact_lock(%s, %s)", (11211, portfolio))
+    if kind == "opening":
+        if conn.execute("""
+            SELECT 1 FROM meridian.operation
+            WHERE portfolio_id=%s AND instrument_id=%s LIMIT 1
+        """, (portfolio, instrument)).fetchone():
+            raise ValueError("Cette cotation a déjà des opérations dans ce portefeuille.")
+    elif conn.execute("""
+        SELECT 1 FROM meridian.operation
+        WHERE portfolio_id=%s AND instrument_id=%s AND kind='opening' AND day > %s
+    """, (portfolio, instrument, day)).fetchone():
+        raise ValueError("L’opération est antérieure à la position initiale.")
+
     conn.execute("""
         INSERT INTO meridian.operation (portfolio_id, instrument_id, day, kind, quantity, price, fee, fx)
         VALUES (%s,%s,%s,%s,%s,%s,%s,%s)

@@ -20,3 +20,4 @@
 - Bootstrap de configuration portable, installateur PowerShell, profils Server et Desktop et limites de ressources Docker configurables.
 - Archives Meridian v1 chiffrées, exports sélectifs et restauration d’amorçage sur base vierge après vérification.
 - Interface Meridian Web en anglais par défaut, choix English / Français dans la configuration et au premier accès, avec préférence enregistrée par installation.
+- Saisie manuelle des positions initiales par ISIN, quantité totale, prix moyen et date, sans données personnelles de courtage. Ajout du prix moyen et du nombre de lignes détenues au tableau des portefeuilles.

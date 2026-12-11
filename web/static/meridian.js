@@ -83,3 +83,25 @@ function draw(canvas) {
 for (const chart of document.querySelectorAll("canvas[data-series]")) {
   new ResizeObserver(() => draw(chart)).observe(chart);
 }
+
+const openingForm = document.querySelector("#opening-position form");
+if (openingForm) {
+  const isin = openingForm.elements.namedItem("isin");
+  const listing = openingForm.elements.namedItem("instrument");
+  const details = openingForm.querySelector("details");
+  isin.addEventListener("input", () => {
+    const exact = isin.value.trim().toUpperCase();
+    const matches = [...listing.options].filter((option) => option.dataset.isin === exact);
+    for (const option of listing.options) {
+      option.hidden = Boolean(option.value && exact && option.dataset.isin !== exact);
+    }
+    if (listing.selectedOptions[0]?.hidden) listing.value = "";
+    if (matches.length === 1) listing.value = matches[0].value;
+    details.open = !listing.value;
+  });
+  listing.addEventListener("change", () => {
+    const option = listing.selectedOptions[0];
+    if (option?.dataset.isin) isin.value = option.dataset.isin;
+    details.open = !listing.value;
+  });
+}

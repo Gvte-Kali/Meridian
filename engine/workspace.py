@@ -98,11 +98,31 @@ def add_instrument(conn, data):
     symbol = text(data, "provider_symbol", 40, False)
     if symbol and not IDENTITY.fullmatch(symbol):
         raise ValueError("Symbole fournisseur invalide.")
-    conn.execute("""
+    return conn.execute("""
         INSERT INTO meridian.instrument (source,ticker,venue,currency,name,isin,country,sector,asset_type,provider_symbol)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
     """, (source,ticker,venue,currency,text(data,"name"),isin or None,country,
-          text(data,"sector",60,False),asset,symbol or None))
+          text(data,"sector",60,False),asset,symbol or None)).fetchone()[0]
+
+
+def add_opening_position(conn, data):
+    isin = text(data, "isin", 12).upper()
+    if not isin_valid(isin):
+        raise ValueError("L’ISIN est invalide.")
+    selected = data.get("instrument")
+    if selected:
+        instrument = int(selected)
+        listing = conn.execute("SELECT isin FROM meridian.instrument WHERE id=%s", (instrument,)).fetchone()
+        if listing is None or listing[0] != isin:
+            raise ValueError("L’ISIN ne correspond pas à la cotation sélectionnée.")
+    else:
+        instrument = add_instrument(conn, {**data, "isin": isin, "source": "manual"})
+    operation = {**data, "kind": "opening", "instrument": instrument, "fee": "0"}
+    for field in ("quantity", "price", "fx"):
+        if isinstance(operation.get(field), str):
+            operation[field] = operation[field].strip().replace(",", ".")
+    portfolio.add_operation(conn, operation)
+
 
 
 def detail(conn, instrument, include_history=True):
@@ -142,7 +162,9 @@ def portfolios(conn):
             elif item["currency"] == "EUR" and item["last_close"] is not None:
                 current = units * item["last_close"]
             positions.append({
-                **item, "units": units, "cost": cost, "market_value": current,
+                **item, "units": format(values["quantity"].normalize(), "f"),
+                "average_cost": float(values["local_cost"] / values["quantity"]) if units else None,
+                "cost": cost, "market_value": current,
                 "gain": current - cost if current is not None else None,
                 "realized": float(values["realized"]), "dividends": float(values["dividends"]),
             })
@@ -166,6 +188,7 @@ def portfolios(conn):
                 exposure[field] = grouped
         result.append({
             "id": key, "name": name, "kind": kind, "positions": positions, "operations": operations,
+            "holdings_count": sum(item["units"] != "0" for item in positions),
             "value": sum(item["market_value"] for item in positions) if current_complete else None,
             "unrealized": sum(item["gain"] for item in positions) if current_complete else None,
             "realized": sum(item["realized"] for item in positions),
@@ -197,7 +220,7 @@ def import_operations(conn, account, payload):
                            "kind": side, "quantity": qty, "price": price, "fee": fee, "fx": fx})
     if not operations:
         raise ValueError("Le fichier ne contient aucune opération.")
-    for operation in sorted(operations, key=lambda operation: operation["day"]):
+    for operation in sorted(operations, key=lambda operation: (operation["day"], operation["kind"] != "opening")):
         portfolio.add_operation(conn, operation, validate_ledger=False)
     portfolio.ledger(portfolio.entries(conn, account))
     return {"rows": len(operations)}
@@ -425,7 +448,11 @@ def mutate(conn, path, data):
             raise ValueError("Type de portefeuille inconnu.")
         conn.execute("INSERT INTO meridian.portfolio (name,kind) VALUES (%s,%s)", (text(data,"name",80),kind))
     elif path == "operation":
+        if data.get("kind") == "opening":
+            raise ValueError("Utilisez le formulaire de position initiale.")
         portfolio.add_operation(conn, data)
+    elif path == "opening-position":
+        add_opening_position(conn, data)
     elif path == "portfolio-import":
         return 200, import_operations(conn, int(data["portfolio"]), data.get("csv"))
     elif path == "providers":

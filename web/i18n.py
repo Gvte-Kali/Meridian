@@ -45,7 +45,7 @@ def browser_error(language, message):
 
 
 LABELS = {
-    "buy": "Achat", "sell": "Vente", "dividend": "Dividende",
+    "opening": "Position initiale", "buy": "Achat", "sell": "Vente", "dividend": "Dividende",
     "action": "Action", "etf": "ETF", "obligation": "Obligation", "autre": "Autre",
     "success": "Réussi", "error": "Échec", "running": "En cours", "waiting": "En attente",
     "canceled": "Interrompu", "crashed": "Échec", "new": "En attente", "unknown": "Inconnu",
