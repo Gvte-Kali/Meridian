@@ -24,8 +24,7 @@ def installation_tag():
 def export_subset(conn, scope, group, book=None):
     if group not in GROUPS:
         raise ValueError("Invalid transfer scope.")
-    if group == "portfolio":
-        book = profiles.portfolio_id(conn,scope,book)
+    book = profiles.portfolio_id(conn,scope,book) if group == "portfolio" else None
     book_ids = [key for key, in conn.execute(
         "SELECT id FROM meridian.portfolio WHERE profile_id=%s AND (%s::bigint IS NULL OR id=%s) ORDER BY id",
         (scope,book,book))]

@@ -44,3 +44,12 @@
 ## Interface bilingue
 
 59 tests pytest réussis. Les tests de localisation couvrent toutes les routes de l’interface dans les deux langues, l’anglais par défaut, le changement de langue avec CSRF, la persistance du choix, les erreurs de connexion et le format des nombres. Chromium a exécuté le parcours fonctionnel en français après bascule depuis l’anglais et a vérifié le retour à l’anglais depuis Système → Configuration.
+
+## M24–M25
+
+- 70 tests pytest réussis dans le conteneur Engine. Cas synthétiques : petites sommes et fractions, frais fixes dans les deux sens, plans programmés, spread, change, taxe de transaction, coût historique, vente partielle, renforcement, objectifs nets, CTO et PEA, arrondis et données manquantes.
+- Chromium sur la pile Compose AMD64 : parcours Trade Republic, calcul des frais et du bénéfice, sauvegarde de simulation et absence de la simulation et du portefeuille dans un autre profil. Parcours antérieurs réexécutés.
+- PostgreSQL : migrations 006 et 007 appliquées et relancées. Test transactionnel du périmètre, rapport externe soumis à autorisation, copie fictive exclue de la consolidation, rattachement Trade Republic, interdiction d’annulation interprofil, détection des UUID sous différents alias, transfert chiffré, remappage et refus de réimport.
+- Restauration intégrale vers une base PostgreSQL vierge, puis restauration d’une archive synthétique antérieure (schéma 5) vers une autre base. Profils, coût et opérations récupérés. Une restauration vers une installation remplie reste refusée par le chemin intégral.
+- Sept workflows analysés sous Node.js, dont réécriture Sheets par profil sur données synthétiques et vérification de la liste de champs exportés. Validation statique des deux Compose. Aucune exécution n8n ou Google OAuth, ni recette Raspberry Pi ARM64.
+- La grille officielle Trade Republic France n’a pas pu être confirmée depuis l’environnement de développement. Les règles générales fiscales sont documentées et restent configurables. Les cas fiscaux particuliers, l’historique bancaire réel et la recette n8n/Google Sheets demandent des données et accès utilisateur.

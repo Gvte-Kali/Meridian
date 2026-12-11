@@ -69,7 +69,7 @@ with psycopg.connect() as conn:
         assert "already exist" in str(exc)
     else:
         raise AssertionError("Real broker operations must not duplicate under an unrelated alias.")
-    document = profile_transfer.export_subset(conn,source,"profile")
+    document = profile_transfer.export_subset(conn,source,"profile","")
     restored = archive.decode(archive.encode(document,"synthetic-profile-password"),"synthetic-profile-password")
     try:
         profile_transfer.import_subset(conn,other,restored,"Same "+suffix,workspace.set_setting)

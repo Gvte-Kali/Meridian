@@ -193,6 +193,25 @@ try {
   assert.equal(await page.getByRole("link",{name:"Simulation " + ticker}).count(),0);
   await chooser.locator("select").selectOption({label:"Meridian"});
   await chooser.locator("button").click();
+  await page.goto(url + "/profiles");
+  const sourceTransfer = page.locator('form[action="/action/profile-archive"]');
+  await sourceTransfer.locator("..").locator("summary").click();
+  const transferPassword = "synthetic-transfer-password";
+  await sourceTransfer.locator('[name="password"]').fill(transferPassword);
+  await sourceTransfer.locator('[name="confirmation"]').fill(transferPassword);
+  const transferDownload = page.waitForEvent("download");
+  await sourceTransfer.locator("button").click();
+  const transferFile = readFileSync(await (await transferDownload).path());
+  assert.equal(transferFile.subarray(0,8).toString(), "MERIDIAN");
+  const previewTransfer = page.locator('form[action="/action/profile-preview"]');
+  await previewTransfer.locator("..").locator("summary").click();
+  await previewTransfer.locator('[name="file"]').setInputFiles({
+      name:"synthetic-profile.meridian",mimeType:"application/octet-stream",buffer:transferFile,
+  });
+  await previewTransfer.locator('[name="password"]').fill(transferPassword);
+  await previewTransfer.locator("button").click();
+  assert.equal((await page.locator('form[action="/action/profile-import"] input[name="digest"]').getAttribute("value")).length,64);
+
   await page.goto(url + "/backup");
   await page.locator('[name="password"]').fill("synthetic-browser-archive-password");
   await page.locator('[name="confirmation"]').fill("synthetic-browser-archive-password");
