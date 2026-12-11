@@ -61,11 +61,11 @@ def test_login_requires_csrf_before_engine_call(monkeypatch):
         csrf = client.cookies.get(web.csrf_cookie)
         response = client.post("/login", data={"username": "admin", "password": "sample"})
         assert response.status_code == 403
-        assert calls == ["status"]
+        assert calls == ["status"] * 2
         response = client.post("/login", data={"csrf": csrf, "username": "admin", "password": "sample"},
                                headers={"Origin": "https://foreign.example"})
         assert response.status_code == 403
-        assert calls == ["status"]
+        assert calls == ["status"] * 3
         response = client.get("/watchlist", follow_redirects=False)
         assert response.status_code == 303
 

@@ -279,7 +279,7 @@ def report(conn, edition):
 
 def view(conn, path, query):
     if path == "status":
-        return {"configured": web_auth.configured(conn)}
+        return {"configured": web_auth.configured(conn), "language": setting(conn, "web_language")}
     if path == "session":
         return {"valid": True}
     if path == "trade-republic":
@@ -373,6 +373,9 @@ def mutate(conn, path, data):
         try:
             if path == "setup":
                 web_auth.create_owner(conn, data)
+                language = data.get("language")
+                if setting(conn, "web_language") is None:
+                    set_setting(conn, "web_language", language if language in ("en", "fr") else "en")
                 return 200, {}
             token = web_auth.authenticate(conn, data)
         except PermissionError:
@@ -380,9 +383,21 @@ def mutate(conn, path, data):
         if not token:
             return 401, {"error": "Identifiant, mot de passe ou code incorrect."}
         conn.execute("DELETE FROM meridian.login_attempt")
+        language = data.get("language")
+        if language in ("en", "fr"):
+            # Preserve a preference from older Web releases without overriding settings.
+            conn.execute("""
+                INSERT INTO meridian.settings (key, value) VALUES ('web_language', %s)
+                ON CONFLICT (key) DO NOTHING
+            """, (Jsonb(language),))
         return 200, {"token": token}
     if path == "logout":
         conn.execute("DELETE FROM meridian.web_session WHERE digest=%s", (web_auth.digest(data["token"]),))
+    elif path == "language":
+        language = data.get("language")
+        if language not in ("en", "fr"):
+            raise ValueError("Langue non prise en charge.")
+        set_setting(conn, "web_language", language)
     elif path == "tr-preview":
         return 200, tr_repository.preview(conn, data, isin_valid)
     elif path == "tr-commit":

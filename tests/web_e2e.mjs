@@ -21,19 +21,26 @@ try {
   page.setDefaultTimeout(10000);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(url + "/watchlist");
-  await page.getByRole("heading", { name: /First-time setup|Sign in/ }).waitFor();
-  await page.getByLabel("Interface language").selectOption("fr");
-  await page.getByRole("button", { name: "Save language" }).click();
-  await page.getByRole("heading", { name: /Premier démarrage|Connexion/ }).waitFor();
-  if (await page.getByLabel("Code d’installation").count()) {
+  await page.getByRole("heading", { name: /First-time setup|Sign in|Premier démarrage|Connexion/ }).waitFor();
+  if (await page.locator('[name="code"]').count()) {
+    await page.locator('select[name="language"]').selectOption("fr");
+    await page.locator('form[action="/language"] button').click();
     await page.getByLabel("Code d’installation").fill(setupCode);
     await page.getByLabel("Identifiant").fill(account);
     await page.getByLabel("Mot de passe").fill(password);
     await page.getByRole("button", { name: "Créer le compte" }).click();
   }
-  await page.getByLabel("Identifiant").fill(account);
-  await page.getByLabel("Mot de passe").fill(password);
-  await page.getByRole("button", { name: "Se connecter" }).click();
+  await page.locator('[name="username"]').fill(account);
+  await page.locator('[name="password"]').fill(password);
+  await page.locator('form[action="/login"] button').click();
+  await page.goto(url + "/system");
+  await page.locator('select[name="language"]').selectOption("fr");
+  await page.locator('form[action="/language"] button').click();
+  const freshBrowser = await browser.newPage();
+  await freshBrowser.goto(url + "/login");
+  assert.equal(await freshBrowser.locator("html").getAttribute("lang"), "fr");
+  await freshBrowser.close();
+  await page.goto(url + "/dashboard");
   await page.getByRole("heading", { name: "Tableau de bord" }).waitFor();
 
   await page.getByRole("link", { name: "Ajouter un instrument" }).click();

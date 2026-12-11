@@ -52,6 +52,9 @@ language_cookie = "__Host-meridian_language" if secure else "meridian_language"
 
 
 def language_for(request):
+    stored = getattr(request.state, "site_status", {}).get("language")
+    if stored in LANGUAGES:
+        return stored
     value = request.cookies.get(language_cookie)
     return value if value in LANGUAGES else DEFAULT_LANGUAGE
 
@@ -114,6 +117,11 @@ async def protections(request, call_next):
         size = request.headers.get("content-length", "")
         if not size.isdecimal() or len(size) > 8 or int(size) > FORM_LIMIT:
             return localized_error(request, "Taille de formulaire refusée.", 413)
+    if request.url.path != "/healthz" and not request.url.path.startswith("/static/"):
+        try:
+            request.state.site_status = await run_in_threadpool(engine, "status")
+        except EngineError as exc:
+            request.state.site_status_error = exc
     response = await call_next(request)
     response.headers["Content-Security-Policy"] = (
         "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; "
@@ -143,6 +151,7 @@ def browser_context(request, page, data=None, message=None, status=200):
         "page": page, "title": t(TITLES[page]),
         "nav": {route: t(label) for route, label in PAGES.items()}, "csrf": csrf,
         "language": language, "languages": LANGUAGES, "t": t,
+        "show_setup_language": getattr(request.state, "site_status", {}).get("configured") is False,
         "localized_label": lambda value: t(LABELS.get(value, value)),
         "error_text": lambda value: browser_error(language, value),
         "data": data or {},
@@ -154,8 +163,15 @@ def browser_context(request, page, data=None, message=None, status=200):
     return response
 
 
+def site_status(request):
+    error = getattr(request.state, "site_status_error", None)
+    if error is not None:
+        raise error
+    return request.state.site_status
+
+
 def login_or_setup(request):
-    return "login" if engine("status")["configured"] else "setup"
+    return "login" if site_status(request)["configured"] else "setup"
 
 
 def current_session(request):
@@ -294,9 +310,20 @@ async def select_language(request: Request):
     destination = form.get("return_to")
     if destination not in {"system", "login", "setup", "restore"}:
         destination = "system"
-    response = redirect(destination + "?saved=1" if destination == "system" else destination)
-    response.set_cookie(language_cookie, language, secure=secure, httponly=True,
-                        samesite="strict", max_age=365 * 86400)
+    try:
+        if site_status(request)["configured"]:
+            token = await run_in_threadpool(current_session, request)
+            if not token:
+                return redirect("login")
+            await run_in_threadpool(engine, "language", token, {"language": language})
+            response = redirect("system?saved=1")
+            response.delete_cookie(language_cookie, secure=secure, httponly=True, samesite="strict")
+        else:
+            response = redirect(destination)
+            response.set_cookie(language_cookie, language, secure=secure, httponly=True,
+                                samesite="strict", max_age=365 * 86400)
+    except EngineError as exc:
+        return localized_error(request, exc, exc.status)
     response.headers["Content-Language"] = language
     return response
 
@@ -307,6 +334,10 @@ async def login_submit(request: Request):
     page = request.url.path[1:]
     try:
         data = await form_data(request)
+        if page == "setup":
+            data["language"] = language_for(request)
+        elif request.cookies.get(language_cookie) in LANGUAGES:
+            data["language"] = request.cookies.get(language_cookie)
         result = await run_in_threadpool(engine, page, "", data)
     except EngineError as exc:
         return browser_context(request, page, message=str(exc), status=exc.status)

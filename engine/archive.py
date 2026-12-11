@@ -70,8 +70,10 @@ def decode(blob, password):
     if not valid_tables:
         raise ValueError("Table logique invalide.")
     if not isinstance(settings, dict) or set(settings) - {
-        "alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled"
+        "alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled","web_language"
     } or (settings and group != "meridian"):
+        raise ValueError("Configuration d’archive invalide.")
+    if "web_language" in settings and settings["web_language"] not in ("en", "fr"):
         raise ValueError("Configuration d’archive invalide.")
     if group == "meridian" and len(tables["web_admin"]) != 1:
         raise ValueError("L’archive doit contenir exactement un compte administrateur.")
@@ -101,7 +103,7 @@ def gather(conn, group, read_setting, vault):
                 tables[table].append(record)
     settings = {}
     if group == "meridian":
-        for key in ("alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled"):
+        for key in ("alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled","web_language"):
             setting = read_setting(conn, key)
             if setting is not None:
                 settings[key] = (vault.decrypt(setting.encode()).decode() if key.endswith("_key") else setting)

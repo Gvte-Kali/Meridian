@@ -9,9 +9,18 @@ from web.i18n import ENGLISH
 
 @pytest.fixture
 def client(monkeypatch):
+    status = {"configured": False, "language": None}
+
     def engine(path, token="", data=None):
         if path == "status":
-            return {"configured": False}
+            return status.copy()
+        if path == "setup":
+            status.update(configured=True, language=data["language"])
+            return {}
+        if path == "language":
+            assert token == "test-session"
+            status["language"] = data["language"]
+            return {}
         if path == "session":
             return {"valid": True}
         if path == "login":
@@ -48,6 +57,7 @@ def test_all_authenticated_pages_use_selected_language(client, language, titles)
     setup = client.get("/setup")
     assert '<html lang="en">' in setup.text
     assert "First-time setup" in setup.text
+    client.post("/setup", data={"csrf": client.cookies.get(web.csrf_cookie)})
     client.cookies.set(web.session_cookie, "test-session")
     if language == "fr":
         assert switch(client, language).status_code == 303
@@ -71,8 +81,24 @@ def test_language_setting_csrf_validation_persistence_and_login_errors(client):
     assert "Français</option>" in client.get("/setup").text
     credentials = {"csrf": client.cookies.get(web.csrf_cookie), "username": "x", "password": "x"}
     assert "Identifiant, mot de passe ou code incorrect." in client.post("/login", data=credentials).text
-    assert switch(client, "en", "//outside.example").headers["location"] == "/system?saved=1"
+    assert switch(client, "en", "//outside.example").headers["location"] == "/system"
     assert "Incorrect username, password, or code." in client.post("/login", data=credentials).text
+
+
+def test_installation_language_outlives_browser_cookies(client):
+    client.get("/setup")
+    switch(client, "fr", "setup")
+    client.post("/setup", data={"csrf": client.cookies.get(web.csrf_cookie)})
+    with TestClient(web.app) as another_browser:
+        login = another_browser.get("/login")
+        assert 'lang="fr"' in login.text
+        assert 'name="language"' not in login.text
+        assert switch(another_browser, "en").headers["location"] == "/login"
+        assert another_browser.get("/login").headers["Content-Language"] == "fr"
+    client.cookies.set(web.session_cookie, "test-session")
+    assert switch(client, "en").headers["location"] == "/system?saved=1"
+    with TestClient(web.app, cookies={web.language_cookie: "fr"}) as another_browser:
+        assert another_browser.get("/login").headers["Content-Language"] == "en"
 
 
 def test_english_catalog_covers_explicit_template_messages():

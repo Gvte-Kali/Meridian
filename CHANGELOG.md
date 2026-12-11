@@ -19,4 +19,4 @@
 - Les données du relevé restent dans PostgreSQL après élimination des descriptions et coordonnées de tiers. Les exports de couverture contiennent uniquement des dates et un nombre d’opérations.
 - Bootstrap de configuration portable, installateur PowerShell, profils Server et Desktop et limites de ressources Docker configurables.
 - Archives Meridian v1 chiffrées, exports sélectifs et restauration d’amorçage sur base vierge après vérification.
-- Interface Meridian Web en anglais par défaut, choix English / Français dans la configuration et au premier accès, avec préférence mémorisée dans le navigateur.
+- Interface Meridian Web en anglais par défaut, choix English / Français dans la configuration et au premier accès, avec préférence enregistrée par installation.

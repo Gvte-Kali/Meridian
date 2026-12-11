@@ -57,4 +57,4 @@ Utiliser `./scripts/backup.sh` depuis le serveur et conserver le fichier `.env` 
 
 ## Langue de l’interface
 
-Meridian s’affiche en anglais au premier accès. Dans **System → Settings**, choisir **Français** dans le menu **Interface language**, puis cliquer sur **Save language**. Une fois l’interface en français, le même menu se trouve dans **Système → Configuration → Langue de l’interface**. Le choix reste enregistré dans le navigateur et est également accessible sur les écrans de connexion et de premier démarrage.
+Meridian s’affiche en anglais au premier accès. Dans **System → Settings**, choisir **Français** dans le menu **Interface language**, puis cliquer sur **Save language**. Une fois l’interface en français, le même menu se trouve dans **Système → Configuration → Langue de l’interface**. Pendant le premier démarrage, le menu sert à choisir la langue avant de créer le compte. La préférence est ensuite enregistrée dans la base Meridian et s’applique aussi à la connexion, après un redémarrage ou depuis un autre navigateur. Seul un administrateur connecté peut la modifier dans la configuration.

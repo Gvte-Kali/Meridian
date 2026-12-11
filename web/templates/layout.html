@@ -37,7 +37,7 @@
     </form>
     {% if page == 'setup' %}<p><a href="/restore">{{ t('Restaurer une archive Meridian') }}</a></p>{% endif %}
     {% endif %}
-    {% include "language.html" %}
+    {% if show_setup_language %}{% include "language.html" %}{% endif %}
   </section>
 </main>
 {% else %}
