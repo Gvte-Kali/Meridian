@@ -12,19 +12,22 @@ from psycopg import sql
 
 MAGIC = b"MERIDIAN\x01"
 VERSION = "0.2.0"
-SCHEMA = 5
+SCHEMA = 7
 MAX_BYTES = 8 * 1024**2
 TABLES = (
-    "web_admin", "instrument", "daily_price", "portfolio", "operation", "model_snapshot",
-    "report_archive", "activity", "tr_batch", "tr_event", "tr_batch_row",
+    "web_admin", "instrument", "daily_price", "profile", "portfolio", "operation", "model_snapshot",
+    "report_archive", "activity", "tr_account_scope", "tr_batch", "tr_event", "tr_batch_row",
+    "broker_fee_schedule", "tax_rule_version", "profitability_simulation", "profile_watchlist",
 )
 GROUPS = {
     "meridian": TABLES,
     "market": ("instrument", "daily_price", "model_snapshot", "report_archive"),
-    "portfolios": ("instrument", "portfolio", "operation", "tr_batch", "tr_event", "tr_batch_row"),
+    "portfolios": ("instrument", "profile", "portfolio", "operation", "tr_account_scope", "tr_batch", "tr_event", "tr_batch_row"),
     "watchlist": ("instrument",),
 }
-IDENTITIES = {"instrument", "portfolio", "operation", "activity"}
+INTRODUCED = {"profile","tr_account_scope","broker_fee_schedule","tax_rule_version","profitability_simulation","profile_watchlist"}
+IDENTITIES = {"instrument", "portfolio", "operation", "activity", "profile",
+              "broker_fee_schedule", "tax_rule_version", "profitability_simulation"}
 
 
 def derive(password, salt):
@@ -56,10 +59,13 @@ def decode(blob, password):
     if not isinstance(document, dict) or set(document) != {"metadata","tables","settings"}:
         raise ValueError("Manifeste invalide.")
     manifest, tables, settings = (document[key] for key in ("metadata","tables","settings"))
-    if not isinstance(manifest, dict) or manifest.get("schema") not in (4, SCHEMA) or manifest.get("version") != VERSION:
+    if not isinstance(manifest, dict) or manifest.get("schema") not in (4, 5, SCHEMA) or manifest.get("version") != VERSION:
         raise ValueError("Version de l’archive incompatible.")
     group = manifest.get("group")
-    if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) or set(tables) != set(GROUPS[group]):
+    if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) :
+        raise ValueError("Composants de l’archive incohérents.")
+    expected = set(GROUPS[group]) if manifest["schema"] == SCHEMA else set(GROUPS[group]) - INTRODUCED
+    if set(tables) != expected:
         raise ValueError("Composants de l’archive incohérents.")
     try:
         valid_tables = all(isinstance(rows,list) and all(
@@ -120,12 +126,28 @@ def restore(conn, document, write_setting, vault):
     if document["metadata"]["group"] != "meridian":
         raise ValueError("Cette archive partielle est réservée à l’export.")
     conn.execute("SELECT pg_advisory_xact_lock(706831023)")
+    seed_conditions = {
+        "profile": sql.SQL(" WHERE id<>1 OR name<>'Meridian' OR settings<>'{}'::jsonb OR archived"),
+        "tax_rule_version": sql.SQL(" WHERE id<>1 OR name<>'France · 2026'"),
+    }
     for table in TABLES:
-        check = sql.SQL("SELECT EXISTS (SELECT FROM meridian.{})").format(sql.Identifier(table))
+        condition = seed_conditions.get(table,sql.SQL(""))
+        check = sql.SQL("SELECT EXISTS (SELECT FROM meridian.{}{})").format(sql.Identifier(table),condition)
         if conn.execute(check).fetchone()[0]:
             raise ValueError("La restauration Web est réservée à une installation vierge.")
+    tables = document["tables"]
+    if document["metadata"]["schema"] == SCHEMA:
+        conn.execute("DELETE FROM meridian.profile")
+        conn.execute("DELETE FROM meridian.tax_rule_version")
+    else:
+        def old_portfolio(row):
+            return json.dumps({**json.loads(row),"profile_id":1,"settings":{}})
+        aliases = {json.loads(row)["account_label"] for row in tables["tr_batch"]}
+        tables = {**tables, "portfolio":[old_portfolio(row) for row in tables["portfolio"]],
+                  "tr_account_scope":[json.dumps({"account_label":alias,"profile_id":1,"virtual":False})
+                                      for alias in aliases]}
     for table in TABLES:
-        rows = document["tables"][table]
+        rows = tables.get(table,[])
         if not rows:
             continue
         name = sql.Identifier("meridian",table)

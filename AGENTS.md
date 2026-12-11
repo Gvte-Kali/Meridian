@@ -24,3 +24,6 @@ Accept the confirmed French native export dated 2026-12-10 through an authentica
 
 ## M22–M23 · Distribution and recovery
 Runtime dependencies live in Linux containers and must remain portable between native AMD64 and ARM64. Keep operator setup, database migrations, the browser UI and financial computations scoped to their respective services. Use versioned authenticated encryption for portable archives, validate before parsing or writing, and restore only into a pristine destination unless a separately reviewed cutover workflow is implemented. Preserve existing n8n data, encryption key and operator-owned host settings. Verify platforms independently and document pending capabilities.
+
+## M24–M25 · Profitability and financial profiles
+Keep simulations and manual portfolio accounting independent. Use Decimal in Engine for profitability and keep fiscal/fee versions and sources explicit. A sale inside a PEA differs from a withdrawal. Profiles organize data under one admin; keep shared market data and collector quotas global. Exclude virtual portfolios from real consolidation and scope Trade Republic previews, commits and reverts to their owners. Preserve all earlier portfolios and archival recovery.

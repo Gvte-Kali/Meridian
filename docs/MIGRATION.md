@@ -39,3 +39,7 @@ Sur une **instance de recette isolée** utilisant la même version PostgreSQL :
 Le script crée une nouvelle base et échoue si le nom existe. Il restaure les données sans modifier les ACL et propriétaires globaux de l’instance de recette. Une erreur laisse une base de recette vide à inspecter. Contrôler ensuite les tables et les comptages attendus avec `psql`. En reprise réelle, rétablir les rôles, permissions, volume n8n et sa clé de chiffrement avant le démarrage des services.
 
 Pour une migration vers une autre machine, utiliser l’[archive Web Meridian](BACKUP.md) et la [restauration d’amorçage](RESTORE.md). Reprendre en parallèle l’état n8n via ses sauvegardes opérateur avant de réactiver les intégrations.
+
+## M24–M25
+
+Les migrations 006 et 007 créent un profil **Meridian**, rattachent les portefeuilles existants et affectent les alias Trade Republic historiques à ce profil. Elles ne recréent ni les opérations ni leurs identifiants. Sauvegardez avant migration avec le script opérateur. Les archives Web de schémas 4 et 5 sont acceptées sur une destination neuve mise à jour et les portefeuilles restaurés reçoivent le profil par défaut.

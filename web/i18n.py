@@ -7,6 +7,9 @@ DEFAULT_LANGUAGE = "en"
 LANGUAGES = {"en": "English", "fr": "Français"}
 ENGLISH = json.loads((Path(__file__).parent / "locales" / "en.json").read_text(encoding="utf-8"))
 
+FRENCH = json.loads((Path(__file__).parent / "locales" / "fr.json").read_text(encoding="utf-8"))
+FIELD_ERROR = re.compile(r"([a-z_]+): (required|invalid decimal|out of range|invalid date)")
+
 # Existing Engine versions return human-readable errors and activity messages.
 # Preserve their parameters without translating user-entered names or identifiers.
 MESSAGES = (
@@ -30,11 +33,20 @@ def translate(language, message):
             match = re.fullmatch(pattern, message)
             if match:
                 return translated.format(*match.groups())
-    return message
+    return FRENCH.get(message,message) if language == "fr" else message
 
 
 def browser_error(language, message):
     message = str(message)
+    match = FIELD_ERROR.fullmatch(message)
+    if match:
+        name, reason = match.groups()
+        if language == "fr":
+            reason = {"required":"champ obligatoire","invalid decimal":"nombre invalide",
+                      "out of range":"valeur hors limites","invalid date":"date invalide"}[reason]
+        return f"{name}: {reason}"
+    if message in FRENCH:
+        return translate(language,message)
     translated = translate(language, message)
     if language == "en" and (translated != message or message in ENGLISH):
         return translated
@@ -45,6 +57,8 @@ def browser_error(language, message):
 
 
 LABELS = {
+    "cto":"CTO", "pea":"PEA sans retrait", "pea_withdrawal":"Retrait PEA",
+    "manual":"Achat manuel", "scheduled":"Achat programmé",
     "opening": "Position initiale", "buy": "Achat", "sell": "Vente", "dividend": "Dividende",
     "action": "Action", "etf": "ETF", "obligation": "Obligation", "autre": "Autre",
     "success": "Réussi", "error": "Échec", "running": "En cours", "waiting": "En attente",

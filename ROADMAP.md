@@ -21,3 +21,8 @@
 | M23 · Backup, Restore & Migration | Export Web Meridian et sous-ensembles, format v1 AES-GCM, aperçu, restauration transactionnelle sur base vierge, conservation des dumps SQL opérateur. | Archive intégrale n8n/volume, transferts volumineux, restauration sélective et bascule sur instance existante, planification, progression, rétention et récupération automatique. |
 
 Les preuves et limites d’exécution figurent dans [TEST_REPORT.md](docs/TEST_REPORT.md).
+
+| Phase | État de cette livraison | Reste à faire |
+|---|---|---|
+| M24 — Profitability Intelligence | Moteur Decimal, seuils et cibles nets, comparaisons de montants/enveloppes/ordres, renforcement, hypothèses datées, édition et simulations Web. | Grille officielle Trade Republic France, rapprochement automatique des frais historiques Trade Republic avec les simulations, fiscalité individualisée et scénarios d’opportunité en série. |
+| M25 — Multi-Profile & Portfolio Management | Migration vers profil par défaut, sélection et administration de profils, portefeuilles manuels par périmètre, copie fictive, consolidation, watchlists, import Trade Republic avec destinations, archive intégrale et CSV de positions. | TWR/XIRR, trésorerie virtuelle, allocation et signaux personnalisés, tâches n8n/Google Sheets personnalisées et import sélectif de profil avec résolution des conflits. |

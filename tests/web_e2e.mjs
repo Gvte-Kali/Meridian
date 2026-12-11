@@ -119,11 +119,20 @@ try {
   assert.equal(predating.status(), 422);
   assert.match(await predating.text(), /antérieure à la position initiale/);
 
+  await page.goto(url + "/portfolios");
+  await page.locator('form[action="/action/portfolio"] [name="name"]').fill("CTO " + ticker);
+  await page.locator('form[action="/action/portfolio"] select[name="kind"]').selectOption("CTO");
+  await page.getByRole("button", { name: "Créer le portefeuille" }).click();
   await page.goto(url + "/trade-republic");
   const [header, ...entries] = readFileSync(new URL("fixtures/trade_republic_fr.csv", import.meta.url), "utf8").trimEnd().split("\n");
   const alias = "Synthese " + ticker;
+  const uniqueEntries = entries.map((row,index) =>
+    row.replace(/00000000-0000-4000-8000-[0-9]{12}/, `00000000-0000-4000-8000-${ticker.slice(2)}${String(index+1).padStart(4,"0")}`)
+  );
   async function preview(records) {
     await page.getByLabel("Alias privé du compte").fill(alias);
+    await page.locator('[name="pea_portfolio"]').selectOption({ label: portfolio + " · PEA" });
+    await page.locator('[name="default_portfolio"]').selectOption({ label: "CTO " + ticker + " · CTO" });
     await page.getByLabel("CSV Trade Republic").setInputFiles({
       name: "test-tr.csv", mimeType: "text/csv", buffer: Buffer.from([header, ...records].join("\n")),
     });
@@ -136,14 +145,14 @@ try {
     await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
     await page.getByRole("heading", { name: "Couverture de l’historique" }).waitFor();
   }
-  await preview([entries[0], entries[1], entries[3], entries[4], entries[5]]);
+  await preview([uniqueEntries[0], uniqueEntries[1], uniqueEntries[3], uniqueEntries[4], uniqueEntries[5]]);
   await validate();
   assert.match(await page.locator("main").innerText(), /0\.6234567891/);
-  await preview(entries.slice(2));
+  await preview(uniqueEntries.slice(2));
   assert.match(await page.locator("main").innerText(), /3 déjà enregistrée/);
   await validate();
   assert.match(await page.locator("main").innerText(), /13\.96/);
-  await preview(entries);
+  await preview(uniqueEntries);
   assert.match(await page.locator("main").innerText(), /10 déjà enregistrée/);
   await validate();
   const batches = page.locator(".activity").filter({ hasText: alias });
@@ -152,13 +161,38 @@ try {
   await batches.first().getByRole("button", { name: "Annuler l’import" }).click();
   await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
   assert.match(await page.locator("main").innerText(), /13\.96/);
-  await preview([entries[0].replace('"59.05"', '"59.06"')]);
+  await preview([uniqueEntries[0].replace('"59.05"', '"59.06"')]);
   assert.match(await page.locator("main").innerText(), /1 conflit/);
   assert.equal(await page.getByRole("button", { name: "Valider l’import" }).count(), 0);
   page.once("dialog", dialog => dialog.accept());
   await page.locator(".activity").filter({ hasText: alias }).last().getByRole("button", { name: "Annuler l’import" }).click();
   await page.goto(url + "/trade-republic?account=" + encodeURIComponent(alias));
   assert.match(await page.locator("main").innerText(), /Acquisitions manquantes/);
+  await page.goto(url + "/profitability");
+  const profit = page.locator("#profitability-form");
+  await profit.locator('[name="buy_price"]').fill("10");
+  await profit.locator('[name="sell_price"]').fill("12");
+  await profit.locator('[name="quantity"]').fill("10");
+  await profit.locator('[name="buy_fixed"]').fill("1");
+  await profit.locator('[name="sell_fixed"]').fill("1");
+  await profit.getByRole("button", {name:"Calculer",exact:true}).click();
+  await page.locator("#calc-output").getByText("18,00", {exact:true}).first().waitFor();
+  await profit.locator('[name="name"]').fill("Simulation " + ticker);
+  await profit.getByRole("button", {name:"Enregistrer la simulation"}).click();
+  await page.getByRole("link", {name:"Simulation " + ticker}).waitFor();
+  await page.goto(url + "/profiles");
+  const newProfile = "Profil " + ticker;
+  await page.locator('form[action="/action/profile"]').first().locator('[name="name"]').fill(newProfile);
+  await page.getByRole("button", {name:"Créer un profil"}).click();
+  const chooser = page.locator('form[action="/profile-selection"]');
+  await chooser.locator("select").selectOption({label:newProfile});
+  await chooser.locator("button").click();
+  await page.goto(url + "/portfolios");
+  assert.equal(await page.getByRole("heading",{name:portfolio + " · PEA"}).count(),0);
+  await page.goto(url + "/profitability");
+  assert.equal(await page.getByRole("link",{name:"Simulation " + ticker}).count(),0);
+  await chooser.locator("select").selectOption({label:"Meridian"});
+  await chooser.locator("button").click();
   await page.goto(url + "/backup");
   await page.locator('[name="password"]').fill("synthetic-browser-archive-password");
   await page.locator('[name="confirmation"]').fill("synthetic-browser-archive-password");

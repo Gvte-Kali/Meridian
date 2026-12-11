@@ -47,3 +47,7 @@ Les [modules de calcul locaux](docs/MODELS.md) couvrent les fondamentaux, le DCF
 [Linux](docs/INSTALL_LINUX.md) · [Windows Docker Desktop](docs/INSTALL_WINDOWS.md) · [macOS et Compose manuel](docs/INSTALL_MACOS.md)
 
 La rubrique **Sauvegarde** exporte une archive chiffrée des données Meridian. Le premier démarrage d’une installation vierge propose la restauration. Consulter la [sauvegarde](docs/BACKUP.md), la [restauration](docs/RESTORE.md) et la [sécurité](docs/SECURITY.md), notamment pour reprendre n8n séparément.
+
+## Rentabilité et profils
+
+[Calculateur](docs/PROFITABILITY.md) · [Frais](docs/BROKER_FEES.md) · [Fiscalité](docs/TAXATION.md) · [Profils](docs/PROFILES.md) · [Portefeuilles](docs/PORTFOLIOS.md)

@@ -15,7 +15,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from . import alpha_vantage, archive, n8n, portfolio, tr_repository, web_auth
+from . import alpha_vantage, archive, n8n, portfolio, profiles, simulations, tr_repository, web_auth
 from .analytics import analyze
 from .provider import IDENTITY, import_prices
 from .scoring import score
@@ -148,10 +148,13 @@ def detail(conn, instrument, include_history=True):
     return item
 
 
-def portfolios(conn):
+def portfolios(conn, scope):
     catalog = {row["id"]: row for row in instruments(conn)}
     result = []
-    for key, name, kind in conn.execute("SELECT id,name,kind FROM meridian.portfolio ORDER BY id"):
+    inherited = conn.execute("SELECT settings FROM meridian.profile WHERE id=%s", (scope,)).fetchone()[0]
+    for key, name, kind, settings in conn.execute("""
+        SELECT id,name,kind,settings FROM meridian.portfolio WHERE profile_id=%s ORDER BY id
+    """, (scope,)):
         positions = []
         for instrument, values in portfolio.ledger(portfolio.entries(conn, key)).items():
             item = catalog[instrument]
@@ -188,6 +191,7 @@ def portfolios(conn):
                 exposure[field] = grouped
         result.append({
             "id": key, "name": name, "kind": kind, "positions": positions, "operations": operations,
+            "settings": {**inherited, **settings}, "overrides": settings, "currency": settings.get("currency") or inherited.get("currency") or "EUR",
             "holdings_count": sum(item["units"] != "0" for item in positions),
             "value": sum(item["market_value"] for item in positions) if current_complete else None,
             "unrealized": sum(item["gain"] for item in positions) if current_complete else None,
@@ -196,6 +200,55 @@ def portfolios(conn):
             "exposure": exposure,
         })
     return {"portfolios": result, "instruments": list(catalog.values())}
+
+
+def consolidated(conn, scope_ids, portfolio_ids=()):
+    rows = []
+    for scope in dict.fromkeys(scope_ids):
+        scope = profiles.selected(conn,scope)
+        rows.extend({"profile_id":scope, **item} for item in portfolios(conn,scope)["portfolios"]
+                    if item["kind"] != "DEMO" and (not portfolio_ids or item["id"] in portfolio_ids))
+    values = {"invested":sum(position["cost"] for row in rows for position in row["positions"]),
+              "value":sum(row["value"] for row in rows) if all(row["value"] is not None for row in rows) else None,
+              "realized":sum(row["realized"] for row in rows)}
+    return {"rows":rows,"totals":values if rows else {}}
+
+
+def calculator_context(conn, scope, query):
+    data = {"fee_versions":simulations.versions(conn,"fees"), "tax_versions":simulations.versions(conn,"tax"),
+            "saved":simulations.saved(conn,scope), "inputs":{}}
+    if query.get("instrument"):
+        instrument = detail(conn,profiles.identifier(query["instrument"][0]),False)
+        spot = instrument["last_close"]
+        data["inputs"] = {"currency":instrument["currency"],"isin":instrument["isin"],
+                          "buy_price":spot,"sell_price":spot}
+        estimated = instrument["models"].get("valuation",{}).get("result",{}).get("method",{})
+        if "dcf" in estimated:
+            data["inputs"]["sell_price"] = estimated["dcf"]["fair_value_per_share"]
+            data["fair_value"] = estimated["dcf"]["fair_value_per_share"]
+        if query.get("portfolio"):
+            key = profiles.portfolio_id(conn,scope,query["portfolio"][0])
+            book = next(p for p in portfolios(conn,scope)["portfolios"] if p["id"] == key)
+            position = next((p for p in book["positions"] if p["id"] == instrument["id"] and p["units"] != "0"),None)
+            if position:
+                entry = portfolio.ledger(portfolio.entries(conn,key))[instrument["id"]]
+                data["historical_fees"] = float(sum(
+                    row[4] * row[5] for row in portfolio.entries(conn,key) if row[0] == instrument["id"]
+                ))
+                data["inputs"].update({
+                    "quantity":position["units"], "buy_price": format(position["average_cost"],".12f"),
+                    "existing_basis":format(entry["cost"],".12f"), "account":book["kind"].lower() if book["kind"] in ("PEA","CTO") else "none",
+                    "portfolio":book["id"],
+                })
+    if query.get("simulation"):
+        key = profiles.identifier(query["simulation"][0])
+        entry = conn.execute("""
+            SELECT assumptions,results FROM meridian.profitability_simulation WHERE id=%s AND profile_id=%s
+        """, (key,scope)).fetchone()
+        if not entry:
+            raise ValueError("This simulation was not found in the selected profile.")
+        data.update(inputs=entry[0], outcome=entry[1])
+    return data
 
 
 def import_operations(conn, account, payload):
@@ -305,8 +358,42 @@ def view(conn, path, query):
         return {"configured": web_auth.configured(conn), "language": setting(conn, "web_language")}
     if path == "session":
         return {"valid": True}
-    if path == "trade-republic":
-        return tr_repository.json_decimal(tr_repository.summary(conn, query.get("account", [None])[0]))
+    if path in ("profiles","portfolios","trade-republic","profitability","personal-watchlist","profile-report"):
+        scope = profiles.selected(conn,query.get("profile",[None])[0],fallback=True)
+        if path == "profiles":
+            records = profiles.available(conn)
+            picked = query.get("include", [])
+            portfolio_ids = [profiles.identifier(i) for i in query.get("include_portfolio", [])]
+            return {"profiles":records,"selected":scope,"picked":picked,
+                    "available_portfolios":[{"id":key,"name":name,"profile_id":owner} for key,name,owner in conn.execute(
+                        "SELECT id,name,profile_id FROM meridian.portfolio WHERE kind<>'DEMO' ORDER BY name,id")],
+                    "consolidation":consolidated(conn,picked,portfolio_ids) if picked else {}}
+        if path == "profile-report":
+            profile = next(p for p in profiles.available(conn) if p["id"] == scope)
+            position_data = [
+                {"id":p["id"],"name":p["name"],"type":p["kind"],"positions":[
+                    {key:item[key] for key in ("isin","ticker","venue","currency","as_of","units","cost","market_value","gain")}
+                    for item in p["positions"] if item["units"] != "0"
+                ]} for p in portfolios(conn,scope)["portfolios"] if p["kind"] != "DEMO"
+            ]
+            return {"profile_id":scope,"profile_name":profile["name"],"portfolios":position_data}
+        if path == "portfolios":
+            data = portfolios(conn,scope)
+            if query.get("portfolio"):
+                chosen = profiles.portfolio_id(conn,scope,query["portfolio"][0])
+                data["selected_portfolio"] = chosen
+            return data
+        if path == "profitability":
+            return calculator_context(conn,scope,query)
+        if path == "personal-watchlist":
+            watched = {i for i, in conn.execute("SELECT instrument_id FROM meridian.profile_watchlist WHERE profile_id=%s",(scope,))}
+            return {"instruments":[item for item in instruments(conn) if item["id"] in watched]}
+        result = tr_repository.summary(conn,scope,query.get("account",[None])[0])
+        result["destinations"] = [
+            {"id":key,"name":name,"kind":kind} for key,name,kind in conn.execute(
+                "SELECT id,name,kind FROM meridian.portfolio WHERE profile_id=%s ORDER BY id",(scope,))
+        ]
+        return tr_repository.json_decimal(result)
     if path == "watchlist":
         return {"instruments": instruments(conn)}
     if path == "instrument":
@@ -320,8 +407,6 @@ def view(conn, path, query):
         """).fetchall()
         ratings = {key: value for key, value in scores if value is not None}
         return {"instruments": tracked, "scores": ratings, "activity": activity(conn)}
-    if path == "portfolios":
-        return portfolios(conn)
     if path == "providers":
         return {**provider_settings(conn), "targets": [
             item for item in instruments(conn)
@@ -422,11 +507,11 @@ def mutate(conn, path, data):
             raise ValueError("Langue non prise en charge.")
         set_setting(conn, "web_language", language)
     elif path == "tr-preview":
-        return 200, tr_repository.preview(conn, data, isin_valid)
+        return 200, tr_repository.preview(conn, profiles.selected(conn,data.get("profile")), data, isin_valid)
     elif path == "tr-commit":
-        return 200, tr_repository.commit(conn, data.get("id"))
+        return 200, tr_repository.commit(conn, profiles.selected(conn,data.get("profile")), data.get("id"))
     elif path == "tr-revert":
-        tr_repository.revert(conn, data.get("id"))
+        tr_repository.revert(conn, profiles.selected(conn,data.get("profile")), data.get("id"))
     elif path == "instruments":
         add_instrument(conn, data)
     elif path in ("toggle", "remove"):
@@ -442,19 +527,35 @@ def mutate(conn, path, data):
         result = import_prices(conn, StringIO(csv_text, newline=""))
         record(conn, "import", "ok", f"{result['changed']} lignes modifiées sur {result['rows']}")
         return 200, result
+    elif path == "profile":
+        profiles.update_profile(conn,data.get("intent"),data)
     elif path == "portfolio":
-        kind = text(data, "kind", 3)
-        if kind not in ("PEA", "CTO"):
-            raise ValueError("Type de portefeuille inconnu.")
-        conn.execute("INSERT INTO meridian.portfolio (name,kind) VALUES (%s,%s)", (text(data,"name",80),kind))
-    elif path == "operation":
-        if data.get("kind") == "opening":
-            raise ValueError("Utilisez le formulaire de position initiale.")
-        portfolio.add_operation(conn, data)
-    elif path == "opening-position":
-        add_opening_position(conn, data)
-    elif path == "portfolio-import":
-        return 200, import_operations(conn, int(data["portfolio"]), data.get("csv"))
+        profiles.create_portfolio(conn, profiles.selected(conn,data.get("profile")), data)
+    elif path in ("operation","opening-position","portfolio-import","portfolio-settings"):
+        scope = profiles.selected(conn,data.get("profile"))
+        account = profiles.portfolio_id(conn,scope,data["portfolio"])
+        if path == "operation":
+            if data.get("kind") == "opening":
+                raise ValueError("Utilisez le formulaire de position initiale.")
+            portfolio.add_operation(conn,data)
+        elif path == "opening-position":
+            add_opening_position(conn,data)
+        elif path == "portfolio-settings":
+            conn.execute("UPDATE meridian.portfolio SET settings=%s WHERE id=%s",
+                         (Jsonb(profiles.settings_from(data,profiles.PORTFOLIO_FIELDS)),account))
+        else:
+            return 200, import_operations(conn,account,data.get("csv"))
+    elif path == "profitability":
+        return 200, simulations.simulate(conn,profiles.selected(conn,data.get("profile")),data)
+    elif path == "pricing-version":
+        simulations.save_version(conn,data.get("kind"),data)
+    elif path == "watch-personal":
+        scope = profiles.selected(conn,data.get("profile"))
+        instrument = profiles.identifier(data.get("id"))
+        if data.get("intent") == "remove":
+            conn.execute("DELETE FROM meridian.profile_watchlist WHERE profile_id=%s AND instrument_id=%s",(scope,instrument))
+        else:
+            conn.execute("INSERT INTO meridian.profile_watchlist VALUES (%s,%s) ON CONFLICT DO NOTHING",(scope,instrument))
     elif path == "providers":
         config_key = text(data, "key", 128, False)
         if config_key and not re.fullmatch(r"[A-Za-z0-9_-]+", config_key):

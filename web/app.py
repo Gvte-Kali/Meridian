@@ -1,6 +1,7 @@
 """Render Meridian from the container-side Engine API."""
 import base64
 from datetime import date
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP, localcontext
 import csv
 import hmac
 from io import StringIO
@@ -28,6 +29,7 @@ PAGES = {
     "dashboard": "Tableau de bord", "watchlist": "Watchlist", "portfolios": "Portefeuilles",
     "trade-republic": "Trade Republic", "compare": "Comparateur", "providers": "Fournisseurs", "automation": "Automatisation",
     "reports": "Rapports", "system": "Système", "backup": "Sauvegarde",
+    "profitability": "Calculateur de rentabilité", "profiles": "Profils financiers",
 }
 FILES_LIMIT = 4 * 1024**2
 ARCHIVE_LIMIT = 8 * 1024**2
@@ -37,6 +39,8 @@ ACTIONS = {
     "import": "watchlist", "portfolio": "portfolios", "operation": "portfolios", "opening-position": "portfolios", "portfolio-import": "portfolios",
     "providers": "providers", "collect": "providers", "logout": "login",
     "tr-preview": "trade-republic", "tr-commit": "trade-republic", "tr-revert": "trade-republic",
+    "profile": "profiles", "portfolio-settings": "portfolios", "profitability": "profitability",
+    "pricing-version": "profitability", "watch-personal": "watchlist",
     "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",
 }
 TITLES = {**PAGES, "instrument": "Fiche instrument", "setup": "Premier démarrage",
@@ -48,6 +52,7 @@ secure = os.environ.get("WEB_SECURE_COOKIE", "false") == "true"
 session_cookie = "__Host-meridian_session" if secure else "meridian_session"
 csrf_cookie = "__Host-meridian_csrf" if secure else "meridian_csrf"
 
+profile_cookie = "__Host-meridian_profile" if secure else "meridian_profile"
 language_cookie = "__Host-meridian_language" if secure else "meridian_language"
 
 
@@ -79,7 +84,21 @@ def formatted_number(context, value):
     return result.replace(",", " ").replace(".", ",") if context["language"] == "fr" else result
 
 
-templates.env.filters.update(pct=percentage, num=formatted_number)
+@pass_context
+def decimal_text(context, value, places=2):
+    if value is None:
+        return "—"
+    try:
+        with localcontext() as ctx:
+            ctx.prec = 70
+            number = Decimal(str(value)).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP)
+            display = f"{number:,.{places}f}"
+    except InvalidOperation:
+        return "—"
+    return display.replace(",", " ").replace(".", ",") if context["language"] == "fr" else display
+
+
+templates.env.filters.update(pct=percentage, num=formatted_number, decimal_text=decimal_text)
 
 
 class EngineError(Exception):
@@ -138,6 +157,16 @@ async def protections(request, call_next):
     return response
 
 
+def profile_for(request):
+    value = request.cookies.get(profile_cookie, "")
+    return value if len(value) <= 18 and value.isascii() and value.isdecimal() and not value.startswith("0") else ""
+
+
+def with_scope(request, path):
+    scope = profile_for(request)
+    return path + ("&" if "?" in path else "?") + urlencode({"profile":scope}) if scope else path
+
+
 def browser_context(request, page, data=None, message=None, status=200):
     csrf = request.cookies.get(csrf_cookie)
     if not csrf or len(csrf) != 43:
@@ -147,6 +176,14 @@ def browser_context(request, page, data=None, message=None, status=200):
     def t(message):
         return translate(language, message)
 
+    profile_context = {}
+    if page in PAGES or page in ("instrument","demo"):
+        token = request.cookies.get(session_cookie)
+        if token:
+            try:
+                profile_context = engine(with_scope(request,"profiles"),token)
+            except EngineError:
+                pass
     response = templates.TemplateResponse(request, "layout.html", {
         "page": page, "title": t(TITLES[page]),
         "nav": {route: t(label) for route, label in PAGES.items()}, "csrf": csrf,
@@ -154,7 +191,7 @@ def browser_context(request, page, data=None, message=None, status=200):
         "show_setup_language": getattr(request.state, "site_status", {}).get("configured") is False,
         "localized_label": lambda value: t(LABELS.get(value, value)),
         "error_text": lambda value: browser_error(language, value),
-        "data": data or {},
+        "data": data or {}, "profile_context": profile_context,
         "message": (browser_error(language, message) if status >= 400 else t(message)) if message else None,
         "today": date.today().isoformat(),
         "n8n_url": os.environ.get("WEB_N8N_URL", "http://localhost:5678"),
@@ -255,7 +292,7 @@ async def form_data(request):
     origin = request.headers.get("origin")
     if origin and urlsplit(origin).netloc.casefold() != request.headers.get("host", "").casefold():
         raise EngineError(403, "Origine de formulaire refusée.")
-    form = await request.form(max_files=1, max_fields=40, max_part_size=65536)
+    form = await request.form(max_files=1, max_fields=70, max_part_size=65536)
     csrf = form.get("csrf", "")
     expected = request.cookies.get(csrf_cookie, "")
     if not isinstance(csrf, str) or not expected or not hmac.compare_digest(csrf.encode(), expected.encode()):
@@ -296,6 +333,25 @@ async def http_problem(request, exc):
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request, exc):
     return localized_error(request, "Données invalides.", 422)
+
+
+@app.post("/profile-selection")
+async def choose_profile(request: Request):
+    try:
+        form = await form_data(request)
+        token = await run_in_threadpool(current_session,request)
+        if not token:
+            return redirect("login")
+        catalog = await run_in_threadpool(engine,"profiles",token)
+        profile = form.get("profile")
+        if profile not in {str(item["id"]) for item in catalog["profiles"] if not item["archived"]}:
+            return localized_error(request,"The financial profile is unavailable.",422)
+        destination = form.get("return_to")
+        response = redirect(destination if destination in PAGES else "portfolios")
+        response.set_cookie(profile_cookie,profile,secure=secure,httponly=True,samesite="strict",max_age=365*86400)
+        return response
+    except EngineError as exc:
+        return localized_error(request,exc,exc.status)
 
 
 @app.post("/language")
@@ -360,14 +416,22 @@ def n8n_online():
 
 def page_data(request, page, token):
     if page == "watchlist":
-        response = engine("watchlist", token)
+        path = with_scope(request,"personal-watchlist") if request.query_params.get("personal") == "1" else "watchlist"
+        response = engine(path, token)
+        response["personal"] = path.startswith("personal-watchlist")
         isin = request.query_params.get("isin", "")
         if len(isin) == 12 and isin.isascii() and isin.isalnum():
             response["prefill_isin"] = isin
         return response
     if page == "trade-republic":
         account = request.query_params.get("account", "")
-        return engine("trade-republic?" + urlencode({"account": account}), token)
+        return engine(with_scope(request,"trade-republic?" + urlencode({"account": account})), token)
+    if page in ("profiles","portfolios","profitability"):
+        keys = {"profiles":("include","include_portfolio"), "portfolios":("portfolio",),
+                "profitability":("portfolio","instrument","simulation")}[page]
+        params = [(key,value) for key in keys for value in request.query_params.getlist(key)]
+        path = page + ("?" + urlencode(params) if params else "")
+        return engine(with_scope(request,path),token)
     if page == "instrument":
         return engine("instrument?" + urlencode({"id": request.query_params.get("id", "")}), token)
     if page == "compare":
@@ -403,7 +467,7 @@ def export_portfolio(request: Request, id: int):
         token = current_session(request)
         if not token:
             return redirect("login")
-        portfolio = next((p for p in engine("portfolios", token)["portfolios"] if p["id"] == id), None)
+        portfolio = next((p for p in engine(with_scope(request,"portfolios"), token)["portfolios"] if p["id"] == id), None)
         if not portfolio:
             raise EngineError(404, "Portefeuille introuvable.")
         buffer = StringIO()
@@ -418,6 +482,30 @@ def export_portfolio(request: Request, id: int):
         })
     except EngineError as exc:
         return localized_error(request, exc, exc.status)
+
+
+@app.get("/export/profile")
+def export_profile(request: Request):
+    try:
+        token = current_session(request)
+        if not token:
+            return redirect("login")
+        report = engine(with_scope(request,"profile-report"),token)
+        csv_data = StringIO()
+        writer = csv.writer(csv_data)
+        columns = ("isin","ticker","venue","currency","as_of","units","cost","market_value","gain")
+        writer.writerow(("profile_id","portfolio_id",*columns))
+        for book in report["portfolios"]:
+            for item in book["positions"]:
+                values = [item[key] for key in columns]
+                # Identifiers that are legal in provider symbols can also be interpreted as formulas.
+                values[1] = "'" + values[1] if values[1].startswith(("=", "+", "-", "@")) else values[1]
+                writer.writerow((report["profile_id"],book["id"],*values))
+        return Response(csv_data.getvalue(),media_type="text/csv",headers={
+            "Content-Disposition": f'attachment; filename="meridian-profile-{report["profile_id"]}.csv"'
+        })
+    except EngineError as exc:
+        return localized_error(request,exc,exc.status)
 
 
 @app.get("/export/reports")
@@ -463,7 +551,15 @@ async def process_action(request: Request, action: str):
     data = {}
     try:
         data = await form_data(request)
+        if profile_for(request):
+            data["profile"] = profile_for(request)
+        else:
+            data.pop("profile",None)
         result = await run_in_threadpool(engine, action, token, data)
+        if action == "profitability":
+            page_state = await run_in_threadpool(page_data, request, page, token)
+            return browser_context(request,page,{**page_state,"inputs":data,"outcome":result},
+                                   "Enregistrement effectué." if data.get("save") == "yes" else None)
         if action == "tr-preview":
             page_state = await run_in_threadpool(page_data, request, page, token)
             return browser_context(request, page, {**page_state, "preview": result})
@@ -478,10 +574,16 @@ async def process_action(request: Request, action: str):
                 context = await run_in_threadpool(page_data, request, page, token)
             except EngineError:
                 pass
+        if action == "profitability":
+            context["inputs"] = data
         return browser_context(request, page, context, str(exc), exc.status)
     if action == "logout":
         response = redirect("login")
         response.delete_cookie(session_cookie, secure=secure, httponly=True, samesite="strict")
+        return response
+    if action == "profile" and data.get("intent") in ("archive","delete") and data.get("id") == profile_for(request):
+        response = redirect("profiles?saved=1")
+        response.delete_cookie(profile_cookie,secure=secure,httponly=True,samesite="strict")
         return response
     if page == "instrument":
         return redirect("instrument?" + urlencode({"id": data["id"], "saved": 1}))

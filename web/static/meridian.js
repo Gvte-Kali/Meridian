@@ -22,7 +22,9 @@ for (const control of filters) {
 }
 
 function draw(canvas) {
-  const values = JSON.parse(canvas.dataset.series).map(([day, price]) => [Date.parse(day), price]);
+  const values = JSON.parse(canvas.dataset.series).map(([key, price]) => [
+    canvas.dataset.axis === "numeric" ? Number(key) : Date.parse(key), Number(price),
+  ]);
   if (values.length < 2) return;
   const ratio = window.devicePixelRatio || 1;
   const width = canvas.clientWidth;
@@ -38,7 +40,7 @@ function draw(canvas) {
   const yEnd = height - 12;
   const floor = Math.min(...values.map((entry) => entry[1]));
   const ceiling = Math.max(...values.map((entry) => entry[1]));
-  const padding = Math.max((ceiling - floor) * .08, ceiling * .002);
+  const padding = Math.max((ceiling - floor) * .08, Math.abs(ceiling) * .002, .000001);
   const low = floor - padding;
   const high = ceiling + padding;
   const first = values[0][0];
@@ -80,8 +82,43 @@ function draw(canvas) {
   ctx.lineWidth = 2;
   ctx.stroke(border);
 }
-for (const chart of document.querySelectorAll("canvas[data-series]")) {
-  new ResizeObserver(() => draw(chart)).observe(chart);
+function mountCharts(root) {
+  for (const chart of root.querySelectorAll("canvas[data-series]")) {
+    new ResizeObserver(() => draw(chart)).observe(chart);
+  }
+}
+mountCharts(document);
+
+const simulator = document.getElementById("profitability-form");
+if (simulator) {
+  let timer;
+  let previous;
+  simulator.addEventListener("input", () => {
+    window.clearTimeout(timer);
+    previous?.abort();
+    if (!simulator.checkValidity() || (!simulator.elements.quantity.value && !simulator.elements.capital.value)) return;
+    timer = window.setTimeout(async () => {
+      const current = new AbortController();
+      previous = current;
+      try {
+        const response = await fetch(simulator.action, {
+          method: "POST",
+          body: new URLSearchParams(new FormData(simulator)),
+          signal: current.signal,
+        });
+        if (response.redirected) return;
+        const html = new DOMParser().parseFromString(await response.text(), "text/html");
+        const incoming = html.getElementById("calc-output");
+        const existing = document.getElementById("calc-output");
+        if (incoming && existing && !current.signal.aborted) {
+          existing.replaceChildren(...incoming.childNodes);
+          mountCharts(existing);
+        }
+      } catch {
+        // The standard submit button remains available if automatic refresh fails.
+      }
+    }, 350);
+  });
 }
 
 const openingForm = document.querySelector("#opening-position form");

@@ -46,9 +46,19 @@
     <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>{{ 'Analyse financière' if language == 'fr' else 'Investment Intelligence' }}</small></span></a>
     <nav aria-label="{{ t('Navigation principale') }}">
       {% for route, label in nav.items() %}
-      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩')[loop.index0] }}</span>{{ label }}</a>
+      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩','±','♙')[loop.index0] }}</span>{{ label }}</a>
       {% endfor %}
     </nav>
+    {% if profile_context.profiles %}
+    <form method="post" action="/profile-selection" class="stack">
+      {{ csrf_field() }}<input type="hidden" name="return_to" value="{{ page }}">
+      <label>{{ t('Profil financier') }}<select name="profile">
+      {% for profile in profile_context.profiles if not profile.archived %}
+        <option value="{{ profile.id }}" {% if profile.id == profile_context.selected %}selected{% endif %}>{{ profile.name }}</option>
+      {% endfor %}
+      </select></label><button class="ghost">{{ t('Changer de profil') }}</button>
+    </form>
+    {% endif %}
     <form method="post" action="/action/logout" class="logout">{{ csrf_field() }}<button class="ghost">{{ t('Se déconnecter') }}</button></form>
   </aside>
   <main class="workspace" id="main">

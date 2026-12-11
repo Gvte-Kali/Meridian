@@ -21,3 +21,9 @@
 - Archives Meridian v1 chiffrées, exports sélectifs et restauration d’amorçage sur base vierge après vérification.
 - Interface Meridian Web en anglais par défaut, choix English / Français dans la configuration et au premier accès, avec préférence enregistrée par installation.
 - Saisie manuelle des positions initiales par ISIN, quantité totale, prix moyen et date, sans données personnelles de courtage. Ajout du prix moyen et du nombre de lignes détenues au tableau des portefeuilles.
+
+## M24–M25
+
+- Calculateur Web/Engine en Decimal avec seuils, objectifs, coûts détaillés, comparaisons et simulations par profil. Versions de frais et de fiscalité configurables avec sources.
+- Profils financiers, sélecteur, données des portefeuilles cloisonnées par périmètre, watchlists personnelles, copies de portefeuilles fictifs et consolidation sélectionnée.
+- Correspondances Trade Republic par profil, protection contre les doublons interprofils, export CSV des positions et archive intégrale étendue.

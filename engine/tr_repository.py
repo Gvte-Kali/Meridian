@@ -6,7 +6,7 @@ from uuid import UUID, uuid4
 
 from psycopg.types.json import Jsonb
 
-from . import trade_republic as tr
+from . import profiles, trade_republic as tr
 
 SOURCE = "trade_republic"
 
@@ -29,12 +29,57 @@ def existing(conn, account, events):
     """, (account,keys))}
 
 
-def preview(conn, data, validate_isin):
+def account_scope(conn, scope, account):
+    row = conn.execute("""
+        SELECT pea_portfolio_id,default_portfolio_id,virtual
+        FROM meridian.tr_account_scope WHERE account_label=%s AND profile_id=%s
+    """, (account,scope)).fetchone()
+    if row:
+        return row
+    if conn.execute("SELECT 1 FROM meridian.tr_account_scope WHERE account_label=%s", (account,)).fetchone():
+        raise ValueError("This broker account alias belongs to another profile.")
+    return None
+
+
+def destination(conn, scope, field, fallback, expected, virtual):
+    if not field and not fallback:
+        return None
+    key = profiles.portfolio_id(conn,scope,field or fallback)
+    kind = conn.execute("SELECT kind FROM meridian.portfolio WHERE id=%s", (key,)).fetchone()[0]
+    if kind not in (("DEMO",) if virtual else expected):
+        raise ValueError("The destination portfolio does not match the account type.")
+    return key
+
+
+def duplicate_elsewhere(conn, account, events):
+    row = conn.execute("""
+        SELECT 1 FROM meridian.tr_event event
+        JOIN meridian.tr_account_scope scope USING (account_label)
+        WHERE event.transaction_id=ANY(%s::uuid[]) AND event.account_label<>%s AND NOT scope.virtual LIMIT 1
+    """, ([event["transaction_id"] for event in events],account)).fetchone()
+    return row is not None
+
+
+def preview(conn, scope, data, validate_isin):
     account = label(data.get("account", ""))
     raw = data.get("csv")
     if not isinstance(raw, str):
         raise ValueError("Fichier CSV requis.")
     events, issues = tr.parse(raw, validate_isin)
+    conn.execute("SELECT pg_advisory_xact_lock(706831028)")
+    previous = account_scope(conn,scope,account)
+    using_virtual = data.get("virtual") == "yes" or bool(previous and previous[2])
+    if previous and previous[2] != using_virtual:
+        raise ValueError("Use a separate alias for a virtual import.")
+    pea = destination(conn,scope,data.get("pea_portfolio"),previous and previous[0],("PEA",),using_virtual)
+    default = destination(conn,scope,data.get("default_portfolio"),previous and previous[1],("CTO","OTHER"),using_virtual)
+    if previous and ((previous[0] and previous[0] != pea) or (previous[1] and previous[1] != default)):
+        raise ValueError("Use the existing portfolio mapping for this broker account.")
+    types = {event["account_type"] for event in events}
+    if ("PEA" in types and not pea) or ("DEFAULT" in types and not default):
+        raise ValueError("Choose a destination for each account type present in the file.")
+    if not using_virtual and duplicate_elsewhere(conn,account,events):
+        raise ValueError("These transactions already exist under another real broker account alias.")
     known = existing(conn, account, events)
     conflicts = sum(1 for event in events if event["transaction_id"] in known
                     and event != known[event["transaction_id"]])
@@ -50,6 +95,12 @@ def preview(conn, data, validate_isin):
         "from": min(dates) if dates else None, "to": max(dates) if dates else None,
     }
     if events and not issues and not conflicts:
+        conn.execute("""
+            INSERT INTO meridian.tr_account_scope VALUES (%s,%s,%s,%s,%s)
+            ON CONFLICT (account_label) DO UPDATE SET
+                pea_portfolio_id=excluded.pea_portfolio_id,
+                default_portfolio_id=excluded.default_portfolio_id
+        """, (account,scope,pea,default,using_virtual))
         key = uuid4()
         conn.execute("""
             DELETE FROM meridian.tr_batch
@@ -69,7 +120,7 @@ def batch_id(value):
         raise ValueError("Référence d’import invalide.") from exc
 
 
-def commit(conn, value):
+def commit(conn, scope, value):
     key = batch_id(value)
     row = conn.execute("""
         SELECT account_label,status,staged,created_at FROM meridian.tr_batch WHERE id=%s FOR UPDATE
@@ -78,9 +129,17 @@ def commit(conn, value):
         raise ValueError("Aperçu introuvable.")
     account, status, events, created = row
     if status == "committed":
+        if not account_scope(conn,scope,account):
+            raise ValueError("Aperçu introuvable.")
         return {"id": str(key)}
     if status != "preview" or created < datetime.now(timezone.utc) - timedelta(hours=24):
         raise ValueError("L’aperçu a expiré ou l’import a été annulé.")
+    conn.execute("SELECT pg_advisory_xact_lock(706831028)")
+    mapping = account_scope(conn,scope,account)
+    if not mapping:
+        raise ValueError("Aperçu introuvable.")
+    if not mapping[2] and duplicate_elsewhere(conn,account,events):
+        raise ValueError("These transactions already exist under another real broker account alias.")
     lock(conn, account)
     known = existing(conn, account, events)
     if any(event["transaction_id"] in known and event != known[event["transaction_id"]] for event in events):
@@ -100,10 +159,12 @@ def commit(conn, value):
     return {"id": str(key)}
 
 
-def revert(conn, value):
+def revert(conn, scope, value):
     key = batch_id(value)
     row = conn.execute("SELECT account_label,status FROM meridian.tr_batch WHERE id=%s FOR UPDATE", (key,)).fetchone()
     if not row or row[1] not in ("committed","reverted"):
+        raise ValueError("Import validé introuvable.")
+    if not account_scope(conn,scope,row[0]):
         raise ValueError("Import validé introuvable.")
     lock(conn, row[0])
     conn.execute("""
@@ -123,17 +184,19 @@ def active_events(conn, account):
     """, (account,))]
 
 
-def summary(conn, account=None):
+def summary(conn, scope, account=None):
     records = conn.execute("""
         SELECT b.id,b.account_label,b.status,b.created_at,count(r.transaction_id)
         FROM meridian.tr_batch b LEFT JOIN meridian.tr_batch_row r ON r.batch_id=b.id
-        WHERE b.status IN ('committed','reverted')
+        JOIN meridian.tr_account_scope scope ON scope.account_label=b.account_label
+        WHERE b.status IN ('committed','reverted') AND scope.profile_id=%s
         GROUP BY b.id ORDER BY b.created_at DESC LIMIT 100
-    """).fetchall()
+    """, (scope,)).fetchall()
     accounts = [key for key, in conn.execute("""
-        SELECT DISTINCT account_label FROM meridian.tr_batch
-        WHERE status='committed' ORDER BY account_label
-    """)]
+        SELECT DISTINCT b.account_label FROM meridian.tr_batch b
+        JOIN meridian.tr_account_scope scope ON scope.account_label=b.account_label
+        WHERE b.status='committed' AND scope.profile_id=%s ORDER BY b.account_label
+    """, (scope,))]
     selected = label(account) if account else (accounts[0] if accounts else None)
     if selected and selected not in accounts:
         selected = accounts[0] if accounts else None
@@ -145,6 +208,7 @@ def summary(conn, account=None):
     }
     if not selected:
         return result
+    result["mapping"] = account_scope(conn,scope,selected)
     events = active_events(conn, selected)
     state = tr.reconstruct(events)
     listings = conn.execute("""
@@ -175,7 +239,8 @@ def summary(conn, account=None):
 def reporting(conn):
     count, first, last = conn.execute("""
         SELECT count(*),min(e.payload->>'date'),max(e.payload->>'date')
-        FROM meridian.tr_event e WHERE EXISTS (
+        FROM meridian.tr_event e JOIN meridian.tr_account_scope scope USING (account_label)
+        WHERE NOT scope.virtual AND EXISTS (
             SELECT 1 FROM meridian.tr_batch_row link JOIN meridian.tr_batch batch ON batch.id=link.batch_id
             WHERE (link.source,link.account_label,link.transaction_id)=
               (e.source,e.account_label,e.transaction_id) AND batch.status='committed'

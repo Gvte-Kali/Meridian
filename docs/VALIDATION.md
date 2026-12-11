@@ -42,3 +42,9 @@ Dans **Trade Republic**, importer `tests/fixtures/trade_republic_fr.csv` sous un
 ## Migration d’une archive
 
 Depuis l’instance de recette source, télécharger une archive **Application Meridian** avec un mot de passe réservé à la recette. Sur une VM ou un Docker indépendant avec la même version et une base vierge, choisir **Restaurer une archive Meridian** au premier accès. Vérifier le refus d’un mot de passe erroné, prévisualiser avec le bon, confirmer le même fichier puis se connecter avec le compte source. Contrôler les cours, positions et rapports et vérifier que la collecte Alpha Vantage n’a pas démarré automatiquement. Reprendre n8n et OAuth selon [RESTORE.md](RESTORE.md).
+
+## Recette M24–M25
+
+Après migration, vérifier que les portefeuilles historiques sont visibles sous **Meridian**. Créer un deuxième profil et vérifier que les portefeuilles, simulations et alias du premier ne s’y affichent pas. Créer une copie fictive et vérifier son exclusion de **Patrimoine consolidé**. Avec la fixture Trade Republic, configurer un portefeuille PEA et un CTO dans un même profil puis vérifier l’aperçu, la validation et l’annulation.
+
+Dans le calculateur, saisir 10 unités à 10 EUR, une vente à 12 EUR et 1 EUR de frais fixes par sens, sans fiscalité. Le seuil avant impôt est de 10,20 EUR et le bénéfice de 18 EUR. Enregistrer et rouvrir le scénario. Pour la fiscalité et le courtage, sélectionner la version adéquate et vérifier ses sources et dates avant une analyse réelle.

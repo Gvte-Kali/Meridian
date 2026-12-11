@@ -4,6 +4,15 @@
   <form method="post" action="/action/tr-preview" enctype="multipart/form-data" class="stack">
     {{ csrf_field() }}
     <label>{{ t('Alias privé du compte') }}<input name="account" value="{{ data.account or '' }}" maxlength="48" placeholder="{{ t('Compte principal') }}" required></label>
+    <div class="fields">
+    {% for field, title in (('pea_portfolio','Destination PEA'),('default_portfolio','Destination DEFAULT')) %}
+      <label>{{ t(title) }}<select name="{{ field }}">
+      <option value="">{{ t('Réutiliser la correspondance existante') }}</option>
+      {% for book in data.get('destinations',[]) %}<option value="{{ book.id }}">{{ book.name }} · {{ t('Fictif') if book.kind == 'DEMO' else book.kind }}</option>{% endfor %}
+      </select></label>
+    {% endfor %}
+    </div>
+    <label class="checkbox"><input type="checkbox" name="virtual" value="yes">{{ t('Import fictif sous un alias distinct') }}</label>
     <label>{{ t('CSV Trade Republic') }}<input type="file" name="file" accept=".csv,text/csv" required></label>
     <button>{{ t('Prévisualiser le relevé') }}</button>
   </form>
@@ -22,6 +31,9 @@
 </section>
 {% endif %}
 {% if data.accounts %}
+{% if data.mapping and data.mapping[2] %}<p class="notice">{{ t('Fictif') }}</p>{% endif %}
+{% if data.mapping %}<p>{{ t('Destination PEA') }}: {% for p in data.destinations if p.id == data.mapping[0] %}{{ p.name }}{% else %}—{% endfor %} · {{ t('Destination DEFAULT') }}: {% for p in data.destinations if p.id == data.mapping[1] %}{{ p.name }}{% else %}—{% endfor %}</p>{% endif %}
+
 <section class="panel">
   <div class="section-title"><h2>{{ t('Couverture de l’historique') }}</h2>
   <form method="get" action="/trade-republic" class="row-actions">

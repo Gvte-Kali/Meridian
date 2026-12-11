@@ -49,9 +49,9 @@ def switch(client, language, destination="system"):
 
 @pytest.mark.parametrize(("language", "titles"), [
     ("en", ["Dashboard", "Watchlist", "Portfolios", "Trade Republic", "Comparison", "Providers",
-            "Automation", "Reports", "System", "Backup", "Demo", "Cotação"]),
+            "Automation", "Reports", "System", "Backup", "Profitability calculator", "Financial profiles", "Demo", "Cotação"]),
     ("fr", ["Tableau de bord", "Watchlist", "Portefeuilles", "Trade Republic", "Comparateur", "Fournisseurs",
-            "Automatisation", "Rapports", "Système", "Sauvegarde", "Démonstration", "Cotação"]),
+            "Automatisation", "Rapports", "Système", "Sauvegarde", "Calculateur de rentabilité", "Profils financiers", "Démonstration", "Cotação"]),
 ])
 def test_all_authenticated_pages_use_selected_language(client, language, titles):
     setup = client.get("/setup")
