@@ -12,4 +12,4 @@ Vérification documentaire le 12 décembre 2026. La seule nouvelle source résea
 | [SEC EDGAR](https://www.sec.gov/search-filings/edgar-application-programming-interfaces) | Déclarations et XBRL d’émetteurs déclarant auprès de la SEC. | API publique, règles de fair access et en-tête d’identification. Droits variables pour les documents déposés. |
 | [FRED](https://fred.stlouisfed.org/docs/api/fred/) | Séries macro américaines et internationales selon producteur. | Clé pour l’API ; restrictions de stockage et redistribution propres aux séries. |
 | [Eurostat](https://ec.europa.eu/eurostat/web/user-guides/data-browser/api-data-access) | Statistiques de l’Union européenne. | API publique, vérifier permis et exceptions par série. |
-| [INSEE](https://www.insee.fr/fr/information/1300627) | Indicateurs français. | Vérifier l’API et ses modalités d’authentification, les quotas et la licence de la série. Collecte non testée. |
+| [INSEE](https://portail-api.insee.fr/) | Indicateurs français. | Vérifier l’API et ses modalités d’authentification, les quotas et la licence de la série. Collecte non testée. |
