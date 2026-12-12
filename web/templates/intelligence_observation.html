@@ -1,0 +1,11 @@
+<article class="activity" id="observation-{{ row.id }}"><div>
+<strong>{{ row.payload.title or row.payload.institution or row.source }}</strong>
+<small>{{ row.observed_on }} · {{ row.available_at[:16] }} · {{ row.source }}{% if row.event_on %} · {{ t('Date de l’événement') }} {{ row.event_on }}{% endif %}
+{% if row.url.startswith('https://') %} · <a href="{{ row.url }}" rel="noreferrer">{{ t('Source') }}</a>{% endif %}</small>
+{% if row.payload.summary %}<p>{{ row.payload.summary }}</p>{% endif %}
+{% if row.payload.original %}<p>{{ row.payload.original }} · {{ localized_label(row.payload.classification) }}{% if row.payload.analyst %} · {{ row.payload.analyst }}{% endif %}</p>{% endif %}
+{% if row.payload.value is defined %}<p>{{ row.payload.value|num }} {{ row.payload.unit }}</p>{% endif %}
+{% if row.payload.target is defined %}<p>{{ t('Objectif moyen') }} · {{ row.payload.target|num }} {{ row.payload.currency }}{% if row.payload.previous_target is defined %} ← {{ row.payload.previous_target|num }}{% endif %}</p>{% endif %}
+{% if row.payload.relationship %}<small>{{ localized_label('relation_' ~ row.payload.relationship) }}</small>{% endif %}
+{% if row.payload.verification %}<small>{{ localized_label('verify_' ~ row.payload.verification) }}</small>{% endif %}
+</div></article>

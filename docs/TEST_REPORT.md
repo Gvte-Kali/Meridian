@@ -53,3 +53,10 @@
 - Restauration intégrale vers une base PostgreSQL vierge, puis restauration d’une archive synthétique antérieure (schéma 5) vers une autre base. Profils, coût et opérations récupérés. Une restauration vers une installation remplie reste refusée par le chemin intégral.
 - Sept workflows analysés sous Node.js, dont réécriture Sheets par profil sur données synthétiques et vérification de la liste de champs exportés. Validation statique des deux Compose. Aucune exécution n8n ou Google OAuth, ni recette Raspberry Pi ARM64.
 - La grille officielle Trade Republic France n’a pas pu être confirmée depuis l’environnement de développement. Les règles générales fiscales sont documentées et restent configurables. Les cas fiscaux particuliers, l’historique bancaire réel et la recette n8n/Google Sheets demandent des données et accès utilisateur.
+
+## M26 à M33 — 12 décembre 2026
+
+- Suite pytest dans le conteneur Engine AMD64 avec les dépendances Web, 79 tests réussis. Une dépréciation de l’alias AnyIO est signalée par le client de test Starlette.
+- Migration PostgreSQL 008 appliquée sur la base de recette et sur une destination neuve. Le test `tests/intelligence_db_smoke.py` vérifie la déduplication, l’historique isolé par profil et l’exclusion des notes non partageables. Ses écritures sont annulées.
+- Restauration logique chiffrée vers `meridian_intel_restore` exécutée avec une observation et un checkpoint synthétiques en source. Les comptages des tables restaurées et les contrôles d’intégrité du test d’archive concordent.
+- Recette restant à exécuter sur matériel Raspberry Pi ARM64, Docker Desktop, n8n réel et Google Sheets. Les autres fournisseurs d’intelligence sans connecteur actif sont limités à des validations documentaires ou de normalisation synthétique.

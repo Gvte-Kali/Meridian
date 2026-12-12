@@ -26,3 +26,16 @@ Les preuves et limites d’exécution figurent dans [TEST_REPORT.md](docs/TEST_R
 |---|---|---|
 | M24 — Profitability Intelligence | Moteur Decimal, seuils et cibles nets, comparaisons de montants/enveloppes/ordres, renforcement, hypothèses datées, édition et simulations Web. | Grille officielle Trade Republic France, couverture des positions Trade Republic hors EUR et fiscalité individualisée et scénarios d’opportunité en série. |
 | M25 — Multi-Profile & Portfolio Management | Migration vers profil par défaut, sélection et administration de profils, portefeuilles manuels par périmètre, copie fictive, consolidation, watchlists, import Trade Republic avec destinations, archive intégrale, transfert sélectif manuel et exports de profil autorisés. | TWR/XIRR, trésorerie virtuelle, allocation et signaux personnalisés, reprise sélective des registres Trade Republic et recette n8n/Google OAuth. |
+
+## M26 à M33 — Financial Intelligence
+
+| Phase | Disponible sur la branche de développement | Reste à valider ou implémenter |
+|---|---|---|
+| M26 — Analyst Intelligence | Modèle d’observations, historique, consensus, normalisation Finnhub hors ligne, cibles comparables | Collecteurs autorisés, quotas par compte, estimations et analyses historiques |
+| M27 — Corporate Intelligence | Notes sourcées avec thème et statut | Collecte SEC et Europe, méthodes par classe d’actif |
+| M28 — Macro & News Intelligence | Taux BCE, actualités et flux sourcés, déduplication | RSS, autres séries et filtres avancés |
+| M29 — Opportunity Intelligence | Zones DCF, signal général et personnalisé, vigilance, suivi des frais, veille filtrable | Screener exhaustif, recherches sauvegardées, fiscalité contextuelle, scoring enrichi |
+| M30 — Event Intelligence | Registre, événements à venir, alerte de variation sans cause supposée | Collecte automatique multitype et marqueurs historiques |
+| M31 — Smart Automation | Workflow n8n, lots de recalcul et historique par profil | Recette n8n, calendrier de marché, chaîne événementielle et notifications |
+| M32 — Research Intelligence | Exports JSON et Markdown, saisie qualitative, repères dans les trois rapports | Google Sheets et enrichissement des rapports par édition et profil |
+| M33 — Intelligence Dashboard | Synthèse express, analyse approfondie, tableau et cartes, alertes | Vues consolidées avancées et recette Raspberry Pi |

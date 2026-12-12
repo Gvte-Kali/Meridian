@@ -135,6 +135,14 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not self.authorized():
             return
+        if self.path == "/v1/intelligence/scan":
+            try:
+                with psycopg.connect() as conn:
+                    result = workspace.intelligence_scan(conn)
+                self.reply(200,result)
+            except (ValueError,psycopg.Error):
+                self.reply(503,{"error":"intelligence_unavailable"})
+            return
         if self.path != "/v1/import":
             self.reply(404, {"error": "unknown_route"})
             return

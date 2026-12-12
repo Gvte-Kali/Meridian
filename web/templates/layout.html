@@ -46,7 +46,7 @@
     <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true">M</span><span>Meridian <small>{{ 'Analyse financière' if language == 'fr' else 'Investment Intelligence' }}</small></span></a>
     <nav aria-label="{{ t('Navigation principale') }}">
       {% for route, label in nav.items() %}
-      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩','±','♙')[loop.index0] }}</span>{{ label }}</a>
+      <a href="/{{ route }}" {% if route == page %}aria-current="page"{% endif %}><span class="nav-icon" aria-hidden="true">{{ ('◫','≡','◈','↥','⇄','⌁','↻','▤','⚙','⇩','±','♙','▥','⌖','!')[loop.index0] }}</span>{{ label }}</a>
       {% endfor %}
     </nav>
     {% if profile_context.profiles %}

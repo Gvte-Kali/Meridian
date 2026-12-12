@@ -61,7 +61,15 @@ try {
   await page.getByRole("button", { name: "Importer les cours" }).click();
   await page.getByRole("link", { name: ticker, exact: true }).click();
   await page.getByRole("heading", { name: "Scénario de recette" }).waitFor();
+  await page.getByRole("link", { name: "Synthèse express" }).waitFor();
+  await page.getByText("Données insuffisantes", { exact: true }).waitFor();
+  await page.getByRole("link", { name: "Analyse approfondie" }).click();
   await page.getByRole("img", { name: `Clôtures enregistrées pour ${ticker}` }).waitFor();
+  await page.getByRole("heading", { name: "Sources et méthodologie" }).waitFor();
+  const researchLink = await page.getByRole("link", { name: "Exporter en JSON" }).getAttribute("href");
+  const research = await page.request.get(url + researchLink);
+  assert.equal(research.status(), 200);
+  assert.equal((await research.json()).includes_position, false);
   assert.match(await page.locator("main").innerText(), /\+9,09 %/);
 
   await page.getByRole("link", { name: "Portefeuilles", exact: true }).click();
@@ -77,7 +85,7 @@ try {
   const result = page.getByRole("row").filter({ hasText: ticker }).first();
   assert.match(await result.innerText(), /18,00/);
 
-  for (const pageName of ["compare", "providers", "automation", "reports", "system", "demo"]) {
+  for (const pageName of ["compare", "providers", "automation", "reports", "system", "demo", "stock-intelligence", "intelligence-feed", "intelligence-alerts"]) {
     const response = await page.goto(url + "/" + pageName);
     assert.equal(response.status(), 200, pageName);
   }

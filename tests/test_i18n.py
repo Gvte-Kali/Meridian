@@ -49,9 +49,9 @@ def switch(client, language, destination="system"):
 
 @pytest.mark.parametrize(("language", "titles"), [
     ("en", ["Dashboard", "Watchlist", "Portfolios", "Trade Republic", "Comparison", "Providers",
-            "Automation", "Reports", "System", "Backup", "Profitability calculator", "Financial profiles", "Demo", "Cotação"]),
+            "Automation", "Reports", "System", "Backup", "Profitability calculator", "Financial profiles", "Instrument monitor", "Sources and events", "Alerts", "Demo", "Cotação"]),
     ("fr", ["Tableau de bord", "Watchlist", "Portefeuilles", "Trade Republic", "Comparateur", "Fournisseurs",
-            "Automatisation", "Rapports", "Système", "Sauvegarde", "Calculateur de rentabilité", "Profils financiers", "Démonstration", "Cotação"]),
+            "Automatisation", "Rapports", "Système", "Sauvegarde", "Calculateur de rentabilité", "Profils financiers", "Veille instruments", "Sources et événements", "Alertes", "Démonstration", "Cotação"]),
 ])
 def test_all_authenticated_pages_use_selected_language(client, language, titles):
     setup = client.get("/setup")
@@ -67,6 +67,7 @@ def test_all_authenticated_pages_use_selected_language(client, language, titles)
         assert response.headers["Content-Language"] == language
         assert f'<html lang="{language}">' in response.text
         assert f"<h1>{title}</h1>" in response.text
+    response = client.get("/instrument?id=1&tab=deep")
     assert ("1,234.50" if language == "en" else "1 234,50") in response.text
     assert ("+12.50%" if language == "en" else "+12,50 %") in response.text
 

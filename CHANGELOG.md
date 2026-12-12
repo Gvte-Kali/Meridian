@@ -27,3 +27,10 @@
 - Calculateur Web/Engine en Decimal avec seuils, objectifs, coûts détaillés, comparaisons et simulations par profil. Versions de frais et de fiscalité configurables avec sources.
 - Profils financiers, sélecteur, données des portefeuilles cloisonnées par périmètre, watchlists personnelles, copies de portefeuilles fictifs et consolidation sélectionnée.
 - Correspondances Trade Republic par profil, protection contre les doublons interprofils, export CSV des positions et archive intégrale étendue.
+
+## M26 à M33 — Première chaîne Financial Intelligence
+
+- Ajout des observations sourcées et de l’historique des évaluations par profil dans PostgreSQL.
+- Ajout du consensus, des zones DCF et de la vigilance dans Meridian Engine. La synthèse express et l’analyse approfondie partagent la même évaluation.
+- Ajout de la veille instruments, du flux des sources, des alertes et des dossiers JSON et Markdown, avec interface française et anglaise.
+- Ajout d’une collecte BCE limitée et d’un workflow n8n de recalcul avec rotation des profils. Extension de l’archive Web complète au schéma 8.

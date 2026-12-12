@@ -51,3 +51,12 @@ La rubrique **Sauvegarde** exporte une archive chiffrée des données Meridian. 
 ## Rentabilité et profils
 
 [Calculateur](docs/PROFITABILITY.md) · [Frais](docs/BROKER_FEES.md) · [Fiscalité](docs/TAXATION.md) · [Profils](docs/PROFILES.md) · [Portefeuilles](docs/PORTFOLIOS.md)
+
+### Veille financière
+
+Dans **Veille instruments**, ouvrez une cotation pour lire sa **Synthèse express** ou son **Analyse approfondie**. Les deux vues partagent l’évaluation de Meridian Engine. **Sources et événements** affiche les observations datées et le taux BCE. **Alertes** présente les changements d’évaluation par profil. Depuis la fiche vous pouvez télécharger un dossier de recherche Markdown ou JSON.
+
+- [Interface et périmètre de la veille](docs/DASHBOARD.md)
+- [Signaux, zones de prix et frais](docs/DECISION_ENGINE.md)
+- [Sources et conditions d’utilisation](docs/DATA_SOURCES.md)
+- [Validation sur Raspberry Pi](docs/VALIDATION.md)

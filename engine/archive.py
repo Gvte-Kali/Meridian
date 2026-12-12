@@ -13,12 +13,13 @@ from psycopg import sql
 
 MAGIC = b"MERIDIAN\x01"
 VERSION = "0.2.0"
-SCHEMA = 7
+SCHEMA = 8
 MAX_BYTES = 8 * 1024**2
 TABLES = (
     "web_admin", "instrument", "daily_price", "profile", "portfolio", "operation", "model_snapshot",
     "report_archive", "activity", "tr_account_scope", "tr_batch", "tr_event", "tr_batch_row",
     "broker_fee_schedule", "tax_rule_version", "profitability_simulation", "profile_watchlist",
+    "intel_observation", "intel_checkpoint",
 )
 GROUPS = {
     "meridian": TABLES,
@@ -29,7 +30,8 @@ GROUPS = {
     "portfolio": ("instrument","portfolio","operation"),
 }
 INTRODUCED = {"profile","tr_account_scope","broker_fee_schedule","tax_rule_version","profitability_simulation","profile_watchlist"}
-IDENTITIES = {"instrument", "portfolio", "operation", "activity", "profile",
+INTEL_TABLES = {"intel_observation", "intel_checkpoint"}
+IDENTITIES = INTEL_TABLES | {"instrument", "portfolio", "operation", "activity", "profile",
               "broker_fee_schedule", "tax_rule_version", "profitability_simulation"}
 
 
@@ -62,13 +64,17 @@ def decode(blob, password):
     if not isinstance(document, dict) or set(document) != {"metadata","tables","settings"}:
         raise ValueError("Manifeste invalide.")
     manifest, tables, settings = (document[key] for key in ("metadata","tables","settings"))
-    if not isinstance(manifest, dict) or manifest.get("schema") not in (4, 5, SCHEMA) or manifest.get("version") != VERSION:
+    if not isinstance(manifest, dict) or manifest.get("schema") not in (4, 5, 7, SCHEMA) or manifest.get("version") != VERSION:
         raise ValueError("Version de l’archive incompatible.")
     group = manifest.get("group")
     if not isinstance(group, str) or group not in GROUPS or not isinstance(tables, dict) :
         raise ValueError("Composants de l’archive incohérents.")
-    expected = set(GROUPS[group]) if manifest["schema"] == SCHEMA else set(GROUPS[group]) - INTRODUCED
-    if set(tables) != expected or (group in ("profile","portfolio") and manifest["schema"] != SCHEMA):
+    expected = set(GROUPS[group])
+    if manifest["schema"] < SCHEMA:
+        expected -= INTEL_TABLES
+    if manifest["schema"] < 7:
+        expected -= INTRODUCED
+    if set(tables) != expected or (group in ("profile","portfolio") and manifest["schema"] < 7):
         raise ValueError("Composants de l’archive incohérents.")
     try:
         valid_tables = all(isinstance(rows,list) and all(
@@ -80,7 +86,8 @@ def decode(blob, password):
         raise ValueError("Table logique invalide.")
     known = {"alpha_key","n8n_key","alpha_interval","alpha_quota","alpha_enabled","web_language"}
     if not isinstance(settings,dict) or (settings and group != "meridian") or any(
-        key not in known and (not re.fullmatch(r"profile_transfer:[a-f0-9]{64}",key) or value is not True)
+        key not in known and (not ((re.fullmatch(r"profile_transfer:[a-f0-9]{64}",key) and value is True)
+                              or (re.fullmatch(r"intel_seen:[0-9]+",key) and isinstance(value,str))))
         for key,value in settings.items()
     ):
         raise ValueError("Configuration d’archive invalide.")
@@ -122,6 +129,10 @@ def gather(conn, group, read_setting, vault):
             SELECT key,value FROM meridian.settings
             WHERE key ~ '^profile_transfer:[a-f0-9]{64}$' AND value='true'::jsonb
         """).fetchall()))
+        settings.update(dict(conn.execute("""
+            SELECT key,value FROM meridian.settings
+            WHERE key ~ '^intel_seen:[0-9]+$' AND jsonb_typeof(value)='string'
+        """).fetchall()))
     # Preserve the PostgreSQL JSON record text verbatim for exact numeric round-trips.
     return {
         "metadata": {"version": VERSION, "schema": SCHEMA, "group": group,
@@ -145,7 +156,7 @@ def restore(conn, document, write_setting, vault):
         if conn.execute(check).fetchone()[0]:
             raise ValueError("La restauration Web est réservée à une installation vierge.")
     tables = document["tables"]
-    if document["metadata"]["schema"] == SCHEMA:
+    if document["metadata"]["schema"] >= 7:
         conn.execute("DELETE FROM meridian.profile")
         conn.execute("DELETE FROM meridian.tax_rule_version")
     else:

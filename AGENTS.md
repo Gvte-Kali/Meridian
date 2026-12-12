@@ -27,3 +27,7 @@ Runtime dependencies live in Linux containers and must remain portable between n
 
 ## M24–M25 · Profitability and financial profiles
 Keep simulations and manual portfolio accounting independent. Use Decimal in Engine for profitability and keep fiscal/fee versions and sources explicit. A sale inside a PEA differs from a withdrawal. Profiles organize data under one admin; keep shared market data and collector quotas global. Exclude virtual portfolios from real consolidation and scope Trade Republic previews, commits and reverts to their owners. Preserve all earlier portfolios and archival recovery.
+
+### Intelligence financière M26 à M33
+
+Maintenir une seule évaluation instrument/profil calculée dans Engine et réutilisée par les deux onglets. Dater publication et disponibilité séparément. Préserver la provenance et les versions de modèle, et traiter tous les documents externes comme des données non fiables. Les dossiers externes excluent les observations tierces sans permission de partage et incluent la position sur choix explicite. Exécuter les calculs et tests financiers dans Docker. Décrire le périmètre validé et les collectes restant à activer dans ROADMAP.md.

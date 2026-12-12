@@ -1,0 +1,40 @@
+<section class="panel"><form method="get" class="row-actions">
+<label>{{ t('Signal du profil') }}<select name="signal">
+<option value="">{{ t('Tous') }}</option>
+{% for signal in ('buy','increase','hold','wait','reduce','sell','insufficient','vigilance') %}<option value="{{ signal }}" {% if data.options and data.options.signal==signal %}selected{% endif %}>{{ localized_label('signal_' ~ signal) }}</option>{% endfor %}
+</select></label>
+<label>{{ t('Périmètre') }}<select name="subset">
+{% for subset in ('','held','watchlist') %}<option value="{{ subset }}" {% if data.options and data.options.subset==subset %}selected{% endif %}>{{ localized_label(subset or 'all') }}</option>{% endfor %}
+</select></label>
+<label>{{ t('Secteur') }}<input name="sector" value="{{ data.options.sector if data.options else '' }}"></label>
+<label>{{ t('Trier la page') }}<select name="sort">
+{% for key in ('','quality','opportunity','change','vigilance') %}<option value="{{ key }}" {% if data.options and data.options.sort==key %}selected{% endif %}>{{ localized_label(key or 'all') }}</option>{% endfor %}
+</select></label>
+<label>{{ t('Affichage') }}<select name="mode"><option value="">{{ t('Tableau') }}</option><option value="cards" {% if data.options and data.options.mode=='cards' %}selected{% endif %}>{{ t('Cartes') }}</option></select></label>
+<button>{{ t('Afficher') }}</button></form></section>
+{% if data.options and data.options.mode=='cards' %}
+<div class="stats">{% for item in data.get("items",[]) %}
+<article class="panel"><h2><a href="/instrument?id={{ item.id }}">{{ item.ticker }} · {{ item.name }}</a></h2>
+<p>{{ item.last_close|num }} {{ item.currency }} · {{ item.decision.change|pct }}</p>
+<p>{{ localized_label('signal_' ~ item.decision.personal) }} · {{ localized_label('vigilance_' ~ item.decision.vigilance) }}</p>
+<p>{{ localized_label(item.decision.reason) }}</p><small>{{ item.as_of or '—' }}</small>
+</article>{% endfor %}</div>
+{% else %}
+<section class="panel table-wrap">
+<table><thead><tr>{% for label in ('Instrument','Cours actuel','Signal du profil','Qualité','Opportunité','Consensus analystes','Prix d’achat intéressant','Objectif moyen','Potentiel théorique','Vigilance','Dernière séance') %}<th>{{ t(label) }}</th>{% endfor %}</tr></thead><tbody>
+{% for item in data.get("items",[]) %}{% set d=item.decision %}
+<tr><td><a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a><small>{{ item.name }}</small></td>
+<td>{{ item.last_close|num }} {{ item.currency }}<small>{{ d.change|pct }}</small></td><td>{{ localized_label('signal_' ~ d.personal) }}<small>{{ localized_label(d.reason) }}</small></td>
+<td>{{ d.quality|num }}</td><td>{{ d.opportunity|num }}</td><td>{{ localized_label(d.analyst.classification) if d.analyst.classification else '—' }}</td>
+<td>{{ d.entry|num }}</td><td>{{ d.analyst.get('target',{}).get('target_mean')|num }}</td><td>{{ d.analyst.get('upside')|pct }}</td>
+<td>{{ localized_label('vigilance_' ~ d.vigilance) }}</td><td>{{ item.as_of or '—' }}</td></tr>
+{% else %}<tr><td colspan="11">{{ t('Aucune observation disponible.') }}</td></tr>{% endfor %}
+</tbody></table>
+</section>
+{% endif %}
+{% if data.options %}
+<nav class="row-actions">
+{% if data.page > 1 %}<a href="?p={{ data.page-1 }}&amp;{{ data.options|urlencode }}">{{ t('Précédent') }}</a>{% endif %}
+{% if data.has_next %}<a href="?p={{ data.page+1 }}&amp;{{ data.options|urlencode }}">{{ t('Suivant') }}</a>{% endif %}
+</nav>
+{% endif %}

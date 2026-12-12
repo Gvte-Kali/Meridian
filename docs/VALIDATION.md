@@ -48,3 +48,12 @@ Depuis l’instance de recette source, télécharger une archive **Application M
 Après migration, vérifier que les portefeuilles historiques sont visibles sous **Meridian**. Créer un deuxième profil et vérifier que les portefeuilles, simulations et alias du premier ne s’y affichent pas. Créer une copie fictive et vérifier son exclusion de **Patrimoine consolidé**. Avec la fixture Trade Republic, configurer un portefeuille PEA et un CTO dans un même profil puis vérifier l’aperçu, la validation et l’annulation.
 
 Dans le calculateur, saisir 10 unités à 10 EUR, une vente à 12 EUR et 1 EUR de frais fixes par sens, sans fiscalité. Le seuil avant impôt est de 10,20 EUR et le bénéfice de 18 EUR. Enregistrer et rouvrir le scénario. Pour la fiscalité et le courtage, sélectionner la version adéquate et vérifier ses sources et dates avant une analyse réelle.
+
+## Recette M26 à M33 sur Raspberry Pi 5
+
+1. Sauvegarder PostgreSQL et les secrets, puis exécuter `./scripts/update.sh` sur la branche de développement. Vérifier la migration 008 puis `docker compose -f compose.engine.yaml ps`.
+2. Dans Veille instruments, ouvrir un instrument et vérifier les deux onglets. Sur une cotation dépourvue de fondamentaux récents, vérifier le signal Données insuffisantes en synthèse et la famille manquante dans les détails. Basculer l’interface entre français et anglais.
+3. Ajouter un consensus synthétique sourcé sur une installation de recette, puis vérifier les objectifs et leur devise. Enregistrer un risque, actualiser la synthèse, ouvrir Alertes et vérifier que deux actualisations identiques créent un seul état.
+4. Changer de profil et vérifier que la position, les frais, le seuil et l’historique correspondent au périmètre sélectionné. Télécharger le Markdown et le JSON et vérifier que le dossier standard ne contient ni la position ni les notes sans autorisation de partage.
+5. Ouvrir Sources et événements → Macroéconomie, actualiser deux fois et contrôler l’horodatage et le cache. Importer le workflow n8n, affecter le Header Auth interne et lancer une exécution de recette. Vérifier la supervision et laisser le workflow désactivé jusqu’à validation locale.
+6. Faire une archive complète sur une instance de recette, la restaurer sur une destination neuve et contrôler les volumes et identifiants des deux nouvelles tables. Pour Windows et macOS, refaire la recette sous Docker Desktop. Vérifier ARM64 sur le Raspberry Pi et AMD64 sur une instance distincte.

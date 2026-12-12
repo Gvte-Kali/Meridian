@@ -43,3 +43,7 @@ Pour une migration vers une autre machine, utiliser l’[archive Web Meridian](B
 ## M24–M25
 
 Les migrations 006 et 007 créent un profil **Meridian**, rattachent les portefeuilles existants et affectent les alias Trade Republic historiques à ce profil. Elles ne recréent ni les opérations ni leurs identifiants. Sauvegardez avant migration avec le script opérateur. Les archives Web de schémas 4 et 5 sont acceptées sur une destination neuve mise à jour et les portefeuilles restaurés reçoivent le profil par défaut.
+
+## M26 à M33
+
+La migration 008 ajoute le registre partagé des observations et l’historique des signaux par profil. Elle conserve les positions, cotations, configurations et imports existants. L’archive Web complète passe au schéma 8 et accepte toujours les schémas 4, 5 et 7. Les exports sélectifs de profil et de portefeuille gardent leur périmètre financier existant. Les dumps PostgreSQL incluent le nouveau registre et sont conseillés lorsque l’archive Web dépasse sa limite de 8 Mio.

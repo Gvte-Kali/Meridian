@@ -1,0 +1,16 @@
+<form method="post" action="/action/intel-observation{{ '?global=yes' if not instrument_id else '' }}" class="stack">
+{{ csrf_field() }}
+{% if instrument_id %}<input type="hidden" name="id" value="{{ instrument_id }}">
+{% else %}<input type="hidden" name="return_to" value="feed">{% endif %}
+<div class="fields">
+<label>Type<select name="kind">{% for kind in ('corporate','consensus','recommendation','news','event','macro','research') if instrument_id or kind in ('news','event','macro') %}
+<option value="{{ kind }}">{{ localized_label('section_' ~ kind) }}</option>{% endfor %}</select></label>
+<label>{{ t('Source') }}<input required name="source" maxlength="100"></label>
+<label>{{ t('URL de la source') }}<input required name="url" type="url" maxlength="600"></label>
+<label>{{ t('Date de publication ou de référence') }}<input required name="observed_on" type="date" value="{{ today }}"></label>
+<label>{{ t('Date de l’événement') }}<input name="event_on" type="date"></label>
+</div>
+<label>{{ t('Entrées JSON') }}<textarea required name="payload" rows="5" maxlength="10000" placeholder='{"title":"…","summary":"…","verification":"verified"}'></textarea></label>
+<p>{{ t('Marquez shareable à true uniquement si le partage est autorisé.') }}</p>
+<button>{{ t('Enregistrer') }}</button>
+</form>

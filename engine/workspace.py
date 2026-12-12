@@ -16,7 +16,7 @@ import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from . import alpha_vantage, archive, n8n, portfolio, profile_transfer, profiles, simulations, tr_repository, web_auth
+from . import alpha_vantage, archive, intel_sources, intelligence, n8n, portfolio, profile_transfer, profiles, simulations, tr_repository, web_auth
 from .analytics import analyze
 from .provider import IDENTITY, import_prices
 from .scoring import score
@@ -168,7 +168,7 @@ def portfolios(conn, scope):
             positions.append({
                 **item, "units": format(values["quantity"].normalize(), "f"),
                 "average_cost": float(values["local_cost"] / values["quantity"]) if units else None,
-                "cost": cost, "market_value": current,
+                "cost": cost, "cost_decimal": str(values["cost"]), "market_value": current,
                 "gain": current - cost if current is not None else None,
                 "realized": float(values["realized"]), "dividends": float(values["dividends"]),
             })
@@ -379,12 +379,124 @@ def report(conn, edition):
         "edition": edition, "generated_at": now.isoformat(),
         "latest_price_day": latest.isoformat() if latest else None, "listing_count": count,
         "trade_republic": tr_repository.reporting(conn),
+        "intelligence_changes": [
+            {"instrument_id":key,"ticker":ticker,"recorded_at":at}
+            for key,ticker,at in conn.execute("""
+                SELECT i.id,i.ticker,s.recorded_at::text
+                FROM meridian.instrument i JOIN LATERAL (
+                    SELECT payload,recorded_at FROM meridian.intel_checkpoint c
+                    WHERE c.instrument_id=i.id ORDER BY id DESC LIMIT 1
+                ) s ON true WHERE s.recorded_at>now()-interval '24 hours' ORDER BY s.recorded_at DESC LIMIT 20
+            """)
+        ],
+        "intelligence_calendar": [
+            {"instrument_id":key,"title":title,"event_on":event_on,"source":source}
+            for key,title,event_on,source in conn.execute("""
+                SELECT instrument_id,payload->>'title',event_on::text,source
+                FROM meridian.intel_observation WHERE kind='event' AND event_on>=current_date AND payload->>'shareable'='true'
+                ORDER BY event_on,id LIMIT 20
+            """)
+        ],
     }
     conn.execute("""
         INSERT INTO meridian.report_archive VALUES (%s,%s,%s)
         ON CONFLICT (edition,day) DO UPDATE SET payload=excluded.payload
     """, (edition, now.date(), Jsonb(payload)))
     return payload
+
+
+def intelligence_context(conn, scope):
+    books = portfolios(conn,scope)["portfolios"]
+    settings = conn.execute("SELECT settings FROM meridian.profile WHERE id=%s",(scope,)).fetchone()[0]
+    return books, settings
+
+
+def intelligence_detail(conn, key, scope, *, private=True):
+    item = detail(conn,key)
+    books, settings = intelligence_context(conn,scope) if private else ([],{})
+    info = intelligence.evaluate(conn,item,scope,books,settings)
+    info["timeline"] = intelligence.timeline(conn,key,scope) if private else []
+    return {**item,"intel":info}
+
+
+def intelligence_scan(conn):
+    if not conn.execute("SELECT pg_try_advisory_xact_lock(706831032)").fetchone()[0]:
+        return {"busy":True}
+    updated = checked = 0
+    active = [p["id"] for p in profiles.available(conn) if not p["archived"]]
+    if not active:
+        return {"checked":0,"updated":0}
+    offset = setting(conn,"intel_scan_cursor",0)
+    # A rotating window bounds work and prevents starvation. Within each profile held listings come first.
+    scope = active[offset % len(active)]
+    books, settings = intelligence_context(conn,scope)
+    held = {p["id"] for book in books if book["kind"]!="DEMO" for p in book["positions"] if p["units"]!="0"}
+    candidates = sorted({row["id"] for row in instruments(conn) if row["active"]} | held,
+                        key=lambda key:(key not in held,key))
+    size = 8
+    if candidates:
+        cycle = offset // len(active)
+        start = (cycle*size) % len(candidates)
+        for key in (candidates+candidates)[start:start+min(size,len(candidates))]:
+            item = detail(conn,key)
+            result = intelligence.evaluate(conn,item,scope,books,settings)["decision"]
+            updated += intelligence.checkpoint(conn,key,scope,result)
+            checked += 1
+    set_setting(conn,"intel_scan_cursor",offset+1)
+    record(conn,"intelligence","ok",f"{checked} checked, {updated} updated")
+    return {"checked":checked,"updated":updated}
+
+
+def intelligence_index(conn, scope, query):
+    books,settings = intelligence_context(conn,scope)
+    watched = {row[0] for row in conn.execute(
+        "SELECT instrument_id FROM meridian.profile_watchlist WHERE profile_id=%s",(scope,))}
+    held = {p["id"] for book in books if book["kind"]!="DEMO" for p in book["positions"] if p["units"]!="0"}
+    candidates = [i for i in instruments(conn) if i["active"] or i["id"] in held]
+    sector = query.get("sector",[""])[0]
+    if sector:
+        candidates = [i for i in candidates if i["sector"]==sector]
+    if query.get("subset") == ["held"]:
+        candidates = [i for i in candidates if i["id"] in held]
+    if query.get("subset") == ["watchlist"]:
+        candidates = [i for i in candidates if i["id"] in watched]
+    current_page = int(query.get("p",["1"])[0])
+    if not 1<=current_page<=10000:
+        raise ValueError("Invalid intelligence page.")
+    options = dict((key,query.get(key,[""])[0]) for key in ("sector","subset","signal","sort","mode"))
+    start = (current_page-1)*25
+    signal = options["signal"]
+    rows = []
+    # Apply ordinary filters before running analyses. Ranking and signal filtering are limited
+    # to the current page; they do not imply an installation-wide rank.
+    for i in candidates[start:start+25]:
+        item = detail(conn,i["id"])
+        info = intelligence.evaluate(conn,item,scope,books,settings)["decision"]
+        if signal and (info["vigilance"] not in ("high","critical") if signal=="vigilance" else info["personal"]!=signal):
+            continue
+        rows.append({**i,"decision":info})
+    key = options["sort"]
+    if key in ("opportunity","quality","change"):
+        rows.sort(key=lambda i:(i["decision"][key] is not None,i["decision"][key] or 0),reverse=True)
+    if key=="vigilance":
+        rows.sort(key=lambda i:intelligence.SEVERITY[i["decision"]["vigilance"]],reverse=True)
+    return {"items":rows,"options":options,"page":current_page,"has_next":len(candidates)>start+25}
+
+
+def intelligence_feed(conn, query):
+    kind = query.get("kind",["news"])[0]
+    if kind not in intelligence.CATEGORIES:
+        raise ValueError("Invalid intelligence observation.")
+    selected = query.get("instrument",[""])[0]
+    key = profiles.identifier(selected) if selected else None
+    with conn.cursor(row_factory=dict_row) as cursor:
+        rows = cursor.execute("""
+            SELECT o.id,o.kind,o.instrument_id,i.ticker,o.observed_on::text,o.event_on::text,
+                   o.available_at::text,o.source,o.url,o.payload
+            FROM meridian.intel_observation o LEFT JOIN meridian.instrument i ON i.id=o.instrument_id
+            WHERE o.kind=%s AND (%s::bigint IS NULL OR instrument_id=%s) ORDER BY observed_on DESC,o.id DESC LIMIT 100
+        """,(kind,key,key)).fetchall()
+    return {"items":rows,"kind":kind,"instruments":instruments(conn),"selected":selected}
 
 
 def view(conn, path, query):
@@ -423,8 +535,33 @@ def view(conn, path, query):
         return tr_repository.json_decimal(result)
     if path == "watchlist":
         return {"instruments": instruments(conn)}
-    if path == "instrument":
-        return detail(conn, int(query["id"][0]))
+    if path in ("instrument","research","stock-intelligence","intelligence-feed","intelligence-alerts"):
+        scope = profiles.selected(conn,query.get("profile",[None])[0],fallback=True)
+        if path in ("instrument","research"):
+            key = profiles.identifier(query["id"][0])
+            private = query.get("private")==["yes"]
+            if path=="instrument":
+                return intelligence_detail(conn,key,scope)
+            item = detail(conn,key)
+            rows = [r for r in intelligence.evidence(conn,key,date.today()) if r["payload"].get("shareable")]
+            books,settings = intelligence_context(conn,scope) if private else ([],{})
+            info = intelligence.evaluate(conn,item,scope,books,settings,rows=rows)
+            document = {"listing":item,"intel":info,"includes_position":private}
+            if query.get("format")==["md"]:
+                return {"markdown":intelligence.research_markdown(document,query.get("lang",["en"])[0])}
+            return document
+        if path == "stock-intelligence":
+            return intelligence_index(conn,scope,query)
+        if path == "intelligence-feed":
+            return intelligence_feed(conn,query)
+        seen = setting(conn,f"intel_seen:{scope}","1970-01-01T00:00:00+00:00")
+        return {"fee":conn.execute("SELECT settings->>'intel_exit_fee' FROM meridian.profile WHERE id=%s",(scope,)).fetchone()[0],
+                "items":[{"id":key,"ticker":ticker,"at":at,"decision":result,"unread":unread}
+                         for key,ticker,at,result,unread in conn.execute("""
+            SELECT i.id,i.ticker,c.recorded_at::text,c.payload,c.recorded_at>%s::timestamptz
+            FROM meridian.intel_checkpoint c JOIN meridian.instrument i ON i.id=c.instrument_id
+            WHERE c.profile_id=%s ORDER BY c.id DESC LIMIT 80
+        """,(seen,scope))]}
     if path == "dashboard":
         tracked = instruments(conn)
         scores = conn.execute("""
@@ -434,8 +571,19 @@ def view(conn, path, query):
         """).fetchall()
         ratings = {key: value for key, value in scores if value is not None}
         scope = profiles.selected(conn,query.get("profile",[None])[0],fallback=True)
+        intelligence_items = [
+            {"id":key,"ticker":ticker,"at":at,"decision":decision}
+            for key,ticker,at,decision in conn.execute("""
+                SELECT i.id,i.ticker,c.recorded_at::text,c.payload
+                FROM meridian.instrument i JOIN LATERAL (
+                    SELECT recorded_at,payload FROM meridian.intel_checkpoint
+                    WHERE profile_id=%s AND instrument_id=i.id ORDER BY id DESC LIMIT 1
+                ) c ON true WHERE i.active OR c.payload->'position'->>'held'='true'
+                ORDER BY c.recorded_at DESC LIMIT 50
+            """,(scope,))
+        ]
         return {"instruments": tracked, "scores": ratings, "activity": activity(conn),
-                "profile_summary":consolidated(conn,[scope])}
+                "profile_summary":consolidated(conn,[scope]), "intelligence_items":intelligence_items}
     if path == "providers":
         return {**provider_settings(conn), "targets": [
             item for item in instruments(conn)
@@ -556,6 +704,25 @@ def mutate(conn, path, data):
         result = import_prices(conn, StringIO(csv_text, newline=""))
         record(conn, "import", "ok", f"{result['changed']} lignes modifiées sur {result['rows']}")
         return 200, result
+    elif path == "intel-macro":
+        return 200,intel_sources.collect_ecb(conn)
+    elif path == "intel-observation":
+        key = profiles.identifier(data["id"]) if data.get("id") else None
+        intelligence.add(conn,key,data)
+    elif path == "intel-refresh":
+        scope = profiles.selected(conn,data.get("profile"))
+        key = profiles.identifier(data["id"])
+        result = intelligence_detail(conn,key,scope)["intel"]["decision"]
+        intelligence.checkpoint(conn,key,scope,result)
+    elif path == "intel-seen":
+        scope = profiles.selected(conn,data.get("profile"))
+        set_setting(conn,f"intel_seen:{scope}",datetime.now(ZoneInfo("UTC")).isoformat())
+    elif path == "intel-fee":
+        scope = profiles.selected(conn,data.get("profile"))
+        value = data.get("fee","")
+        fee = simulations.calc.number({"fee":value},"fee") if value != "" else None
+        conn.execute("""UPDATE meridian.profile SET settings=settings || %s WHERE id=%s""",
+                     (Jsonb({"intel_exit_fee":str(fee) if fee is not None else None}),scope))
     elif path == "profile-archive":
         if data.get("password") != data.get("confirmation"):
             raise ValueError("Les mots de passe d’archive diffèrent.")

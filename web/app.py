@@ -30,6 +30,7 @@ PAGES = {
     "trade-republic": "Trade Republic", "compare": "Comparateur", "providers": "Fournisseurs", "automation": "Automatisation",
     "reports": "Rapports", "system": "Système", "backup": "Sauvegarde",
     "profitability": "Calculateur de rentabilité", "profiles": "Profils financiers",
+    "stock-intelligence":"Veille instruments","intelligence-feed":"Sources et événements","intelligence-alerts":"Alertes",
 }
 FILES_LIMIT = 4 * 1024**2
 ARCHIVE_LIMIT = 8 * 1024**2
@@ -42,6 +43,8 @@ ACTIONS = {
     "profile": "profiles", "profile-archive": "profiles", "profile-preview": "profiles",
     "profile-import": "profiles", "portfolio-settings": "portfolios", "profitability": "profitability",
     "pricing-version": "profitability", "watch-personal": "watchlist",
+    "intel-observation":"instrument","intel-refresh":"instrument","intel-fee":"intelligence-alerts",
+    "intel-seen":"intelligence-alerts","intel-macro":"intelligence-feed",
     "model": "instrument", "report": "reports", "n8n": "automation", "workflow": "automation",
 }
 TITLES = {**PAGES, "instrument": "Fiche instrument", "setup": "Premier démarrage",
@@ -434,7 +437,12 @@ def page_data(request, page, token):
         path = page + ("?" + urlencode(params) if params else "")
         return engine(with_scope(request,path),token)
     if page == "instrument":
-        return engine("instrument?" + urlencode({"id": request.query_params.get("id", "")}), token)
+        return engine(with_scope(request,"instrument?" + urlencode({"id":request.query_params.get("id","")})),token)
+    if page in ("stock-intelligence","intelligence-feed","intelligence-alerts"):
+        fields = {"stock-intelligence":("sector","subset","signal","mode","sort","p"),
+                  "intelligence-feed":("kind","instrument"),"intelligence-alerts":()}[page]
+        params = [(key,request.query_params[key]) for key in fields if key in request.query_params]
+        return engine(with_scope(request,page+("?" + urlencode(params) if params else "")),token)
     if page == "compare":
         selected = request.query_params.getlist("id")
         catalog = engine("watchlist", token)
@@ -457,7 +465,7 @@ def page_data(request, page, token):
             latest = max((i for i in result["instruments"] if i["active"] and i["as_of"]),
                          key=lambda i: i["as_of"], default=None)
             if latest:
-                result["featured"] = engine(f"instrument?id={latest['id']}", token)
+                result["featured"] = engine(with_scope(request,f"instrument?id={latest['id']}"), token)
         return result
     raise EngineError(404, "Page inconnue.")
 
@@ -483,6 +491,24 @@ def export_portfolio(request: Request, id: int):
         })
     except EngineError as exc:
         return localized_error(request, exc, exc.status)
+
+
+@app.get("/export/research")
+def export_research(request: Request, id: int, format: str = "json", private: str = ""):
+    try:
+        token = current_session(request)
+        if not token:
+            return redirect("login")
+        if format not in ("json","md"):
+            return localized_error(request,"Données invalides.",422)
+        query = urlencode({"id":id,"format":format,"private":private,"lang":language_for(request)})
+        data = engine(with_scope(request,"research?"+query),token)
+        headers = {"Content-Disposition":f'attachment; filename="meridian-research-{id}.{format}"'}
+        if format=="md":
+            return Response(data["markdown"],media_type="text/markdown",headers=headers)
+        return JSONResponse(data,headers=headers)
+    except EngineError as exc:
+        return localized_error(request,exc,exc.status)
 
 
 @app.get("/export/profile")
@@ -543,6 +569,8 @@ async def process_action(request: Request, action: str):
     if action not in ACTIONS:
         return localized_error(request, "Action inconnue.", 404)
     page = ACTIONS[action]
+    if action == "intel-observation" and request.query_params.get("global")=="yes":
+        page = "intelligence-feed"
     try:
         token = await run_in_threadpool(current_session, request)
     except EngineError as exc:
@@ -576,7 +604,7 @@ async def process_action(request: Request, action: str):
             return redirect("login")
         context = {}
         if page == "instrument" and data.get("id", "").isdigit():
-            context = await run_in_threadpool(engine, "instrument?id=" + data["id"], token)
+            context = await run_in_threadpool(engine, with_scope(request,"instrument?id=" + data["id"]), token)
         elif page != "login" and page != "instrument":
             try:
                 context = await run_in_threadpool(page_data, request, page, token)
@@ -594,5 +622,5 @@ async def process_action(request: Request, action: str):
         response.delete_cookie(profile_cookie,secure=secure,httponly=True,samesite="strict")
         return response
     if page == "instrument":
-        return redirect("instrument?" + urlencode({"id": data["id"], "saved": 1}))
+        return redirect("instrument?" + urlencode({"id":data["id"],"saved":1,"tab":"deep" if action in ("intel-observation","model") else "express"}))
     return redirect(page + "?saved=1")
