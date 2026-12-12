@@ -261,6 +261,7 @@ def decision(item, rows, position, today, config=CONFIG):
     latest = item.get("history",[])
     return {
         "version":config["version"],"signal":signal,"personal":personal,"reason":reason,
+        "price":price if checks["price"] else None,
         "quality":quality,"opportunity":opportunity,"personalized":personalized,
         "coverage":sum(checks.values())/len(checks),"checks":checks,"vigilance":vigilance,"risks":risks,
         "fair":fair,"entry":entry,"attractive":attractive,"exit_price":exit_price,"analyst":analyst,
@@ -317,15 +318,28 @@ def evaluate(conn, item, scope, books, settings, today=None, rows=None):
 def checkpoint(conn, item_id, scope, result):
     conn.execute("SELECT pg_advisory_xact_lock(hashtext(%s),706831031)",(f"{scope}/{item_id}",))
     row = conn.execute("""
-        SELECT fingerprint FROM meridian.intel_checkpoint WHERE profile_id=%s AND instrument_id=%s ORDER BY id DESC LIMIT 1
+        SELECT fingerprint,payload FROM meridian.intel_checkpoint WHERE profile_id=%s AND instrument_id=%s ORDER BY id DESC LIMIT 1
     """,(scope,item_id)).fetchone()
     key = digest({k:result[k] for k in ("version","signal","personal","reason","vigilance","checks","entry","exit_price")} |
                  {"risks":[{k:r[k] for k in ("code","severity","observation_id")} for r in result["risks"]],
                   "consensus":result["analyst"].get("classification")})
-    if row and row[0]==key:
-        return False
+    current = result | {"changes":[]}
+    if row:
+        before = row[1]
+        for field in ("signal","personal","vigilance","checks","entry"):
+            if before.get(field) != result[field]:
+                current["changes"].append(field)
+        for field,old,new in (
+            ("price",before.get("price"),result["price"]),
+            ("target",before["analyst"].get("target",{}).get("target_mean"),
+             result["analyst"].get("target",{}).get("target_mean")),
+        ):
+            if (old is None) != (new is None) or (old and new and abs(new/old-1)>=CONFIG["checkpoint_move"]):
+                current["changes"].append(field)
+        if row[0]==key and not current["changes"]:
+            return False
     conn.execute("INSERT INTO meridian.intel_checkpoint (instrument_id,profile_id,fingerprint,payload) VALUES (%s,%s,%s,%s)",
-                 (item_id,scope,key,Jsonb(result)))
+                 (item_id,scope,key,Jsonb(current)))
     return True
 
 

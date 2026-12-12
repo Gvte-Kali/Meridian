@@ -4,6 +4,7 @@
   "model_days": 180,
   "analyst_days": 45,
   "risk_days": 90,
+  "checkpoint_move": 0.05,
   "quality_floor": 65,
   "fragile_quality": 40,
   "concentration_threshold": 0.25,

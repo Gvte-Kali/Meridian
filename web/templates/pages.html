@@ -193,7 +193,9 @@
 {% for item in data.get("items",[]) %}<div class="activity"><div>
 <a href="/instrument?id={{ item.id }}">{{ item.ticker }}</a> · {{ localized_label('signal_' ~ item.decision.personal) }} · {{ localized_label('vigilance_' ~ item.decision.vigilance) }}
 {% if item.unread %} · {{ t('Nouveau') }}{% endif %}
-<p>{{ localized_label(item.decision.reason) }}</p><small>{{ item.at }}</small>
+<p>{{ localized_label(item.decision.reason) }}</p>
+{% if item.decision.changes %}<p>{% for field in item.decision.changes %}{{ localized_label('checkpoint_' ~ field) }}{% if not loop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+<small>{{ item.at }}</small>
 </div></div>{% else %}<p>{{ t('Aucune observation disponible.') }}</p>{% endfor %}</section>
 <section class="panel"><form method="post" action="/action/intel-fee" class="row-actions">{{ csrf_field() }}
 <label>{{ t('Frais fixes de vente du profil en EUR') }}<input name="fee" inputmode="decimal" value="{{ data.fee or '' }}"></label><button>{{ t('Enregistrer') }}</button></form>

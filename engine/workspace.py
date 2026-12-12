@@ -143,7 +143,7 @@ def detail(conn, instrument, include_history=True):
         kind: {"as_of": day.isoformat(), "source": source, "result": result}
         for kind, day, source, result in conn.execute("""
             SELECT DISTINCT ON (kind) kind, as_of, source, result FROM meridian.model_snapshot
-            WHERE instrument_id=%s ORDER BY kind, as_of DESC
+            WHERE instrument_id=%s AND as_of<=current_date ORDER BY kind, as_of DESC
         """, (instrument,))
     }
     return item

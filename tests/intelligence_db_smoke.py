@@ -29,6 +29,11 @@ with psycopg.connect() as conn:
     assert not intelligence.checkpoint(conn, instrument, second_profile, decision)
     assert len(intelligence.timeline(conn, instrument, second_profile)) == 1
     assert not intelligence.timeline(conn, instrument, 1)
+    assert intelligence.checkpoint(conn, instrument, second_profile, decision | {"price": 100})
+    assert not intelligence.checkpoint(conn, instrument, second_profile, decision | {"price": 103})
+    assert intelligence.checkpoint(conn, instrument, second_profile, decision | {"price": 106})
+    assert intelligence.timeline(conn, instrument, second_profile)[0]["decision"]["changes"] == ["price"]
+
     research = workspace.view(conn, "research", {"id": [str(instrument)], "profile": [str(second_profile)]})
     assert "Synthetic observation" not in json.dumps(research)
     assert "critical" not in json.dumps(research)
