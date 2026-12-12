@@ -407,6 +407,29 @@ def report(conn, edition):
 
 def intelligence_context(conn, scope):
     books = portfolios(conn,scope)["portfolios"]
+    manually_held = {position["id"] for book in books if book["kind"]!="DEMO"
+                     for position in book["positions"] if position["units"]!="0"}
+    aliases = conn.execute("""
+        SELECT s.account_label FROM meridian.tr_account_scope s WHERE s.profile_id=%s AND NOT s.virtual
+        AND EXISTS (SELECT FROM meridian.tr_batch b WHERE b.account_label=s.account_label AND b.status='committed')
+    """,(scope,)).fetchall()
+    for alias, in aliases:
+        imported = tr_repository.summary(conn,scope,alias).get("positions",[])
+        eligible = [row for row in imported if row["quantity"]>0]
+        positions = [
+            {"id":row["listing_id"],"units":format(row["quantity"],"f"),
+             "cost_decimal":str(row["cost"]) if row["cost"] is not None and not row["incomplete"] else None,
+             "market_value":float(row["value"]) if row.get("value") is not None and row["currency"]=="EUR" else None}
+            for row in eligible if row.get("listing_id")
+        ]
+        # Manual entries can mirror imported holdings. An ambiguous position must not produce
+        # a doubled value, concentration or average entry price.
+        for position in positions:
+            if position["id"] in manually_held:
+                position["cost_decimal"] = position["market_value"] = None
+        complete = len(eligible)==len(positions) and all(pos["market_value"] is not None for pos in positions)
+        books.append({"kind":"TRADE_REPUBLIC","positions":positions,
+                      "value":sum(pos["market_value"] for pos in positions) if complete else None})
     settings = conn.execute("SELECT settings FROM meridian.profile WHERE id=%s",(scope,)).fetchone()[0]
     return books, settings
 

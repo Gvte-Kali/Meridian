@@ -86,8 +86,10 @@ def update_profile(conn, action, data):
     if not record:
         raise ValueError("The financial profile is unavailable.")
     if action == "update":
+        preserved = {field:value for field,value in record[0].items() if field not in PROFILE_FIELDS}
+        settings = preserved | settings_from(data, PROFILE_FIELDS)
         conn.execute("UPDATE meridian.profile SET name=%s,settings=%s WHERE id=%s",
-                     (name,Jsonb(settings_from(data, PROFILE_FIELDS)),key))
+                     (name,Jsonb(settings),key))
     elif action == "copy":
         conn.execute("INSERT INTO meridian.profile (name,settings) VALUES (%s,%s)", (name,Jsonb(record[0])))
     elif action in ("archive","delete","unarchive"):

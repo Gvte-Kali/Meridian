@@ -20,6 +20,8 @@ h2 { font-size: 1.03rem; }
 h3 { font-size: .96rem; }
 .shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
 .sidebar { background: #101725; border-right: 1px solid var(--line); padding: 27px 15px 20px; position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; }
+.sidebar > nav { min-height: 0; overflow-y: auto; margin: 20px 0 12px; }
+.sidebar > form { flex: 0 0 auto; }
 .brand { display: flex; gap: 12px; align-items: center; color: #f0f5ff; font-size: 1.16rem; font-weight: 750; padding: 0 7px; }
 .brand small { display: block; font-size: .67rem; font-weight: 500; margin-top: 2px; }
 .mark { display: grid; place-items: center; width: 35px; height: 35px; flex: 0 0 35px; border-radius: 9px; background: #173a39; color: var(--accent); font-weight: 850; }
@@ -100,7 +102,7 @@ summary { cursor: pointer; color: var(--accent); font-size: .86rem; }
 @media (max-width: 680px) {
   .shell { display: block; }
   .sidebar { height: auto; position: static; padding: 14px; border-right: 0; border-bottom: 1px solid var(--line); }
-  nav { display: flex; overflow-x: auto; margin: 12px 0; }
+  .sidebar > nav { display: flex; overflow: auto hidden; margin: 12px 0; }
   nav a { white-space: nowrap; padding: 7px; }
   .logout { margin-top: 0; }
   .topbar { display: none; }

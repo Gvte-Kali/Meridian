@@ -283,16 +283,17 @@ def position_context(books, item, settings):
     total_known = all(book["value"] is not None for book in books if book["kind"]!="DEMO")
     total = sum(book["value"] for book in books if book["kind"]!="DEMO") if total_known else None
     units = sum((Decimal(p["units"]) for p in positions),Decimal(0))
-    cost = sum((Decimal(p["cost_decimal"]) for p in positions),Decimal(0))
+    cost = (sum((Decimal(p["cost_decimal"]) for p in positions),Decimal(0))
+            if all(p["cost_decimal"] is not None for p in positions) else None)
     weight = sum(p["market_value"] for p in positions)/total if held and total else None
     threshold = None
     fee = settings.get("intel_exit_fee")
-    if units > 0 and cost > 0 and item["currency"]=="EUR" and fee is not None:
+    if units > 0 and cost is not None and cost > 0 and item["currency"]=="EUR" and fee is not None:
         try:
             threshold = float(profitability.calculate(position_parameters(units,cost,fee),include_chart=False)["break_even"])
         except ValueError:
             pass
-    return {"held":held,"weight":weight,"units":str(units),"cost":str(cost),"break_even":threshold,"fee":fee}
+    return {"held":held,"weight":weight,"units":str(units) if cost is not None else None,"cost":str(cost) if cost is not None else None,"break_even":threshold,"fee":fee}
 
 
 def position_parameters(units, cost, fee):

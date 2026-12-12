@@ -91,3 +91,14 @@ def test_validation_and_untrusted_markdown():
     assert "fake-secret" not in text
     assert text.count("```") == 2
     assert "instruction" in text.lower()
+
+
+def test_position_threshold_uses_existing_basis_once():
+    item = listing() | {"id": 8}
+    position = {"id": 8, "units": "2.5", "cost_decimal": "25.50", "market_value": 20.0}
+    books = [{"kind": "CTO", "positions": [position], "value": 20.0}]
+    result = intelligence.position_context(books, item, {"intel_exit_fee": "1.25"})
+    assert result["break_even"] == 10.70
+    assert result["cost"] == "25.50"
+    assert result["weight"] == 1
+    assert intelligence.position_context(books, item, {})["break_even"] is None
