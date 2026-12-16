@@ -1,0 +1,15 @@
+M00 — Essais effectués sous Linux, Python 3.12.14
+À la racine du dépôt, dans un terminal
+python3 -m unittest -v portfolio.test_foundations
+
+Résultat mesuré avec Python 3.12.14 : 5 tests réussis.
+Équilibre exact, vente partielle, 24 combinaisons de pas et quantités, entrées invalides, copie et contrôle d’intégrité SQLite sur la même machine.
+
+Recette humaine à effectuer
+Vérifier les cinq succès puis exécuter dans le même terminal
+python3 -c "from decimal import Decimal as D; from portfolio.resale import exit_prices; print(exit_prices(cost=D('101'),held=D('10'),sold=D('10'),fee=D('1'),tick=D('0.01'),goal=D('10')))"
+
+Sous Windows remplacer python3 par py -3.12.
+Résultats attendus en euros par titre : équilibre 10,20, premier bénéfice 10,21, objectif de 10 euros à 11,20.
+Confirmer la distinction entre équilibre et premier bénéfice, ainsi que l’architecture proposée dans ARCHITECTURE.md.
+Aucune qualification de performance Raspberry Pi, Windows, macOS ou de restauration entre systèmes à ce stade.
