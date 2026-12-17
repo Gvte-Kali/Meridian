@@ -1,25 +1,22 @@
 ---
 title: Accueil
-nav_order: 1
 layout: default
+nav_order: 1
+permalink: /
 ---
-# Meridian
-{: .fs-9 }
 
-Portfolio & Investment Management
-{: .fs-6 .fw-300 }
+# Bienvenue sur Meridian
 
-Meridian est une application auto-hébergée de suivi de patrimoine et de préparation des reventes, conçue pour rester légère et accessible sur ordinateur et téléphone.
+Meridian vous aide à suivre vos placements, à estimer un prix de vente et à voir comment votre épargne pourrait évoluer. Vous gardez la main sur chaque décision. Meridian ne passe aucun ordre de bourse.
 
-[Commencer l'installation](installation/){: .btn .btn-primary .fs-5 .mb-4 }
+## Par où commencer ?
 
-## Documentation
+[Je découvre l’application](utilisation/){: .btn .btn-primary .mb-2 }
 
-| Rubrique | Contenu |
-|:--|:--|
-| [Configuration](configuration/) | OpenFIGI, clés API et cours horaires |
-| [Installation](installation/) | Guide complet sur une seule page : Raspberry Pi, Docker, Tailscale, HTTPS, recette et déploiement |
+[Je veux me connecter ou installer Meridian](installation/){: .btn .mb-2 }
 
-La documentation évolue avec le logiciel. Les procédures d'infrastructure ont été essayées sur un Raspberry Pi 3 B+ ARM64 le 17 décembre 2026 ; la recette complète de Meridian sur ce matériel reste à effectuer.
+Vous pouvez essayer le **Simulateur** dès votre première connexion, même sans importer de relevé.
 
-- [Guide d’utilisation : patrimoine, importations et paramètres avancés](utilisation/)
+## Besoin d’aide ?
+
+[Ajouter un compte, retrouver un import ou afficher les cours](configuration/)
