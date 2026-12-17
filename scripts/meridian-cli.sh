@@ -2,55 +2,91 @@
 # Meridian CLI managed v1
 set -euo pipefail
 
+cyan= blue= gold= orange= purple= gray= reset=
+if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-} != dumb ]]; then
+  cyan=$'\e[1;96m' blue=$'\e[1;94m' gold=$'\e[93m'
+  orange=$'\e[38;5;215m' purple=$'\e[95m' gray=$'\e[90m' reset=$'\e[0m'
+fi
+
+section() {
+  local width=${COLUMNS:-} line
+  if [[ ! $width =~ ^[1-9][0-9]{0,3}$ ]]; then
+    width=$(tput cols 2>/dev/null || echo 72)
+  fi
+  (( width > 72 )) && width=72
+  (( width < 5 )) && width=5
+  printf -v line '%*s' "$((width-3))" ''
+  printf '\n  %s%s%s\n  %s%s%s\n' "$blue" "$1" "$reset" "$gray" "${line// /─}" "$reset"
+}
+
+row() {
+  local color=$cyan
+  case "$1" in uninstall|*delete) color=$orange ;; esac
+  printf '    %s%-16s%s %s\n' "$color" "$1" "$reset" "$2"
+}
+
+example() {
+  printf '    %s$ meridian %s%s\n' "$purple" "$1" "$reset"
+}
+
+actions() {
+  section 'GESTION DES UTILISATEURS'
+  case ${1:-all} in all|add) row 'user add' 'Créer un administrateur' ;; esac
+  case ${1:-all} in all|passwd) row 'user passwd' 'Réinitialiser le mot de passe' ;; esac
+  case ${1:-all} in all|rename) row 'user rename' 'Renommer le compte' ;; esac
+  case ${1:-all} in all|disable) row 'user disable' 'Désactiver le compte' ;; esac
+  case ${1:-all} in all|enable) row 'user enable' 'Réactiver le compte' ;; esac
+  case ${1:-all} in all|delete) row 'user delete' 'Supprimer le compte sans effacer ses patrimoines' ;; esac
+}
+
 usage() {
-  cat <<'HELP'
-Meridian
-  meridian <commande> [arguments]
-
-Service
-  status       Voir l’état du service
-  start        Démarrer Meridian
-  stop         Arrêter Meridian
-  restart      Redémarrer Meridian
-
-Accès et patrimoines
-  code         Afficher le code de première activation
-  users        Lister les administrateurs et leur état
-  user         Gérer les comptes de connexion
-  accounts     Lister les comptes et les patrimoines
-
-Maintenance
-  update       Mettre à jour sans effacer les données
-  uninstall    Ouvrir le menu de désinstallation
-
-Aide
-  meridian user --help    Voir les actions sur les comptes
-  meridian --help         Afficher cette aide
-HELP
+  printf '\n  %s◆ MERIDIAN%s\n  %sInvestment Intelligence%s\n' "$cyan" "$reset" "$gray" "$reset"
+  section UTILISATION
+  printf '    meridian %s<commande> [arguments]%s\n' "$gold" "$reset"
+  printf '    meridian user %s<action> <identifiant> [nouvel_identifiant]%s\n' "$gold" "$reset"
+  section SERVICES
+  row start 'Démarrer Meridian'
+  row stop 'Arrêter Meridian'
+  row restart 'Redémarrer Meridian'
+  row status 'Afficher l’état du service'
+  section 'ACCÈS ET PATRIMOINES'
+  row code 'Afficher le code confidentiel de première activation'
+  row accounts 'Lister les comptes et les patrimoines'
+  row users 'Lister les administrateurs et leur état'
+  actions
+  section MAINTENANCE
+  row update 'Mettre à jour sans effacer les données (sans sudo)'
+  row uninstall 'Ouvrir le menu de désinstallation'
+  section AIDE
+  row 'help, -h, --help' 'Afficher cette aide'
+  row 'user --help' 'Afficher l’aide des comptes de connexion'
+  row '--version' 'Afficher la révision Git locale'
+  section EXEMPLES
+  example status
+  example 'user add steve'
+  example 'user passwd steve'
+  example 'user rename steve steve_admin'
+  example 'user disable steve'
+  example update
+  printf '\n'
 }
 
 user_usage() {
-  cat <<'HELP'
-Meridian · Comptes de connexion
-  meridian users
-  meridian user <action> <nom> [nouveau]
-
-Actions
-  add <nom>               Créer un administrateur
-  passwd <nom>            Réinitialiser le mot de passe
-  rename <nom> <nouveau>  Renommer le compte
-  disable <nom>           Désactiver le compte
-  enable <nom>            Réactiver le compte
-  delete <nom>            Supprimer le compte
-
-Exemples
-  meridian user add secours
-  meridian user rename secours admin-secours
-
-Le mot de passe se saisit à l’invite.
-Le dernier administrateur actif est protégé.
-La suppression du compte préserve les patrimoines.
-HELP
+  local action=${1:-} args='<identifiant>'
+  case $action in
+    '') args+=' [nouvel_identifiant]' ;;
+    rename) args+=' <nouvel_identifiant>' ;;
+  esac
+  section 'MERIDIAN · COMPTES DE CONNEXION'
+  printf '    meridian user %s%s %s%s\n' "$gold" "${action:-<action>}" "$args" "$reset"
+  actions "$action"
+  section EXEMPLES
+  case $action in
+    '') example 'user add secours'; example 'user rename secours admin-secours' ;;
+    rename) example 'user rename steve steve_admin' ;;
+    *) example "user $action steve" ;;
+  esac
+  printf '\n  Le mot de passe se saisit à l’invite.\n  Le dernier administrateur actif est protégé.\n\n'
 }
 
 if (( $# == 0 )) || [[ $# == 1 && $1 == @(help|-h|--help) ]]; then
@@ -67,6 +103,17 @@ if [[ $1 == user || $1 == users ]]; then
     set -- list
   else
     shift
+    if [[ $1 == @(add|passwd|rename|disable|enable|delete) ]]; then
+      if [[ $# == 2 && $2 == @(-h|--help) ]]; then
+        user_usage "$1"
+        exit 0
+      fi
+      if [[ $# == 1 || ( $1 == rename && $# == 2 ) ]]; then
+        printf '[ERREUR] Identifiant manquant.\n' >&2
+        user_usage "$1" >&2
+        exit 2
+      fi
+    fi
     case "${1:-}" in
       rename) [[ $# -eq 3 ]] || { user_usage >&2; exit 2; } ;;
       add|passwd|disable|enable|delete) [[ $# -eq 2 ]] || { user_usage >&2; exit 2; } ;;
@@ -84,6 +131,10 @@ if [[ $# -ne 1 ]]; then
   exit 2
 fi
 case "$1" in
+  --version)
+    revision=$(git -C /opt/meridian-lite rev-parse --short HEAD 2>/dev/null || echo indisponible)
+    printf 'Meridian · révision Git %s\n' "$revision"
+    ;;
   code)
     if [[ ! -t 0 || ! -t 1 ]]; then
       echo "Le code confidentiel doit être consulté dans un terminal interactif." >&2
