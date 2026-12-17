@@ -299,11 +299,17 @@ def enrich_local():
         codes = [c for c in known_codes(db) if force or c not in attempts]
         put(db,"enrichment_last_attempt",stamp())
         put(db,"enrichment_status",f"Résolution EUR : {len(codes)} instrument(s)")
+    resolved_count = logo_count = error_count = 0
     for start in range(0,len(codes),5):
         if STOP.is_set():
             return
         batch = codes[start:start+5]
-        resolved = enrichment.resolve_batch(batch,key,request_json)
+        resolved, errors = enrichment.resolve_batch(batch,key,request_json)
+        resolved_count += len(resolved)
+        error_count += len(errors)
+        for error in errors:
+            LOG.warning("Résolution EUR: %s", error)
+        LOG.info("Résolution EUR: %d/%d références dans le lot",len(resolved),len(batch))
         for code in batch:
             if STOP.is_set():
                 return
@@ -326,15 +332,20 @@ def enrich_local():
                                 db.execute("INSERT INTO instrument_logo VALUES (?,?,?)",(code,raw,media))
                                 db.execute("INSERT OR REPLACE INTO logo_provenance VALUES (?,?,?)",(code,license,source))
                                 db.execute("UPDATE instrument SET logo=? WHERE isin=?",("/logos/"+code,code))
+                                logo_count += 1
+                                LOG.info("Commons: logo enregistré pour %s",code)
                 except Exception as exc:
                     LOG.warning("Commons: %s",type(exc).__name__)
                 if STOP.wait(3.1):
                     return
             with closing(connect()) as db, db:
-                db.execute("INSERT OR REPLACE INTO enrichment_attempt VALUES (?,?)",(code,stamp()))
+                # Do not mark a failed unresolved reference as fresh for 30 days.
+                if code in resolved or not errors:
+                    db.execute("INSERT OR REPLACE INTO enrichment_attempt VALUES (?,?)",(code,stamp()))
                 put(db,"enrichment_status",f"Résolution EUR : {start+batch.index(code)+1}/{len(codes)}")
     with closing(connect()) as db, db:
-        put(db,"enrichment_status",f"Terminé : {len(codes)} instrument(s) traité(s).")
+        put(db,"enrichment_status",f"Terminé : {resolved_count}/{len(codes)} références EUR, {logo_count} nouveaux logos, {error_count} erreurs de résolution. Voir les journaux.")
+    LOG.info("Enrichissement terminé: %d/%d références EUR, %d logos, %d erreurs",resolved_count,len(codes),logo_count,error_count)
 
 
 def worker():

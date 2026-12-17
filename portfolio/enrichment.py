@@ -16,29 +16,47 @@ def choose(rows):
     return next(iter(tickers)), sorted(n for _, n in pairs)[0]
 
 
-def resolve_batch(codes, key, request_json):
+def resolve_batch(codes, key, request_json, wait=None):
+    """Keep successful matches even when another market or instrument fails."""
+    from .registry import STOP
+    wait = wait or STOP.wait
     remaining = list(codes)
-    resolved = {}
+    resolved, errors = {}, []
     for mic in VENUES:
-        if not remaining:
+        if not remaining or STOP.is_set():
             break
-        result = request_json("https://api.openfigi.com/v3/mapping",
-            [{"idType":"ID_ISIN","idValue":code,"currency":"EUR","micCode":mic} for code in remaining],
-            {"X-OPENFIGI-APIKEY":key} if key else {})
-        if not isinstance(result,list) or len(result)!=len(remaining):
-            raise ValueError("Réponse OpenFIGI EUR invalide.")
-        for code, item in zip(remaining,result):
-            if not isinstance(item,dict) or "error" in item:
-                raise ValueError("Recherche EUR refusée.")
-            selected = choose(item.get("data") or [])
-            if selected:
-                resolved[code] = (selected[0],mic,selected[1])
-        remaining = [c for c in remaining if c not in resolved]
-        # At most 20 requests/minute, regardless of optional key.
-        from .registry import STOP
-        if STOP.wait(3.1):
+        try:
+            result = request_json("https://api.openfigi.com/v3/mapping",
+                [{"idType":"ID_ISIN","idValue":code,"currency":"EUR","micCode":mic} for code in remaining],
+                {"X-OPENFIGI-APIKEY":key} if key else {})
+        except ValueError as exc:
+            detail = str(exc)
+            # request_json emits sanitized messages only; never log raw provider bodies.
+            errors.append(f"{mic}: {detail}" if detail.startswith(("Fournisseur HTTP ", "Fournisseur inaccessible")) else f"{mic}: réponse invalide")
+            # Authentication, rate limits and connection failures must not trigger more requests.
+            if detail.startswith("Fournisseur"):
+                break
+        else:
+            if not isinstance(result,list) or len(result)!=len(remaining):
+                errors.append(f"{mic}: réponse de lot invalide")
+            else:
+                for code, item in zip(remaining,result):
+                    if not isinstance(item,dict) or "error" in item:
+                        errors.append(f"{mic}/{code}: résultat individuel refusé")
+                        continue
+                    rows = item.get("data")
+                    if rows is None and "warning" in item:
+                        continue
+                    if not isinstance(rows,list) or not all(isinstance(r,dict) for r in rows):
+                        errors.append(f"{mic}/{code}: format invalide")
+                        continue
+                    selected = choose(rows)
+                    if selected:
+                        resolved[code] = (selected[0],mic,selected[1])
+                remaining = [c for c in remaining if c not in resolved]
+        if wait(3.1):
             break
-    return resolved
+    return resolved, errors
 
 
 def commons_logo(code, request_json):

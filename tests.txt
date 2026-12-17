@@ -79,3 +79,6 @@ Recette utilisateur : 10 ISIN avec correspondances en cache ; aucun cours config
 [ ] Réimport identique enrichissant les noms sans doublons ; suppression des lots limitée au profil actif ; logos PNG/WebP persistants et accessibles uniquement après connexion.
 
 [ ] Résolution EUR : filtre ISIN/MIC/devise, ticker unique, aucune configuration de cours arbitraire ; cache et logo Commons avec licence, conservation des logos manuels ; recette Pi.
+
+Recette utilisateur Pi 3 : 10 ISIN identifiés, 0 erreur OpenFIGI générale ; RSS conteneur 49,3 Mio et CPU 0,59 % au moment de la mesure. Requêtes EUR XETR et XAMS réussies, XPAR retourne warning sans correspondance. Résolution globale précédemment interrompue (ValueError, cause exacte non capturée).
+[ ] Résolution partielle : erreurs individuelles et HTTP 429, logos traités indépendamment, journal détaillé, compteurs GUI.
