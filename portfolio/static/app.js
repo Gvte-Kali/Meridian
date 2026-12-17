@@ -20,7 +20,7 @@
   function schedule() {
     if (!frame) frame = requestAnimationFrame(fit);
   }
-  const menus = [...shell.querySelectorAll('.mobile-tools details')];
+  const menus = [...shell.querySelectorAll('.mobile-tools > details')];
   for (const menu of menus) {
     menu.addEventListener('toggle', () => {
       if (menu.open) for (const other of menus) if (other !== menu) other.open = false;
