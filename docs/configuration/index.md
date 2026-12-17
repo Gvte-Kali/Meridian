@@ -7,11 +7,13 @@ permalink: /configuration/
 
 # Réglages et aide
 
-## Mon compte manque dans la liste
+## Où sont mon CTO et mon PEA ?
 
-Dans **Paramètres → Profils**, vérifiez le profil actif. Sous **Portefeuilles**, donnez un nom au compte, choisissez son type puis cliquez sur **Créer le portefeuille**.
+Chaque profil reçoit automatiquement un CTO et un PEA. Vérifiez le nom du profil en haut de la page. Pour ajouter un autre type de placement, ouvrez **Paramètres → Profils → Portefeuilles**.
 
-Par exemple, pour votre plan d’épargne en actions, saisissez **Mon PEA** et choisissez **PEA**. Revenez ensuite dans **Importations**.
+## Comment retrouver mes réglages sur un autre appareil ?
+
+Dans **Paramètres → Compte et affichage**, choisissez le thème et l’heure, puis cliquez sur **Enregistrer l’affichage**. Reconnectez-vous avec le même identifiant pour retrouver ces choix, votre dernier profil et vos derniers paramètres de calcul.
 
 ## Mon relevé a-t-il déjà été importé ?
 
