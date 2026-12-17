@@ -227,28 +227,17 @@ Cette procédure correspond au code actuellement présent dans le dépôt. La re
 
 ### Installer
 
-Le dépôt étant privé, utiliser une authentification GitHub autorisée (par exemple une clé SSH ou un gestionnaire d'identifiants). Ne jamais intégrer un jeton dans l'URL ou les journaux.
+Le dépôt est public : aucun compte GitHub ni jeton n'est nécessaire pour le cloner. L'installateur serveur Linux installe Meridian dans `/opt/meridian-lite`, conserve les volumes et ajoute une commande CLI dans le fichier de configuration du shell utilisateur (Bash ou Zsh).
+
+Depuis votre compte habituel (sans sudo), après installation de Docker et Tailscale :
 
 ```bash
-cd ~
-git clone https://github.com/Gvte-Kali/Meridian.git meridian-lite
-cd ~/meridian-lite
+curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/install-linux.sh -o /tmp/meridian-install-linux.sh
+less /tmp/meridian-install-linux.sh
+bash /tmp/meridian-install-linux.sh
 ```
 
-Pour un accès HTTPS, créer ou modifier le fichier .env sans écraser d'autres réglages :
-
-```dotenv
-MERIDIAN_PORT=8090
-MERIDIAN_HOST=nom-du-pi.nom-du-tailnet.ts.net
-MERIDIAN_HTTPS=1
-```
-
-Remplacer le nom DNS par celui de la machine, sans https:// ni barre finale. Si aucun accès distant n'est souhaité, conserver les réglages locaux par défaut.
-
-```bash
-sudo bash install.sh
-sudo docker compose ps
-```
+L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
 
 Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
 
@@ -270,6 +259,27 @@ ssh -N -L 8090:127.0.0.1:8090 UTILISATEUR@ADRESSE_DU_PI
 ```
 
 Ouvrir http://127.0.0.1:8090. Ce mode suppose MERIDIAN_HTTPS=0 et l'absence de restriction à un nom d'hôte distant.
+
+## Étape 9 — Administrer Meridian en CLI
+
+Recharger le shell après installation :
+
+```bash
+source ~/.bashrc
+```
+
+Sous Zsh, utiliser `source ~/.zshrc` (ou le fichier dans ZDOTDIR si configuré).
+
+Depuis n'importe quel dossier :
+
+```bash
+meridian start
+meridian stop
+meridian restart
+meridian status
+```
+
+Ces commandes ciblent uniquement le service app du projet Meridian et utilisent sudo. Elles ne suppriment aucun volume et ne reconstruisent pas l'image. Le démarrage suppose que le conteneur a déjà été créé par l'installation. Tailscale Serve reste configuré lors d'un arrêt de Meridian.
 
 Consulter le [README du dépôt](https://github.com/Gvte-Kali/Meridian/blob/main/README.md) pour les sauvegardes, mises à jour et limitations actuelles. Ne jamais supprimer le volume de données lors d'une mise à jour.
 

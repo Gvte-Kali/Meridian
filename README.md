@@ -4,19 +4,21 @@ Version de recette en français. Un seul conteneur Linux exécute l’applicatio
 
 ## Installer sur Raspberry Pi OS 64 bits
 
-Dans le terminal du Pi, vérifier les prérequis. Docker Engine avec le plugin Compose v2 récent et Git sont nécessaires. En cas d’absence, suivre [la procédure Docker pour Debian](https://docs.docker.com/engine/install/debian/) adaptée à la distribution. Le script ne modifie ni les droits système ni le pare-feu.
+Installer Docker Engine, Compose v2 et Git en suivant le [guide d'installation](https://gvte-kali.github.io/Meridian/installation/).
+
+Le dépôt est public. Depuis le compte utilisateur habituel, sans sudo :
 
 ```bash
-git --version
-docker info
-docker compose version
-cd ~
-git clone https://github.com/Gvte-Kali/Meridian.git meridian-lite
-cd ~/meridian-lite
-bash install.sh
+curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/install-linux.sh -o /tmp/meridian-install-linux.sh
+less /tmp/meridian-install-linux.sh
+bash /tmp/meridian-install-linux.sh
 ```
 
-Utiliser le compte GitHub autorisé sur le dépôt privé. Un dossier séparé protège l’ancienne installation. Le script vérifie Compose, construit l’image et attend le diagnostic SQLite. Conserver le code initial affiché dans le terminal jusqu’à la création du mot de passe. Relancer le script permet de retrouver ce code avant activation. Choisir un mot de passe unique de 12 caractères minimum.
+L'installation serveur utilise `/opt/meridian-lite`. Le script conserve les volumes et la configuration existante, demande les paramètres HTTPS si nécessaire et ajoute une fonction CLI dans .bashrc ou .zshrc. Il ne met pas automatiquement à jour un dépôt existant.
+
+Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
+
+Après rechargement du shell, utiliser `meridian start`, `meridian stop`, `meridian restart` ou `meridian status`.
 
 Sur le Pi, ouvrir http://127.0.0.1:8090. Depuis le terminal d’un ordinateur avec OpenSSH, remplacer UTILISATEUR et ADRESSE_DU_PI, puis garder le tunnel ouvert pendant la consultation.
 
@@ -39,14 +41,14 @@ Le port peut être configuré avec `MERIDIAN_PORT=8091` dans un fichier .env loc
 
 ## Sauvegarde et mise à jour
 
-Depuis ~/meridian-lite sur le Pi, saisir deux fois une phrase distincte de 16 caractères minimum. Copier l’archive hors du Pi et conserver la phrase séparément.
+Depuis /opt/meridian-lite sur le Pi (utiliser sudo pour les commandes Docker et pour bash install.sh si nécessaire), saisir deux fois une phrase distincte de 16 caractères minimum. Copier l’archive hors du Pi et conserver la phrase séparément.
 
 ```bash
-docker compose exec app python -m portfolio.admin backup
-docker compose cp app:/data/transfer.bin ./meridian-avant-mise-a-jour.bin
+sudo docker compose exec app python -m portfolio.admin backup
+sudo docker compose cp app:/data/transfer.bin ./meridian-avant-mise-a-jour.bin
 git pull --ff-only
-bash install.sh
-docker compose ps
+sudo bash install.sh
+sudo docker compose ps
 ```
 
 Donner un nom différent à chaque copie. La sauvegarde contient toutes les tables et les secrets applicatifs chiffrés par AES-256-GCM avec dérivation scrypt. La clé Google est fournie à chaque export. La base active reste en clair sur le volume local. Pour arrêter et reprendre, utiliser `docker compose stop` et `docker compose start`. Conserver le volume lors des mises à jour.

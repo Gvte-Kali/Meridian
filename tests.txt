@@ -1,6 +1,6 @@
 Recette Meridian Lite — utiliser exclusivement des données synthétiques
 
-[ ] Dans le terminal du Pi, depuis ~/meridian-lite, lancer bash install.sh puis docker compose ps. Attendre healthy.
+[ ] Dans le terminal du Pi, installer avec scripts/install-linux.sh sans sudo, puis depuis /opt/meridian-lite lancer sudo docker compose ps. Attendre healthy.
 [ ] Ouvrir le tunnel SSH décrit dans README.md depuis le PC. Vérifier http://127.0.0.1:8090/api/v1/health puis la page d’accueil.
 [ ] Créer l’accès avec le code initial. Se déconnecter, vérifier qu’un mauvais mot de passe est refusé puis se reconnecter.
 [ ] Dans Patrimoine, saisir Test, FR0000120271, 10 titres, PRU 10,10 €, cours 12 €. Attendre 101 € investis, 120 € de titres et +19 € latents.
@@ -10,7 +10,7 @@ Recette Meridian Lite — utiliser exclusivement des données synthétiques
 [ ] Paramètres, créer un autre profil. Vérifier l’absence du titre, créer un portefeuille puis revenir au profil Personnel.
 [ ] Sur la position manuelle, confirmer une vente de 5 titres à 12 € avec 1 € de frais. Attendre 5 titres restants et 8,50 € réalisés.
 [ ] Vérifier le thème, la recherche, la lisibilité des gains et pertes et la navigation sur téléphone.
-[ ] Relancer bash install.sh et vérifier les données après reconnexion.
+[ ] Relancer sudo bash install.sh et vérifier les données après reconnexion.
 [ ] Tester la sauvegarde et la restauration dans une installation vierge selon README.md.
 [ ] Sur Pi 3, relever docker stats --no-stream pendant une prévisualisation et vérifier la réactivité.
 [ ] Facultatif, exporter dans un classeur de test dédié. Vérifier les six colonnes et l’absence de secrets.
@@ -24,3 +24,9 @@ tests/browser.cjs requiert Node, Playwright et Chromium sur une machine de recet
 Résultats Linux AMD64
 8 tests unitaires réussis. Parcours Chromium ordinateur et vue mobile réussi. Réinstallation Docker avec conservation des données vérifiée. Sauvegarde chiffrée et restauration dans un fichier temporaire, refus d’écrasement et rejet d’altération vérifiés. Payload Sheets vérifié hors ligne avec une clé synthétique.
 Restent à vérifier sur matériel réel : ARM64, Pi 3/4/5, Docker Desktop, transfert entre systèmes, HTTPS Tailscale et compte Google.
+
+Recette installateur Linux et CLI — à effectuer
+[ ] Installer depuis un compte non root sur un Pi neuf ; vérifier /opt/meridian-lite, le propriétaire et la création du conteneur.
+[ ] Recharger Bash ou Zsh et tester meridian status, stop, start et restart depuis un autre dossier.
+[ ] Relancer l’installateur : vérifier l’absence de doublon dans le fichier shell, la conservation de .env et des données.
+[ ] Vérifier le refus d’un dossier /opt/meridian-lite étranger et d’un lancement root.
