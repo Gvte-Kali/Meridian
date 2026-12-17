@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 from .admin import connect
 from .ledger import events, valid_isin
-from . import enrichment, logodev
+from . import enrichment, logodev, eod
 
 LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
@@ -416,6 +416,71 @@ def enrich_local():
     LOG.info("Enrichissement terminé: %d/%d références EUR, %d logos, %d erreurs",resolved_count,len(codes),logo_count,error_count)
 
 
+def sync_daily():
+    from .ledger import positions
+    from urllib.parse import quote
+    with closing(connect()) as db, db:
+        key = setting(db,"eod_key")
+        if not key or setting(db,"eod_enabled")!="1":
+            return
+        today = datetime.now(UTC).astimezone(eod.PARIS).date()
+        put(db,"eod_day",today.isoformat())
+        put(db,"eod_pending","")
+        codes = sorted({p["isin"] for owner in db.execute("SELECT id FROM profile WHERE archived=0").fetchall()
+                        for p in positions(db,owner[0]).values() if p["quantity"] is not None and p["quantity"]>0})
+        put(db,"eod_status",f"Clôtures : 0/{len(codes)}")
+    def request(path,**args):
+        with closing(connect()) as db, db:
+            day = datetime.now(UTC).date().isoformat()
+            counter = setting(db,"eod_counter","")
+            used = int(counter.split(":")[1]) if counter.startswith(day+":") else 0
+            if used>=20:
+                raise ValueError("Budget EODHD quotidien atteint (20).")
+            put(db,"eod_counter",f"{day}:{used+1}")
+        return request_json(eod.url(path,key,**args))
+    ok = failed = 0
+    # Refresh verified listings before spending quota on discovery.
+    with closing(connect()) as db:
+        existing = {row[0] for row in db.execute("SELECT isin FROM eod_listing")}
+    codes.sort(key=lambda code:(code not in existing,code))
+    for code in codes:
+        if STOP.is_set():
+            return
+        try:
+            with closing(connect()) as db:
+                listing = db.execute("SELECT * FROM eod_listing WHERE isin=?",(code,)).fetchone()
+                ref = db.execute("SELECT mic FROM eur_reference WHERE isin=?",(code,)).fetchone()
+            if not listing:
+                data = request("search/"+quote(code,safe=""))
+                selected = eod.select_listing(data,code,ref[0] if ref else "")
+                if not selected:
+                    raise ValueError("Aucune cotation EODHD EUR vérifiée.")
+                with closing(connect()) as db, db:
+                    db.execute("INSERT OR REPLACE INTO eod_listing VALUES (?,?,?,?)",(code,*selected))
+                symbol,exchange,mic = selected
+                if STOP.wait(3.2):
+                    return
+            else:
+                symbol,exchange,mic = listing["symbol"],listing["exchange"],listing["mic"]
+            data = request("eod/"+quote(symbol+"."+exchange,safe=""),period="d",from_=str(today-timedelta(days=14)),to=str(today-timedelta(days=1)))
+            price,session = eod.closing_price(data,today)
+            fetched = stamp()
+            with closing(connect()) as db, db:
+                db.execute("INSERT INTO daily_close VALUES (?,?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,session=excluded.session,fetched=excluded.fetched,symbol=excluded.symbol,mic=excluded.mic WHERE excluded.session>=daily_close.session",(code,price,session,fetched,symbol+"."+exchange,mic))
+            ok+=1
+        except ValueError as exc:
+            failed+=1
+            detail=str(exc)
+            LOG.warning("EODHD %s: %s",code,detail if detail.startswith(("Fournisseur HTTP","Budget EODHD","Aucune","Clôtures","Historique","Recherche")) else "Réponse invalide")
+            if detail.startswith(("Budget EODHD","Fournisseur HTTP 429","Fournisseur HTTP 401","Fournisseur HTTP 403","Fournisseur inaccessible")):
+                break
+        if STOP.wait(3.2):
+            return
+    with closing(connect()) as db, db:
+        put(db,"eod_status",f"{ok}/{len(codes)} clôtures récupérées, {failed} échec(s) — {stamp()}. Dernières valeurs conservées.")
+    LOG.info("EODHD: %d/%d clôtures, %d échecs",ok,len(codes),failed)
+
+
 def worker():
     try:
         with closing(connect()) as db, db:
@@ -432,6 +497,8 @@ def worker():
                 enrichment_pending = setting(db,"enrichment_pending")
                 enrichment_last = setting(db,"enrichment_last_attempt")
                 enrichment_due = not enrichment_last or datetime.fromisoformat(enrichment_last) <= datetime.now(UTC)-timedelta(minutes=30)
+                daily = setting(db,"eod_enabled")=="1" and bool(setting(db,"eod_key"))
+                daily_due = daily and (setting(db,"eod_pending")=="yes" or eod.due(datetime.now(UTC),setting(db,"eod_day")))
                 prices = setting(db, "prices_pending")
                 last = setting(db, "prices_last_attempt")
                 enabled = setting(db, "prices_enabled") == "1"
@@ -451,7 +518,14 @@ def worker():
                     LOG.warning("Résolution EUR: %s",type(exc).__name__)
                     with closing(connect()) as db, db:
                         put(db,"enrichment_status","Résolution interrompue ; réessai ultérieur.")
-            if prices or (enabled and (not last or datetime.fromisoformat(last) <= datetime.now(UTC) - timedelta(hours=1))):
+            if daily_due:
+                try:
+                    sync_daily()
+                except Exception as exc:
+                    LOG.warning("EODHD: %s",type(exc).__name__)
+                    with closing(connect()) as db, db:
+                        put(db,"eod_status","Actualisation interrompue ; dernières clôtures conservées.")
+            if not daily and (prices or (enabled and (not last or datetime.fromisoformat(last) <= datetime.now(UTC) - timedelta(hours=1)))):
                 try:
                     sync_quotes()
                 except Exception:

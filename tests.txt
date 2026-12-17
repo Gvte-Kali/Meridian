@@ -90,3 +90,5 @@ Recette utilisateur : deux synchronisations successives 10/10 références EUR, 
 [ ] Logo.dev : clé sk_ masquée, refus pk_, récupération ISIN, aucun secret dans les journaux, icône ETF locale, conservation des logos manuels et budget mensuel. Recette réelle requise avec clé utilisateur.
 
 Recette utilisateur : logos ASML et Equinor visibles dans le patrimoine. [ ] GUI largeur PC, séparation détenues/clôturées/inconnues, détails dépliables, prix moyen pondéré hors frais, PRU frais inclus, clôture fournisseur ou manuelle, objectifs €/%, curseur, PFU CTO 31,4 %, PEA vente interne sans fiscalité immédiate.
+
+[ ] EODHD recherche ISIN/EUR exacte, clôture antérieure non ajustée, quota 20, horaire 07h Paris, cache, dates, GUI, répartition complète/incomplète, marge 0,50 €.

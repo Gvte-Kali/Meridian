@@ -28,3 +28,5 @@ Référentiel instruments : étudier OpenFIGI pour la correspondance ISIN/place/
 IR01/IR02 : cache OpenFIGI v3, choix des correspondances et configuration GUI implémentés. Cours horaires : connecteur Twelve Data expérimental sur cotation EUR confirmée, clé distincte ; couverture/licence et recette à valider. Logos automatiques non implémentés.
 
 Résolution EUR OpenFIGI et logos Commons exact ISIN/CC0 ou domaine public : implémentation initiale à tester. Yahoo automatique non retenu sans permission préalable ; cours sans clé non résolus.
+
+Dashboard épargne et clôtures EODHD quotidiennes : implémentation à valider sur Pi et avec clé gratuite. Marge de sécurité par transaction.

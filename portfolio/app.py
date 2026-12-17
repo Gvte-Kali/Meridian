@@ -34,6 +34,7 @@ from .ledger import (
 from .sheets import synchronize
 from .trade import instrument_names, parse
 from . import registry
+from .dashboard import savings_summary
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -83,6 +84,14 @@ def money(value):
 
 
 templates.env.filters["eur"] = money
+
+def paris_time(value):
+    if not value:
+        return "—"
+    from zoneinfo import ZoneInfo
+    return datetime.fromisoformat(value).astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y à %H:%M")
+
+templates.env.filters["paris_time"] = paris_time
 
 
 @app.middleware("http")
@@ -175,6 +184,22 @@ def write(db, session, form, owner, context):
         if enabled and not registry.setting(db, "prices_key"):
             raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
         registry.put(db, "prices_enabled", "1" if enabled else "0")
+    elif action == "eod_config":
+        value = form.get("eod_key","").strip()
+        if value and (len(value)>256 or not value.isascii() or any(c.isspace() for c in value)):
+            raise ValueError("Clé EODHD invalide.")
+        if form.get("clear_eod_key")=="yes":
+            registry.put(db,"eod_key","")
+        elif value:
+            registry.put(db,"eod_key",value)
+        enabled = form.get("eod_enabled")=="yes" and bool(registry.setting(db,"eod_key"))
+        registry.put(db,"eod_enabled","1" if enabled else "0")
+        if enabled:
+            registry.put(db,"eod_pending","yes")
+    elif action == "eod_sync":
+        if registry.setting(db,"eod_enabled")!="1":
+            raise ValueError("Activez EODHD.")
+        registry.put(db,"eod_pending","yes")
     elif action == "logo_config":
         value = form.get("logo_key","").strip()
         if value and not registry.logodev.valid_key(value):
@@ -517,7 +542,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     write(db, session, form, owner, context)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync"):
+                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios")
@@ -544,7 +569,7 @@ async def index(request: Request, page: str = "patrimoine"):
             for position in rows:
                 if position.get("at"):
                     age = datetime.now(UTC) - datetime.fromisoformat(position["at"])
-                    position["stale"] = age.total_seconds() > 3600
+                    position["stale"] = age.total_seconds() > (4*86400 if position.get("source","").startswith("EODHD") else 3600)
             opened = [p for p in rows if p["quantity"] != 0]
             total = (
                 sum(p["value"] for p in opened)
@@ -601,9 +626,12 @@ async def index(request: Request, page: str = "patrimoine"):
                 if book["kind"] in CASH_KINDS:
                     value = Decimal(balance["amount"]) if balance else None
                 groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
+            context.update(savings= savings_summary(groups), eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
+                context["eod_configured"] = bool(registry.setting(db,"eod_key"))
+                context["eod_enabled"] = registry.setting(db,"eod_enabled")=="1"
                 context["logo_configured"] = bool(registry.setting(db,"logo_key"))
                 context["figi_configured"] = bool(registry.setting(db,"figi_key"))
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))

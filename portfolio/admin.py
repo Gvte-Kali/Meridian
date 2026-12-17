@@ -87,6 +87,8 @@ def initialize():
         db.execute("CREATE TABLE IF NOT EXISTS logo_attempt(isin TEXT PRIMARY KEY, updated TEXT NOT NULL, status TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS logo_credit(isin TEXT PRIMARY KEY, author TEXT NOT NULL, license_url TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS previous_close(isin TEXT PRIMARY KEY, price TEXT NOT NULL, session TEXT NOT NULL, source TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS eod_listing(isin TEXT PRIMARY KEY, symbol TEXT NOT NULL, exchange TEXT NOT NULL, mic TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS daily_close(isin TEXT PRIMARY KEY, price TEXT NOT NULL, session TEXT NOT NULL, fetched TEXT NOT NULL, symbol TEXT NOT NULL, mic TEXT NOT NULL)")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
         # Existing installations retain their password and receive a predictable login.

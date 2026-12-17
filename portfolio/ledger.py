@@ -97,6 +97,8 @@ def positions(db, owner):
     quotes = {q["isin"]: q for q in db.execute("SELECT * FROM quote")}
     sources = {q["isin"]: q for q in db.execute("SELECT * FROM quote_source")}
     closes = {r["isin"]:r for r in db.execute("SELECT * FROM previous_close")}
+    daily = {r["isin"]:r for r in db.execute("SELECT * FROM daily_close")}
+    daily_enabled = db.execute("SELECT 1 FROM config WHERE key='eod_enabled' AND value='1'").fetchone() is not None
     for row in rows.values():
         if row.get("buy_units"):
             row["acquisition_average"] = row["buy_notional"] / row["buy_units"]
@@ -109,6 +111,9 @@ def positions(db, owner):
             row["name"] = info["name"]
             row["ticker"] = info["ticker"]
             row["logo"] = info["logo"]
+        if row["isin"] in daily:
+            close = daily[row["isin"]]
+            row.update(previous_close=D(close["price"]),close_session=close["session"],close_source="EODHD",close_fetched=close["fetched"],close_mic=close["mic"])
         qty = row["quantity"]
         if row["cost"] is None:
             row["quantity"] = None
@@ -116,7 +121,11 @@ def positions(db, owner):
         if qty:
             row["average"] = row["cost"] / qty
             quote = quotes.get(row["isin"])
-            if quote:
+            if daily_enabled and row["isin"] in daily:
+                close = daily[row["isin"]]
+                value = D(close["price"])*qty
+                row.update(price=D(close["price"]),at=close["fetched"],source="EODHD · clôture",value=value,gain=value-row["cost"])
+            elif quote and not daily_enabled:
                 value = D(quote["price"]) * qty
                 row.update(
                     price=D(quote["price"]),
@@ -164,9 +173,10 @@ def simulate(row, form):
     goal = number(form["goal"], True)
     if form["unit"] == "%":
         goal *= basis / 100
-    result = prices(goal)
+    margin = number(form.get("margin","0"), True)
+    result = prices(goal+margin)
     targets = [
-        (p, prices(basis * p / 100).target)
+        (p, prices(basis * p / 100 + margin).target)
         for p in (0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100)
     ]
     gross = row["price"] * sold if "price" in row else None
@@ -178,7 +188,7 @@ def simulate(row, form):
     tax_rate = D(".314") if envelope == "CTO" else D(0)
     tax = max(D(0),gross_profit) * tax_rate
     return {
-        "basis":basis, "goal":goal, "target_gross":target_gross, "gross_profit":gross_profit,
+        "basis":basis, "goal":goal, "margin":margin, "target_gross":target_gross, "gross_profit":gross_profit,
         "tax":tax, "tax_rate":tax_rate*100, "net_profit":gross_profit-tax, "envelope":envelope,
         "net_return":(gross_profit-tax)/basis*100 if basis else None,
         "result": result,
