@@ -125,3 +125,8 @@ Recette ergonomie — non exécutée
 [ ] Fuseau du navigateur : imports, journaux et horloge ; UTC et planification inchangés.
 [ ] Projection : mise en page, mobile, saisie et résultats inchangés.
 [ ] Libellés Paramètres et Livret A sans doublon.
+
+Recette clés API — non exécutée
+[ ] Enregistrer OpenFIGI indépendamment de Twelve Data et vérifier la persistance.
+[ ] Enregistrer Twelve Data sans activer les cours ; vérifier que OpenFIGI reste inchangé.
+[ ] Champs vides, suppression explicite et absence de clés dans les réponses HTML.

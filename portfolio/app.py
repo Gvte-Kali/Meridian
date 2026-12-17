@@ -179,8 +179,9 @@ def write(db, session, form, owner, context):
     name = form.get("name", "").strip()
     if action in ("profile", "rename", "book", "holding") and not 1 <= len(name) <= 80:
         raise ValueError("Nom obligatoire, 80 caractères maximum.")
-    if action == "provider_config":
-        for key in ("figi_key", "prices_key"):
+    if action in ("provider_config", "figi_config", "prices_config"):
+        keys = ("figi_key",) if action == "figi_config" else ("prices_key",) if action == "prices_config" else ("figi_key", "prices_key")
+        for key in keys:
             value = form.get(key, "").strip()
             if value and (len(value) > 256 or not value.isascii() or any(c.isspace() for c in value)):
                 raise ValueError("Clé API invalide.")
@@ -188,14 +189,15 @@ def write(db, session, form, owner, context):
                 registry.put(db, key, "")
             elif value:
                 registry.put(db, key, value)
-        enabled = form.get("prices_enabled") == "yes"
-        if enabled and not registry.setting(db, "prices_key"):
-            raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
-        registry.put(db, "prices_enabled", "1" if enabled else "0")
-        hour=form.get("prices_hour",registry.setting(db,"prices_hour","07:00"))
-        if not registry.eod.valid_hour(hour):
-            raise ValueError("Heure Twelve Data invalide.")
-        registry.put(db,"prices_hour",hour)
+        if action != "figi_config":
+            enabled = form.get("prices_enabled") == "yes"
+            if enabled and not registry.setting(db, "prices_key"):
+                raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
+            registry.put(db, "prices_enabled", "1" if enabled else "0")
+            hour=form.get("prices_hour",registry.setting(db,"prices_hour","07:00"))
+            if not registry.eod.valid_hour(hour):
+                raise ValueError("Heure Twelve Data invalide.")
+            registry.put(db,"prices_hour",hour)
     elif action == "eod_config":
         value = form.get("eod_key","").strip()
         if value and (len(value)>256 or not value.isascii() or any(c.isspace() for c in value)):
@@ -591,7 +593,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     write(db, session, form, owner, context)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
+                if form.get("action") in ("reference_sync", "provider_config", "figi_config", "prices_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios", "plan_result")
