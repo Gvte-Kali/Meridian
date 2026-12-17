@@ -147,12 +147,34 @@ def hypothetical(form):
     return row
 
 
+def sale_quantity(held, value, unit="titles"):
+    """Percentages refer to units held, not value or profit."""
+    if held is None or held <= 0:
+        raise ValueError("Quantité détenue indisponible.")
+    if unit not in ("titles", "percent"):
+        raise ValueError("Unité de quantité invalide.")
+    if not value:
+        return held
+    amount = number(value)
+    if unit == "percent":
+        if amount > 100:
+            raise ValueError("Pourcentage de titres : maximum 100 %.")
+        from decimal import ROUND_DOWN
+        # Keep at most ten fractional digits, never oversell.
+        sold = held if amount == 100 else (held * amount / 100).quantize(D("0.0000000001"), rounding=ROUND_DOWN)
+    else:
+        sold = amount
+    if not 0 < sold <= held:
+        raise ValueError("Quantité à vendre nulle ou supérieure à la position.")
+    return sold
+
+
 def simulate(row, form):
     held = row["quantity"]
-    sold = number(form["sold"]) if form.get("sold") else held
     cost = row["cost"]
     if not held or not cost:
         raise ValueError("Historique insuffisant.")
+    sold = sale_quantity(held, form.get("sold"), form.get("sold_unit","titles"))
     fee = number(form["fee"], True)
     rate = number(form["rate"], True) / 100
     envelope = row.get("kind", form.get("envelope"))
@@ -196,7 +218,7 @@ def simulate(row, form):
         "gain": gain,
         "sale_fee": sale_fee,
         "target_fee": min(fee, result.target * sold * D(".005")) if envelope == "PEA" else fee + result.target * sold * rate,
-        "sold": sold,
+        "sold": sold, "held":held, "sold_pct":sold/held*100, "remaining":held-sold,
         "recover": prices(cost - basis).target,
     }
 

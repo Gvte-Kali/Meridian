@@ -48,3 +48,22 @@ for(const group of document.querySelectorAll('[data-goal]')){
   const update=()=>{box.hidden=unit.value!=='%';const value=Number(goal.value.replace(',','.'));if(Number.isFinite(value))range.value=Math.max(0,Math.min(100,value));};
   unit.addEventListener('change',update);goal.addEventListener('input',update);range.addEventListener('input',()=>{goal.value=range.value;});update();
 }
+
+for(const group of document.querySelectorAll('[data-sale-quantity]')){
+  const form=group.closest('form'),heldInput=form.querySelector('[name=hyp_units]');
+  const unit=group.querySelector('select'),sold=group.querySelector('[name=sold]'),range=group.querySelector('[type=range]'),presets=group.querySelector('[data-sale-presets]'),preview=group.querySelector('[data-sale-preview]');
+  const num=v=>Number(String(v).trim().replace(',','.'));
+  const fmt=v=>v.toLocaleString('fr-FR',{maximumFractionDigits:10});
+  const update=()=>{
+    const held=num(heldInput?heldInput.value:group.dataset.held),value=sold.value.trim()===''?(unit.value==='percent'?100:held):num(sold.value);
+    const pct=unit.value==='percent',qty=pct?held*value/100:value;
+    presets.hidden=!pct;
+    if(pct&&Number.isFinite(value))range.value=Math.max(1,Math.min(100,value));
+    preview.textContent=!(held>0)?'Renseignez la quantité achetée.':!Number.isFinite(qty)||qty<=0||qty>held?'Quantité invalide : choisissez entre 0 et la totalité détenue.':fmt(qty)+' titre(s) à vendre · '+fmt(held-qty)+' restant(s) (estimation)';
+  };
+  unit.addEventListener('change',()=>{sold.value=unit.value==='percent'?'100':(heldInput?heldInput.value:group.dataset.held);update();});
+  sold.addEventListener('input',update);heldInput?.addEventListener('input',update);
+  range.addEventListener('input',()=>{sold.value=range.value;update();});
+  for(const button of group.querySelectorAll('[data-pct]'))button.addEventListener('click',()=>{sold.value=button.dataset.pct;update();});
+  update();
+}
