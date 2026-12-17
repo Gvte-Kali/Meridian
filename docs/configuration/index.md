@@ -33,3 +33,5 @@ Les clés restent côté serveur dans la base active, en clair comme les autres 
 OpenFIGI ne fournit pas de logos. Leur récupération automatique et les licences des images restent à traiter.
 
 Le référentiel recherche automatiquement les instruments inconnus au démarrage et après import, puis réactualise les entrées de plus de 30 jours. Les échecs sont espacés d'au moins 15 minutes en mode automatique. Les cotations de prix restent à confirmer ; le ticker affiché n'est pas une validation de place.
+
+Un ISIN peut renvoyer de nombreuses cotations OpenFIGI. Meridian rapproche les libellés lorsque la classe de titre est commune, et ne déduit pas la place de cotation du seul ticker. Le cache est retraité au démarrage sans requête supplémentaire. Les filtres EUR/MIC de l'API peuvent servir à une future sélection de cotation vérifiée.

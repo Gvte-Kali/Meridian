@@ -69,17 +69,42 @@ def mapping(codes, key):
 
 
 def display_identity(candidates):
-    """Only choose an unambiguous name and a display ticker, not a quote venue."""
+    """Display label from exact ISIN matches, never a confirmed price listing."""
     names = {c["name"].strip() for c in candidates if c["name"].strip()}
-    if len({n.casefold() for n in names}) != 1:
+    if not names:
         return "", ""
-    name = sorted(names)[0]
+    classes = {c.get("shareClassFIGI") for c in candidates if c.get("shareClassFIGI")}
+    if len({n.casefold() for n in names}) != 1 and len(classes) != 1:
+        return "", ""
+    # Count distinct composite listings, not hundreds of venue aliases.
+    from collections import Counter
+    votes = Counter()
+    for name, composite in {(c["name"].strip(), c.get("compositeFIGI") or c.get("figi") or "") for c in candidates if c["name"].strip()}:
+        votes[name] += 1
+    name = sorted(votes, key=lambda n: (-votes[n], n.casefold(), n))[0]
     tickers = {c["ticker"] for c in candidates if c["ticker"]}
-    # A ticker equal to the first word of the instrument name is a display
-    # hint only; never use it to configure a price feed automatically.
     first = name.split()[0].upper()
-    ticker = next(iter(tickers)) if len(tickers) == 1 else first if first in tickers else ""
+    if len(tickers) == 1:
+        ticker = next(iter(tickers))
+    elif first in tickers:
+        ticker = first
+    else:
+        ticker = ""
     return name, ticker
+
+
+def apply_identity(db, code, candidates):
+    name, ticker = display_identity(candidates)
+    if name:
+        db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code,name,ticker))
+        db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (name,code))
+        if ticker:
+            db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''", (ticker,code))
+
+
+def repair_cached_identities(db):
+    for row in db.execute("SELECT isin,candidates FROM reference_cache").fetchall():
+        apply_identity(db, row["isin"], json.loads(row["candidates"]))
 
 
 def due_codes(db, force=False):
@@ -105,10 +130,16 @@ def sync_reference():
         db.execute("BEGIN IMMEDIATE")
         key = setting(db, "figi_key")
         force = setting(db, "reference_pending") == "all"
+        repair_cached_identities(db)
         pending = due_codes(db, force)
         put(db, "reference_pending", "")
         put(db, "reference_last_attempt", stamp())
         put(db, "reference_status", f"Synchronisation : 0/{len(pending)}")
+    if not pending:
+        with closing(connect()) as db, db:
+            put(db, "reference_status", "Référentiel à jour — identités locales recalculées ; aucune requête nécessaire.")
+        LOG.info("OpenFIGI: cache à jour, aucune requête nécessaire")
+        return
     LOG.info("OpenFIGI: synchronisation de %d instruments", len(pending))
     done = found = missing = failed = 0
     # Small batches limit response size, including instruments with many listings.
@@ -147,12 +178,7 @@ def sync_reference():
                                (code, json.dumps(candidates, ensure_ascii=False), stamp()))
                 if candidates:
                     found += 1
-                    name, ticker = display_identity(candidates)
-                    if name:
-                        db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code,name,ticker))
-                        db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (name,code))
-                        if ticker:
-                            db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''", (ticker,code))
+                    apply_identity(db, code, candidates)
                 else:
                     missing += 1
                 done += 1
@@ -228,6 +254,11 @@ def sync_quotes():
 
 
 def worker():
+    try:
+        with closing(connect()) as db, db:
+            repair_cached_identities(db)
+    except Exception as exc:
+        LOG.warning("OpenFIGI: réparation du cache (%s)", type(exc).__name__)
     while not STOP.is_set():
         try:
             with closing(connect()) as db:
