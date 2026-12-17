@@ -179,9 +179,12 @@ meridian stop
 meridian restart
 meridian status
 meridian code
+meridian update
 ```
 
 Ces commandes ciblent uniquement le service app du projet Meridian et utilisent sudo. Elles ne suppriment aucun volume et ne reconstruisent pas l'image. Le démarrage suppose que le conteneur a déjà été créé par l'installation. Tailscale Serve reste configuré lors d'un arrêt de Meridian.
+
+La commande `meridian update` récupère les modifications sur main, reconstruit le conteneur, actualise le CLI et affiche son état. Elle conserve le volume et ne modifie pas Tailscale. Effectuer une sauvegarde avant une mise à jour importante.
 
 Consulter le [README du dépôt](https://github.com/Gvte-Kali/Meridian/blob/main/README.md) pour les sauvegardes, mises à jour et limitations actuelles. Ne jamais supprimer le volume de données lors d'une mise à jour.
 

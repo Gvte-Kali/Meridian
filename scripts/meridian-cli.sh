@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|uninstall}"
+  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|update|uninstall}"
 }
 if [[ $# -ne 1 ]]; then
   usage >&2
@@ -20,6 +20,26 @@ case "$1" in
     sudo -k
     printf '\n%s\n\n' "Code confidentiel d'initialisation — ne pas partager."
     sudo docker compose -p meridian-lite exec -T app python -m portfolio.admin setup
+    ;;
+  update)
+    [[ $EUID -ne 0 ]] || { echo "Lancez meridian update sans sudo." >&2; exit 1; }
+    cd /opt/meridian-lite
+    [[ "$(git remote get-url origin)" == https://github.com/Gvte-Kali/Meridian.git ]] || { echo "Dépôt Meridian non reconnu." >&2; exit 1; }
+    [[ "$(git branch --show-current)" == main ]] || { echo "La branche main est requise." >&2; exit 1; }
+    [[ -z "$(git status --porcelain --untracked-files=no)" ]] || { echo "Modifications locales : mise à jour annulée." >&2; exit 1; }
+    if [[ -L /usr/local/bin/meridian ]] || ! grep -Fxq '# Meridian CLI managed v1' /usr/local/bin/meridian; then
+      echo "Exécutable CLI non reconnu ; mise à jour annulée." >&2
+      exit 1
+    fi
+    printf '\n[1/4] Récupération des mises à jour\n'
+    git pull --ff-only
+    printf '\n[2/4] Reconstruction de Meridian (volume conservé)\n'
+    sudo bash install.sh --no-setup-display
+    printf '\n[3/4] Actualisation de la commande CLI\n'
+    sudo install -m 0755 -o root -g root scripts/meridian-cli.sh /usr/local/bin/meridian.new
+    sudo mv -T /usr/local/bin/meridian.new /usr/local/bin/meridian
+    printf '\n[4/4] État du conteneur\n'
+    exec /usr/local/bin/meridian status
     ;;
   uninstall)
     [[ -f /opt/meridian-lite/scripts/uninstall-linux.sh ]] || {

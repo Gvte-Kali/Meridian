@@ -22,3 +22,5 @@ Les phases sont regroupées pour la recette demandée. La validation humaine et 
 Évolution : CTO/PEA/Livret A par profil, compte courant optionnel, solde manuel, simulateur libre et ordres séparés. Recette et tests à effectuer ; les flux bancaires CSV ne certifient pas un solde.
 
 GUI : navigation secondaire, tableaux filtrables, simulation par enveloppe, métadonnées locales. À faire : fournisseur fiable de noms/tickers/logos par ISIN et place ; backfill automatique des anciens imports ; test navigateur et Pi. Frais PEA à confirmer sur grille spécifique au courtier.
+
+Référentiel instruments : étudier OpenFIGI pour la correspondance ISIN/place/ticker, sources émetteurs pour les noms et logos autorisés, cache SQLite local et synchronisation explicite. Aucun fournisseur retenu ni quota validé à ce stade.

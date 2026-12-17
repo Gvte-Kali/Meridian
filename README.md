@@ -40,6 +40,8 @@ Le port peut être configuré avec `MERIDIAN_PORT=8091` dans un fichier .env loc
 
 ## Sauvegarde et mise à jour
 
+Sur Linux, après sauvegarde, lancer `meridian update` sans sudo. Git reste exécuté avec le compte utilisateur et les opérations Docker utilisent sudo. La commande refuse les modifications suivies non validées et conserve le volume.
+
 Depuis /opt/meridian-lite sur le Pi (utiliser sudo pour les commandes Docker et pour bash install.sh si nécessaire), saisir deux fois une phrase distincte de 16 caractères minimum. Copier l’archive hors du Pi et conserver la phrase séparément.
 
 ```bash
