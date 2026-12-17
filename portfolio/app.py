@@ -31,7 +31,7 @@ from .ledger import (
     valid_isin,
 )
 from .sheets import synchronize
-from .trade import instrument_names, parse, transfer_hints
+from .trade import CASH_CLASSES, instrument_names, parse, transfer_hints
 from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
@@ -379,11 +379,20 @@ def write(db, session, form, owner, context):
         db.execute("INSERT OR REPLACE INTO instrument VALUES (?,?,?,?)", (code, name, ticker, logo))
     elif action == "preview":
         data = form["file"].file.read().decode("utf-8-sig")
-        parsed, issues = parse(data, valid_isin)
+        db.execute("CREATE TABLE IF NOT EXISTS import_rule(owner INTEGER, kind TEXT, classification TEXT, PRIMARY KEY(owner,kind))")
+        rules = dict(db.execute("SELECT kind,classification FROM import_rule WHERE owner=?", (owner,)))
+        supplied = {key[5:]: value for key, value in form.items() if key.startswith("rule_") and value in CASH_CLASSES}
+        parsed, issues = parse(data, valid_isin, rules | supplied)
+        if issues and all("type" in issue for issue in issues):
+            context.update(import_issues=issues, import_classes=CASH_CLASSES)
+            return
         if issues or not parsed or any(e["currency"] != "EUR" for e in parsed):
             raise ValueError(
                 "CSV refusé. Vérifiez le format et la devise EUR. " + str(issues[:3])
             )
+        for kind, classification in supplied.items():
+            if any(e["type"] == kind and e["classification"] == classification for e in parsed):
+                db.execute("INSERT OR REPLACE INTO import_rule VALUES (?,?,?)", (owner, kind, classification))
         mapping = {}
         for kind in {e["account_type"] for e in parsed}:
             book = int(form[kind])
@@ -638,7 +647,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if form.get("action") in ("reference_sync", "provider_config", "figi_config", "prices_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios", "plan_result")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues")
                 ):
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
