@@ -46,6 +46,14 @@ TYPES = {
     "TRANSFER_INSTANT_OUTBOUND": ("CASH", "transfer"),
     "CARD_ORDERING_FEE": ("CASH", "spending"),
     "CARD_TRANSACTION": ("CASH", "spending"),
+    "CUSTOMER_INBOUND": ("CASH", "funding"),
+    "TRANSFER_DIRECT_DEBIT_INBOUND": ("CASH", "transfer"),
+    "DIVIDEND": ("CASH", "income"),
+    "DISTRIBUTION": ("CASH", "income"),
+    "INTEREST_PAYMENT": ("CASH", "income"),
+    "BENEFITS_SAVEBACK": ("CASH", "reward"),
+    "CARD_TRANSACTION_INTERNATIONAL": ("CASH", "spending"),
+    "TAX_OPTIMIZATION": ("CASH", "tax"),
 }
 NUMERIC = ("shares", "price", "amount", "fee", "tax", "original_amount", "fx_rate")
 STAMP = re.compile(
@@ -67,7 +75,10 @@ def decimal_field(value):
     return canonical.rstrip("0").rstrip(".") if "." in canonical else canonical
 
 
-def parse(source, validate_isin):
+CASH_CLASSES = ("funding", "transfer", "spending", "reward", "income", "tax", "other")
+
+
+def parse(source, validate_isin, rules=None):
     stream = StringIO(source.lstrip("\ufeff"), newline="")
     reader = csv.reader(stream, strict=True)
     headers = tuple(next(reader, []))
@@ -82,22 +93,29 @@ def parse(source, validate_isin):
             if len(row) != len(HEADERS):
                 raise ValueError("Nombre de colonnes invalide")
             item = dict(zip(headers, row))
-            event = parse_event(item, validate_isin)
+            event = parse_event(item, validate_isin, rules)
             previous = events.setdefault(event["transaction_id"], event)
             if previous != event:
                 raise ValueError("UUID en conflit dans le fichier")
         except ValueError as exc:
-            issues.append({"line": line, "reason": str(exc)})
+            issue = {"line": line, "reason": str(exc)}
+            if len(row) == len(HEADERS) and item["type"] not in TYPES and item["category"] == "CASH" and not item["shares"] and not item["price"]:
+                issue.update(type=item["type"], date=item["date"], amount=item["amount"])
+            issues.append(issue)
     return sorted(
         events.values(), key=lambda event: (event["datetime"], event["transaction_id"])
     ), issues
 
 
-def parse_event(item, validate_isin):
+def parse_event(item, validate_isin, rules=None):
     kind = item["type"]
     if kind not in TYPES:
-        raise ValueError(f"Type de transaction inconnu : {kind[:80]} (revue nécessaire)")
-    category, classification = TYPES[kind]
+        classification = (rules or {}).get(kind)
+        if item["category"] != "CASH" or classification not in CASH_CLASSES or item["shares"] or item["price"]:
+            raise ValueError(f"Type de transaction inconnu : {kind[:80]} (revue nécessaire)")
+        category = "CASH"
+    else:
+        category, classification = TYPES[kind]
     if item["category"] != category or item["account_type"] not in ("PEA", "DEFAULT"):
         raise ValueError("Catégorie ou type de compte non reconnu")
     if item["asset_class"] not in ("STOCK", "FUND", ""):
