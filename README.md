@@ -10,7 +10,6 @@ Le dépôt est public. Depuis le compte utilisateur habituel, sans sudo :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/install-linux.sh -o /tmp/meridian-install-linux.sh
-less /tmp/meridian-install-linux.sh
 bash /tmp/meridian-install-linux.sh
 ```
 
