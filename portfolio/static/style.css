@@ -178,3 +178,13 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
 .header-controls .header-theme,.header-controls .header-logout{display:none}
 .profile-popover{position:static;width:min(280px,calc(100vw - 48px));margin-top:8px;box-shadow:none}
 }
+
+@media (max-width:800px), (pointer:coarse) and (max-height:540px) and (max-width:1100px){
+  .header-controls > .profile-picker{display:none}
+  .mobile-tools .mobile-profile-picker{width:100%;margin:0}
+  .mobile-tools .mobile-profile-picker > summary{justify-content:space-between;background:#1e293b;border:1px solid #475569;color:#fff;padding:10px 14px}
+  .mobile-tools .mobile-profile-picker > summary::before{content:none}
+  .mobile-tools .mobile-profile-picker .profile-popover{width:100%;background:#1e293b;color:#fff;border-color:#475569}
+  .mobile-tools .mobile-profile-picker small,.mobile-tools .mobile-profile-picker label{color:#cbd5e1}
+  .mobile-tools .mobile-profile-picker form{display:grid;gap:8px;margin-top:8px}
+}
