@@ -70,7 +70,8 @@ def decimal_field(value):
 def parse(source, validate_isin):
     stream = StringIO(source.lstrip("\ufeff"), newline="")
     reader = csv.reader(stream, strict=True)
-    if tuple(next(reader, [])) != HEADERS:
+    headers = tuple(next(reader, []))
+    if len(headers) != len(HEADERS) or set(headers) != set(HEADERS):
         raise ValueError("En-têtes Trade Republic FR non reconnus.")
     events = {}
     issues = []
@@ -80,7 +81,7 @@ def parse(source, validate_isin):
         try:
             if len(row) != len(HEADERS):
                 raise ValueError("Nombre de colonnes invalide")
-            item = dict(zip(HEADERS, row))
+            item = dict(zip(headers, row))
             event = parse_event(item, validate_isin)
             previous = events.setdefault(event["transaction_id"], event)
             if previous != event:
@@ -95,7 +96,7 @@ def parse(source, validate_isin):
 def parse_event(item, validate_isin):
     kind = item["type"]
     if kind not in TYPES:
-        raise ValueError("Type de transaction inconnu : revue nécessaire")
+        raise ValueError(f"Type de transaction inconnu : {kind[:80]} (revue nécessaire)")
     category, classification = TYPES[kind]
     if item["category"] != category or item["account_type"] not in ("PEA", "DEFAULT"):
         raise ValueError("Catégorie ou type de compte non reconnu")
@@ -328,11 +329,11 @@ def instrument_names(source, validate_isin):
 def transfer_hints(source):
     """Store only a normalized explicit Livret A marker, never bank identifiers."""
     result={}
-    for item in csv.DictReader(StringIO(source.lstrip("\\ufeff"),newline="")):
+    for item in csv.DictReader(StringIO(source.lstrip("\ufeff"),newline="")):
         if item.get("type") not in ("TRANSFER_OUT","TRANSFER_IN","TRANSFER_INSTANT_OUTBOUND","TRANSFER_INSTANT_INBOUND"):
             continue
         text=" ".join(item.get(k,"") or "" for k in ("description","counterparty_name","payment_reference"))
-        if re.search(r"\\blivret[ \\-]+a\\b",text,re.I):
+        if re.search(r"\blivret[ -]+a\b",text,re.I):
             try:
                 result[str(UUID(item["transaction_id"]))]="Livret A mentionné dans le CSV"
             except (ValueError,KeyError):
