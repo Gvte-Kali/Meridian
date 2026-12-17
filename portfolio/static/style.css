@@ -142,3 +142,13 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
 .csv-note{margin-bottom:0}
 @media(max-width:700px){.csv-counts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.csv-accounts{grid-template-columns:minmax(0,1fr)}.csv-breakdown{padding:12px}.csv-account h3{padding:10px 12px}.csv-categories,.csv-totals{padding-inline:12px}.csv-account dd{font-size:14px}}
 @media(max-width:360px){.csv-account dt{font-size:13px}.csv-categories>div,.csv-totals>div{gap:6px;grid-template-columns:minmax(0,1fr) minmax(0,auto)}}
+
+/* Simulation position overview */
+.sim-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+.sim-metric{min-width:0;padding:14px;background:var(--bg);border:1px solid var(--line);border-top:4px solid #9469bc;border-radius:12px}
+.sim-metric.sim-cost{border-top-color:#e9a23b}.sim-metric.sim-quote{border-top-color:#4c91d9}
+.sim-metric small{display:block;color:var(--sub);line-height:1.45}
+.sim-metric b{display:block;font-size:clamp(20px,3vw,28px);font-variant-numeric:tabular-nums;margin:5px 0;overflow-wrap:anywhere}
+.sim-focus .simulation-advanced{border-left:3px solid #9469bc}
+@media(max-width:600px){.sim-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.sim-metric{padding:10px}.sim-quote{grid-column:1/-1}}
+@media(max-width:340px){.sim-metrics{grid-template-columns:minmax(0,1fr)}}
