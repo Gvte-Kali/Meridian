@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=profile-theme-1">
-<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-actions-1"></script></head>
+<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-profile-2">
+<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-profile-2"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
@@ -18,7 +18,7 @@
 <aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>{{ navigation() }}
 <div class="mobile-tools">
   <details class="mobile-actions"><summary>Actions</summary>
-    <nav aria-label="Actions rapides"><a href="">↻ Recharger</a><form method="post">{{ token('display') }}<input type="hidden" name="theme" value="{{ 'light' if display.theme=='dark' else 'dark' }}"><input type="hidden" name="clock" value="{{ display.clock }}"><button class="mobile-theme">{{ '☀ Thème clair' if display.theme=='dark' else '☾ Thème sombre' }}</button></form><form method="post">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></nav>
+    <nav aria-label="Actions rapides"><details class="profile-picker mobile-profile-picker"><summary>Profils</summary><div class="profile-popover"><small>Profil actif : {{ active.name }}</small><form method="post">{{ token('switch') }}<label>Choisir un profil<select name="profile" required>{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><button>Valider</button></form></div></details><a href="">↻ Recharger</a><form method="post">{{ token('display') }}<input type="hidden" name="theme" value="{{ 'light' if display.theme=='dark' else 'dark' }}"><input type="hidden" name="clock" value="{{ display.clock }}"><button class="mobile-theme">{{ '☀ Thème clair' if display.theme=='dark' else '☾ Thème sombre' }}</button></form><form method="post">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></nav>
   </details>
   <details><summary>Menu</summary>{{ navigation() }}</details>
 </div></aside>
