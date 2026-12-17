@@ -77,3 +77,5 @@ Validation humaine 17/12/2026 : appel OpenFIGI sans clé depuis le Pi et depuis 
 Recette utilisateur : 10 ISIN avec correspondances en cache ; aucun cours configuré. Le message 0 instruments correspond à une synchronisation sans nouvelle requête. [ ] Vérifier recalcul des identités du cache au démarrage, conservation des libellés manuels et affichage sans confusion entre correspondances et cotation confirmée.
 
 [ ] Réimport identique enrichissant les noms sans doublons ; suppression des lots limitée au profil actif ; logos PNG/WebP persistants et accessibles uniquement après connexion.
+
+[ ] Résolution EUR : filtre ISIN/MIC/devise, ticker unique, aucune configuration de cours arbitraire ; cache et logo Commons avec licence, conservation des logos manuels ; recette Pi.

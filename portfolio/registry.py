@@ -13,6 +13,7 @@ from urllib.request import Request, urlopen
 
 from .admin import connect
 from .ledger import events, valid_isin
+from . import enrichment
 
 LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
@@ -288,6 +289,54 @@ def sync_quotes():
         put(db, "prices_status", f"{success} cours reçus, {failed} échec(s) — {stamp()}. Derniers cours conservés.")
 
 
+def enrich_local():
+    with closing(connect()) as db, db:
+        key = setting(db,"figi_key")
+        force = setting(db,"enrichment_pending") == "all"
+        put(db,"enrichment_pending","")
+        cutoff = (datetime.now(UTC)-timedelta(days=30)).isoformat()
+        attempts = {r[0] for r in db.execute("SELECT isin FROM enrichment_attempt WHERE updated>=?",(cutoff,))}
+        codes = [c for c in known_codes(db) if force or c not in attempts]
+        put(db,"enrichment_last_attempt",stamp())
+        put(db,"enrichment_status",f"Résolution EUR : {len(codes)} instrument(s)")
+    for start in range(0,len(codes),5):
+        if STOP.is_set():
+            return
+        batch = codes[start:start+5]
+        resolved = enrichment.resolve_batch(batch,key,request_json)
+        for code in batch:
+            if STOP.is_set():
+                return
+            with closing(connect()) as db, db:
+                if code in resolved:
+                    ticker,mic,name = resolved[code]
+                    db.execute("INSERT OR REPLACE INTO eur_reference VALUES (?,?,?,?,?)",(code,ticker,mic,name,stamp()))
+                    db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)",(code,name,ticker))
+                    db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''",(ticker,code))
+                    db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin",(name,code))
+                has_logo = db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone()
+            if not has_logo:
+                try:
+                    logo = enrichment.commons_logo(code,request_json)
+                    if logo:
+                        raw,media,license,source = logo
+                        with closing(connect()) as db, db:
+                            if not db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone():
+                                db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)",(code,code))
+                                db.execute("INSERT INTO instrument_logo VALUES (?,?,?)",(code,raw,media))
+                                db.execute("INSERT OR REPLACE INTO logo_provenance VALUES (?,?,?)",(code,license,source))
+                                db.execute("UPDATE instrument SET logo=? WHERE isin=?",("/logos/"+code,code))
+                except Exception as exc:
+                    LOG.warning("Commons: %s",type(exc).__name__)
+                if STOP.wait(3.1):
+                    return
+            with closing(connect()) as db, db:
+                db.execute("INSERT OR REPLACE INTO enrichment_attempt VALUES (?,?)",(code,stamp()))
+                put(db,"enrichment_status",f"Résolution EUR : {start+batch.index(code)+1}/{len(codes)}")
+    with closing(connect()) as db, db:
+        put(db,"enrichment_status",f"Terminé : {len(codes)} instrument(s) traité(s).")
+
+
 def worker():
     try:
         with closing(connect()) as db, db:
@@ -301,6 +350,9 @@ def worker():
                 ref_last = setting(db, "reference_last_attempt")
                 due = bool(due_codes(db))
                 retry_ready = not ref_last or datetime.fromisoformat(ref_last) <= datetime.now(UTC) - timedelta(minutes=15)
+                enrichment_pending = setting(db,"enrichment_pending")
+                enrichment_last = setting(db,"enrichment_last_attempt")
+                enrichment_due = not enrichment_last or datetime.fromisoformat(enrichment_last) <= datetime.now(UTC)-timedelta(minutes=30)
                 prices = setting(db, "prices_pending")
                 last = setting(db, "prices_last_attempt")
                 enabled = setting(db, "prices_enabled") == "1"
@@ -313,6 +365,13 @@ def worker():
                     with closing(connect()) as db, db:
                         put(db, "reference_status", "Synchronisation interrompue : " + message)
                         put(db, "reference_last_attempt", stamp())
+            if enrichment_pending or enrichment_due:
+                try:
+                    enrich_local()
+                except Exception as exc:
+                    LOG.warning("Résolution EUR: %s",type(exc).__name__)
+                    with closing(connect()) as db, db:
+                        put(db,"enrichment_status","Résolution interrompue ; réessai ultérieur.")
             if prices or (enabled and (not last or datetime.fromisoformat(last) <= datetime.now(UTC) - timedelta(hours=1))):
                 try:
                     sync_quotes()

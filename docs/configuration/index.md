@@ -38,3 +38,6 @@ Un ISIN peut renvoyer de nombreuses cotations OpenFIGI. Meridian rapproche les l
 
 ### Identités Trade Republic et logos
 Réimporter le CSV puis valider même si aucune nouvelle transaction n'est détectée : les noms fournis par le courtier enrichissent le référentiel sans changer les UUID. Dans Instruments, importer un logo PNG ou WebP (512 Kio maximum) dont vous disposez légalement. Il est conservé dans SQLite et servi localement. Aucun téléchargement automatique de logos à ce stade. Dans Transactions et imports, Réinitialiser les imports supprime uniquement les lots du profil actif après confirmation SUPPRIMER ; sauvegarder avant cette opération.
+
+## Résolution EUR et logos automatiques
+Meridian recherche les ISIN exacts sur Xetra, Euronext et d'autres places EUR de référence, sans clé obligatoire. Une référence OpenFIGI n'est pas une cotation de cours vérifiée chez Twelve Data. Les logos sont cherchés par ISIN exact dans Wikidata et mis en cache si Commons fournit un PNG/WebP de domaine public ou CC0. Les logos manuels restent prioritaires. Yahoo Finance n'est pas activé : ses conditions exigent une permission préalable pour la collecte automatisée. Le cours horaire Twelve Data reste facultatif avec clé et le cours manuel reste disponible.

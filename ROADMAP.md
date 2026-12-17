@@ -26,3 +26,5 @@ GUI : navigation secondaire, tableaux filtrables, simulation par enveloppe, mét
 Référentiel instruments : étudier OpenFIGI pour la correspondance ISIN/place/ticker, sources émetteurs pour les noms et logos autorisés, cache SQLite local et synchronisation explicite. Aucun fournisseur retenu ni quota validé à ce stade.
 
 IR01/IR02 : cache OpenFIGI v3, choix des correspondances et configuration GUI implémentés. Cours horaires : connecteur Twelve Data expérimental sur cotation EUR confirmée, clé distincte ; couverture/licence et recette à valider. Logos automatiques non implémentés.
+
+Résolution EUR OpenFIGI et logos Commons exact ISIN/CC0 ou domaine public : implémentation initiale à tester. Yahoo automatique non retenu sans permission préalable ; cours sans clé non résolus.

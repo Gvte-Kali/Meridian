@@ -178,6 +178,7 @@ def write(db, session, form, owner, context):
     elif action == "reference_sync":
         registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
         registry.put(db, "reference_status", "Synchronisation demandée…")
+        registry.put(db,"enrichment_pending","all" if form.get("refresh")=="yes" else "new")
     elif action == "prices_sync":
         if registry.setting(db, "prices_enabled") != "1":
             raise ValueError("Activez d'abord le fournisseur de cours.")
@@ -351,12 +352,14 @@ def write(db, session, form, owner, context):
         media = registry.logo_type(image)
         db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)", (code,code))
         db.execute("INSERT OR REPLACE INTO instrument_logo VALUES (?,?,?)", (code,image,media))
+        db.execute("DELETE FROM logo_provenance WHERE isin=?", (code,))
         db.execute("UPDATE instrument SET logo=? WHERE isin=?", ("/logos/"+code,code))
     elif action == "logo_remove":
         code = form.get("isin", "")
         if code not in registry.known_codes(db):
             raise ValueError("Instrument inconnu.")
         db.execute("DELETE FROM instrument_logo WHERE isin=?", (code,))
+        db.execute("DELETE FROM logo_provenance WHERE isin=?", (code,))
         db.execute("UPDATE instrument SET logo='' WHERE isin=?", (code,))
     elif action == "cash_balance":
         book = int(form["book"])
@@ -574,11 +577,13 @@ async def index(request: Request, page: str = "patrimoine"):
                 groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
-                context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled")}
+                context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["figi_configured"] = bool(registry.setting(db,"figi_key"))
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))
                 cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}
                 listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
+                context["eur_refs"] = {r["isin"]:dict(r) for r in db.execute("SELECT * FROM eur_reference")}
+                context["logo_sources"] = {r["isin"]:dict(r) for r in db.execute("SELECT * FROM logo_provenance")}
                 context["registry_cached"] = set(cached)
                 context["registry_rows"] = [(code, cached.get(code, []), listings.get(code, {})) for code in registry.known_codes(db)]
             context.update(groups=groups, books=books, metadata=metadata,
