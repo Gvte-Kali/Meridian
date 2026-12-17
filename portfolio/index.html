@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=csv-report-1">
+<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=sim-metrics-1">
 <link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=settings-1"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
@@ -100,7 +100,15 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% set free_mode=simulation_mode=='free' or form.get('action')=='simulate_free' %}
 {% if target.p or free_mode %}
 <div class="bar sim-back"><a href="/simulateur?kind={{ envelope }}">← Toutes les simulations</a><small>{{ envelope }}</small></div>
-{% if target.p %}{% set p=target.p %}<section class="sim-focus"><h3>{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}</h3><p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Cours {{ p.get('price')|eur }}</p>
+{% if target.p %}{% set p=target.p %}<section class="sim-focus"><h3>{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}</h3><div class="sim-metrics">
+<div class="sim-metric sim-units"><small>Quantité détenue</small><b>{{ p.quantity }}</b><small>titre(s)</small></div>
+<div class="sim-metric sim-cost"><small>PRU (prix d’achat moyen)</small><b>{{ p.average|eur }}</b><small>Frais inclus · par titre</small></div>
+<div class="sim-metric sim-quote"><small>Dernier cours connu</small><b class="{{ 'profit' if p.get('price') is not none and p.price >= p.average else 'loss' if p.get('price') is not none else '' }}">{{ p.get('price')|eur }}</b>
+{% if p.get('price') is not none %}
+{% if p.get('source') in ('EODHD · clôture','Clôture manuelle') %}<small>Clôture du {{ p.get('close_session') or 'jour non renseigné' }}</small>{% endif %}
+<small>{% if p.get('at') %}{{ 'Récupéré le' if p.get('source')=='EODHD · clôture' else 'Enregistré le' }} {{ p.at|paris_time }} (Paris){% else %}Heure non disponible{% endif %}</small>
+{% else %}<small>Aucun cours disponible</small>{% endif %}
+</div></div>
 <form method="post">{{ token() }}{{ identity(p) }}
 {% set v=form if form.get("action")=="simulate" else saved_sim|default({}) %}
 {{ quantity_field(v,p.quantity) }}<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0"><details class="simulation-advanced"><summary>Paramètres avancés</summary><label>Arrondi indicatif (€/titre)<input name="tick" value="{{ v.get('tick','0.01') }}" required><small>Le centime est une convention de calcul, pas un pas de marché vérifié.</small></label><label>Marge de sécurité par transaction (€)<input name="margin" value="{{ v.get('margin','0.50') }}" required><small>Montant ajouté au bénéfice total avant impôts, pas au prix par titre.</small></label></details>{{ goal_field(v) }}
