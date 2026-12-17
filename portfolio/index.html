@@ -3,8 +3,10 @@
 <link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
+{% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
 {% macro identity(p) %}<input type="hidden" name="book" value="{{ p.book }}"><input type="hidden" name="isin" value="{{ p.isin }}">{% endmacro %}
 {% macro delta(x) %}{% if x is none %}—{% else %}<span class="{{ 'loss' if x<0 else 'profit' }}">{{ '+' if x>0 }}{{ x|eur }}</span>{% endif %}{% endmacro %}
+{% macro tx_table(items,meta,names) %}<section class="transaction-table" data-table><div class="bar"><input data-filter type="search" placeholder="Rechercher date, titre, montant…" aria-label="Rechercher les transactions"><select data-kind aria-label="Filtrer le type"><option value="">Tous les types</option>{% for kind in items|map(attribute='1.type')|unique|sort %}<option>{{ kind }}</option>{% endfor %}</select></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Opération</th><th>Titre</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for book,e in items %}<tr data-row data-kind="{{ e.type }}"><td>{{ e.date }}</td><td>{{ 'CTO / espèces' if e.account_type=='DEFAULT' else e.account_type }}</td><td>{{ e.type }}</td><td>{% if e.isin %}{{ asset(e.isin,meta.get(e.isin,{}).get('name'),meta.get(e.isin,{}).get('ticker'),meta.get(e.isin,{}).get('logo')) }}{% else %}—{% endif %}</td><td>{{ e.amount }} €</td><td>{{ e.fee or '—' }}</td></tr>{% endfor %}</tbody></table></div><div class="bar"><button type="button" data-prev>Précédent</button><small data-count></small><button type="button" data-next>Suivant</button></div></section>{% endmacro %}
 <body>
 {% if active %}
 <aside><strong>◒ Meridian</strong><nav>{% for key,title in pages.items() %}<a href="/{{ key }}" {% if key==page %}aria-current="page"{% endif %}>{{ title }}</a>{% endfor %}</nav></aside>
@@ -18,6 +20,8 @@
 {% else %}
 <header><h1>{{ pages[page] }}</h1><form method="post">{{ token('switch') }}<select aria-label="Profil" name="profile">{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button>Changer</button></form></header>
 {% if page=='patrimoine' %}
+<div class="tabs">{% for key,label in [('dashboard','Dashboard'),('courant','Compte courant'),('epargne','Épargne')] %}<a href="?tab={{ key }}" {% if tab==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
+{% if tab=='dashboard' %}
 {% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
 {% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
 <a href="/patrimoine">Fermer le récapitulatif</a></section>
@@ -29,23 +33,32 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 <details><summary>Répartition des titres</summary>
 {% for name,value,weight in distribution %}<p>{{ name }} · {{ value|eur }} <meter aria-label="{{ name }}" min="0" max="100" value="{{ weight }}"></meter> {{ weight|float|round(2) }} %</p>{% endfor %}
 </details>{% endif %}
+<div class="grid">{% for g in groups %}<article><small>{{ g.book.name }}</small><h3>{{ g.value|eur }}</h3>{{ g.rows|length }} position(s)</article>{% endfor %}</div>
+{% elif tab=='courant' %}
+<p>Flux d’espèces connus du compte DEFAULT Trade Republic, hors achats et ventes. Ils ne constituent pas un solde bancaire certifié.</p>
+{% set cash_entries=entries|selectattr('1.account_type','equalto','DEFAULT')|list %}
+{% set cash_entries=cash_entries|rejectattr('1.classification','equalto','security')|list %}
+{{ tx_table(cash_entries, metadata, book_names) }}
+{% else %}
+<div class="tabs">{% for k,l in [('CTO','CTO'),('PEA','PEA'),('LIVRET_A','Livret A'),('OTHER','Autres')] %}<a href="?tab=epargne&kind={{ k }}" {% if envelope==k %}aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</div>
 <div class="bar"><h3>Positions</h3><a href="/activite">Importer un CSV →</a></div>
 {% if books %}<details {% if not rows %}open{% endif %}><summary>＋ Ajouter une position</summary>
 <form method="post">{{ token('holding') }}<label>Portefeuille<select name="book">{% for b in books if b.kind not in ('LIVRET_A','CURRENT') %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
 {{ field('Nom du titre','name') }}{{ field('ISIN','isin') }}{{ field('Quantité','units') }}{{ field('Prix moyen frais inclus (€)','average') }}{{ field('Cours de référence (€) · facultatif','price','','text',false) }}<button>Enregistrer</button></form></details>
 {% else %}<a href="/parametres">Créer un portefeuille →</a>{% endif %}
 {% if rows %}<input type="search" placeholder="Rechercher un titre ou un ISIN" aria-label="Recherche">{% endif %}
-{% for group in groups %}<section><div class="bar"><h3>{{ {'CTO':'CTO','PEA':'PEA','LIVRET_A':'Livret A','CURRENT':'Compte courant','AV':'Assurance vie','CRYPTO':'Cryptomonnaies','BOND':'Obligations'}.get(group.book.kind,group.book.kind) }} · {{ group.book.name }}</h3><b>{{ group.value|eur }}</b></div>
+{% for group in groups if group.book.kind==envelope or (envelope=="OTHER" and group.book.kind not in ("CTO","PEA","LIVRET_A")) %}<section><div class="bar"><h3>{{ {'CTO':'CTO','PEA':'PEA','LIVRET_A':'Livret A','CURRENT':'Compte courant','AV':'Assurance vie','CRYPTO':'Cryptomonnaies','BOND':'Obligations'}.get(group.book.kind,group.book.kind) }} · {{ group.book.name }}</h3><b>{{ group.value|eur }}</b></div>
 {% if group.cash %}<p>Solde manuel · {{ group.balance.updated if group.balance else 'Non renseigné' }}</p>
 <form method="post">{{ token('cash_balance') }}<input type="hidden" name="book" value="{{ group.book.id }}">{{ field('Solde actuel (€)','balance',group.balance.amount if group.balance else '') }}<button>Enregistrer le solde</button></form>
 {% elif not group.rows %}<p>Aucune position enregistrée.</p>{% endif %}
-{% for p in group.rows %}<article data-search><div class="bar"><b>{{ p.name }}</b><b>{{ p.get('value')|eur }}</b></div>
+{% for p in group.rows %}<article data-search><div class="bar">{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}<b>{{ p.get('value')|eur }}</b></div>
 <small>{{ p.label }} · {{ p.isin }} · {{ 'Instantané' if p.manual else 'Historique CSV' }}</small>
 {% if p.quantity is none %}<p>Historique incomplet ou coût ambigu</p>{% elif p.quantity %}
 <p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Gain latent {{ delta(p.get('gain')) }}</p>
 <small>Cours manuel partagé · Saisi le {{ p.at or "—" }} · {{ p.get('price')|eur }} {% if p.stale %}· Saisie ancienne, plus d’une heure{% endif %}</small>
-<form method="post">{{ token('quote') }}{{ identity(p) }}{{ field('Nouveau cours (€)','price') }}<button>Actualiser</button><a href="/simulateur#p{{ p.book }}{{ p.isin }}">Simuler une vente →</a></form>
+<form method="post">{{ token('quote') }}{{ identity(p) }}{{ field('Nouveau cours (€)','price') }}<button>Actualiser</button><a href="/simulateur?kind={{ p.kind }}&amp;pick={{ p.book }}-{{ p.isin }}">Simuler une vente →</a></form>
 {% else %}<p>Position clôturée</p>{% endif %}
+<details><summary>Identité du titre</summary><form method="post">{{ token('instrument') }}{{ identity(p) }}{{ field('Nom officiel','name',p.name) }}{{ field('Ticker (place à vérifier)','ticker',p.get('ticker',''),'text',false) }}{{ field('Logo local facultatif','logo',p.get('logo',''),'text',false) }}<button>Enregistrer</button></form></details>
 {% if p.manual %}
 <details><summary>Enregistrer une opération réalisée</summary>
 <form method="post">{{ token('movement') }}{{ identity(p) }}
@@ -63,61 +76,66 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {{ field(label,k,form.get(k,'')) }}{% endfor %}<button>Comparer</button></form>
 {% for s in scenarios %}<p>{{ s.rate }} % par an · Versements {{ s.invested|eur }} · Capital {{ s.balance|eur }} · Pouvoir d’achat actuel {{ s.real|eur }} · Objectif {{ (s.reached|string ~ ' mois') if s.reached is not none else 'non atteint' }}</p>{% endfor %}
 <small>Versements en fin de mois. Hypothèses constantes, hors fiscalité, sans garantie.</small></details>
+{% endif %}
 {% elif page=='simulateur' %}
-<p>Simulation avant impôt. Les cours manuels sont indicatifs. Aucun ordre n’est transmis.</p>
+<div class="tabs">{% for k in ('CTO','PEA') %}<a href="?kind={{ k }}" {% if envelope==k %}aria-current="page"{% endif %}>{{ k }}</a>{% endfor %}</div>
+<p>Simulation avant impôt. CTO : 1 € par ordre. PEA : estimation min(1 €, 0,5 % du montant) pour un ordre en ligne. Hors spread et coûts tiers. Aucun ordre transmis.</p>
 {% if calculation %}<section class="hero"><small>{{ selected.name }} · {{ calculation.sold }} titres</small>
 <h3>Objectif · {{ calculation.result.target }} €</h3>
 Équilibre {{ calculation.result.break_even }} € · Premier bénéfice {{ calculation.result.profitable }} €
-<p>Gain au cours saisi {{ delta(calculation.gain) }} · Récupération du capital total à {{ calculation.recover }} €</p></section>
+<p>Frais estimés au prix cible {{ calculation.target_fee|eur }} · Gain au cours saisi {{ delta(calculation.gain) }} · Récupération du capital total à {{ calculation.recover }} €</p></section>
 <div class="grid">{% for pct,price in calculation.targets %}<article>{{ pct }} %<br><b>{{ price }} €</b></article>{% endfor %}</div>{% endif %}
 <section><h3>Simulation libre — sans position enregistrée</h3>
-<form method="post">{{ token('simulate_free') }}
+<form method="post">{{ token('simulate_free') }}<input type="hidden" name="envelope" value="{{ envelope }}">
 {% set v=form if form.get('action')=='simulate_free' else {} %}
 {{ field('Quantité achetée','hyp_units',v.get('hyp_units','')) }}
 {{ field('Prix unitaire d’achat (€)','hyp_price',v.get('hyp_price','')) }}
 {{ field('Frais d’achat totaux (€)','hyp_fee',v.get('hyp_fee','0')) }}
 {{ field('Cours de référence facultatif (€)','hyp_quote',v.get('hyp_quote',''),'text',false) }}
 {{ field('Quantité à vendre (vide = totalité)','sold',v.get('sold',''),'text',false) }}
-{{ field('Frais fixes de vente (€)','fee',v.get('fee','1')) }}
-{{ field('Frais variables de vente (%)','rate',v.get('rate','0')) }}
+<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0">
 {{ field('Pas de prix (€)','tick',v.get('tick','0.01')) }}
 {{ field('Bénéfice souhaité','goal',v.get('goal','0')) }}
 <label>Unité<select name="unit"><option>€</option><option {% if v.get('unit')=='%' %}selected{% endif %}>%</option></select></label><button>Calculer</button></form></section>
 <h3>Simuler une position existante</h3>
-{% for p in rows if p.quantity and p.cost %}<article id="p{{ p.book }}{{ p.isin }}"><h3>{{ p.name }} · {{ p.label }}</h3>
+{% for p in rows if p.quantity and p.cost and p.kind==envelope %}<article class="compact" id="p{{ p.book }}{{ p.isin }}"><a href="?kind={{ envelope }}&amp;pick={{ p.book }}-{{ p.isin }}">{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}</a>
+{% if pick == (p.book|string ~ '-' ~ p.isin) or (selected and selected.get('book')==p.book and selected.get('isin')==p.isin) %}
 <p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Cours {{ p.get('price')|eur }}</p>
 <form method="post">{{ token() }}{{ identity(p) }}
 {% set v=form if selected and selected.book==p.book and selected.isin==p.isin else {} %}
-{{ field('Quantité vendue','sold',v.get('sold',p.quantity)) }}{{ field('Frais fixes (€)','fee',v.get('fee','')) }}{{ field('Frais variables (%)','rate',v.get('rate','0')) }}{{ field('Pas de prix (€)','tick',v.get('tick','0.01')) }}{{ field('Bénéfice souhaité','goal',v.get('goal','0')) }}
+{{ field('Quantité vendue','sold',v.get('sold',p.quantity)) }}<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0">{{ field('Pas de prix (€)','tick',v.get('tick','0.01')) }}{{ field('Bénéfice souhaité','goal',v.get('goal','0')) }}
 <label>Unité<select name="unit"><option>€</option><option {% if v.get('unit')=='%' %}selected{% endif %}>%</option></select></label>
-<button name="action" value="simulate">Calculer</button><button name="action" value="order">Enregistrer le palier</button></form></article>
+<button name="action" value="simulate">Calculer</button><button name="action" value="order">Enregistrer le palier</button></form>{% endif %}</article>
 {% else %}<a href="/patrimoine">Ajouter une position avec un coût connu →</a>{% endfor %}
 {% elif page=='revente' %}
 <p>Paliers préparés manuellement. Aucun ordre transmis au courtier.</p><a href="/simulateur">Préparer un palier dans le simulateur →</a>
-{% for order in orders %}<article>{{ order.isin }} · {{ order.units }} à {{ order.target }} € · {{ order.state }}
+{% for order in orders %}<article>{{ asset(order.isin,metadata.get(order.isin,{}).get('name'),metadata.get(order.isin,{}).get('ticker'),metadata.get(order.isin,{}).get('logo')) }} · {{ order.units }} à {{ order.target }} € · {{ order.state }}
 {% if order.state=='préparé' %}<form method="post">{{ token('placed') }}<button name="id" value="{{ order.id }}">Marquer comme placé chez le courtier</button></form>{% endif %}
 {% if order.state!='annulé' %}<form method="post">{{ token('cancel') }}<button name="id" value="{{ order.id }}">Annuler le palier</button></form>{% endif %}</article>{% endfor %}
 {% elif page=='activite' %}
+<div class="tabs"><a href="?tab=import" {% if tab!='transactions' %}aria-current="page"{% endif %}>Importer</a><a href="?tab=transactions" {% if tab=='transactions' %}aria-current="page"{% endif %}>Transactions</a></div>
+{% if tab!='transactions' %}
 <section><h3>Trade Republic · CSV français en euros</h3>
 <form method="post" enctype="multipart/form-data">{{ token('preview') }}
 {{ field('Fichier CSV · 4 Mio maximum','file','','file') }}
 {% for kind in ('PEA','DEFAULT') %}<label>{{ 'CTO (DEFAULT Trade Republic)' if kind=='DEFAULT' else kind }}<select name="{{ kind }}">
 {% for b in books if b.kind==('CTO' if kind=='DEFAULT' else kind) %}<option value="{{ b.id }}">{{ b.name }}</option>{% else %}<option value="">À créer dans Paramètres</option>{% endfor %}</select></label>{% endfor %}<button>Prévisualiser</button></form></section>
-{% if preview %}<article><b>{{ added }} nouvelles opérations sur {{ preview|length }} · {{ active.name }}</b>
+{% if preview %}<article><b>{{ added }} nouvelles opérations · {{ preview|length-added }} déjà connues · {{ active.name }}</b>
 <p>{{ preview[0].date }} – {{ preview[-1].date }}</p>
 {% for e in preview[:20] %}<p>{{ e.date }} · {{ e.account_type }} · {{ e.type }} · {{ e.amount }} €</p>{% endfor %}
 {% if added %}<form method="post">{{ token('confirm') }}<button name="id" value="{{ batch }}">Valider l’import</button></form>{% endif %}</article>{% endif %}
 {% for b in batches %}<article>Import {{ b.id }} · {{ b.created }} · {{ b.state }}
 {% if b.state=='validé' %}<form method="post">{{ token('undo') }}<button name="id" value="{{ b.id }}">Annuler l’import</button></form>{% endif %}</article>{% endfor %}
-{% for m in movements %}<article>{{ m.created }} · {{ m.name }} · {{ m.isin }} · {{ m.side }} · {{ m.units }} · {{ m.amount }} € · Frais {{ m.fees }} €</article>{% endfor %}
-<h3>Opérations · {{ entries|length }}</h3>
-{% for book,e in entries[:100] %}<article>{{ e.date }} · {{ e.account_type }} · {{ e.type }} · {{ e.isin }} · {{ e.amount }} €</article>{% endfor %}
 {% else %}
-<article><h3>Profil actif</h3><form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
+{{ tx_table(entries,metadata,book_names) }}
+<h3>Opérations manuelles</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Titre</th><th>Type</th><th>Quantité</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for m in movements %}<tr><td>{{ m.created }}</td><td>{{ metadata.get(m.isin,{}).get('name',m.isin) }}</td><td>{{ m.side }}</td><td>{{ m.units }}</td><td>{{ m.amount }} €</td><td>{{ m.fees }} €</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+{% else %}
+<article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
 {% if active.id!=1 %}<form method="post">{{ token('archive') }}<button>Archiver le profil</button></form>{% endif %}
 <form method="post">{{ token('profile') }}{{ field('Nouveau profil','name') }}<button>Créer le profil</button></form>
 {% for p in profiles if p.archived %}<form method="post">{{ token('restore') }}<button name="profile" value="{{ p.id }}">Restaurer {{ p.name }}</button></form>{% endfor %}</article>
-<article><h3>Portefeuilles</h3>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
+<article><h3>Portefeuilles · {{ active.name }}</h3>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
 <form method="post">{{ token('book') }}{{ field('Nom','name') }}<label>Type<select name="kind">{% for kind in ('PEA','CTO','LIVRET_A','CURRENT','AV','CRYPTO','BOND','Autre') %}<option>{{ kind }}</option>{% endfor %}</select></label><button>Créer le portefeuille</button></form></article>
 <details><summary>Google Sheets · Export des positions</summary>
 <p>Partagez un classeur dédié avec le compte de service et créez un onglet Positions. La clé est demandée à chaque envoi.</p>

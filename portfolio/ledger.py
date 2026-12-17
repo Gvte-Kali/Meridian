@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from decimal import Decimal as D
 
 from . import trade
-from .resale import exit_prices
+from .resale import ExitPrices, exit_prices
 
 
 def now():
@@ -93,8 +93,15 @@ def positions(db, owner):
                 "realized": totals[h["id"]][1],
                 "dividend": totals[h["id"]][2],
             }
+    metadata = {r["isin"]: r for r in db.execute("SELECT * FROM instrument")}
     quotes = {q["isin"]: q for q in db.execute("SELECT * FROM quote")}
     for row in rows.values():
+        row["kind"] = books[row["book"]]["kind"]
+        info = metadata.get(row["isin"])
+        if info:
+            row["name"] = info["name"]
+            row["ticker"] = info["ticker"]
+            row["logo"] = info["logo"]
         qty = row["quantity"]
         if row["cost"] is None:
             row["quantity"] = None
@@ -131,13 +138,18 @@ def simulate(row, form):
         raise ValueError("Historique insuffisant.")
     fee = number(form["fee"], True)
     rate = number(form["rate"], True) / 100
+    envelope = row.get("kind", form.get("envelope"))
+    if envelope in ("CTO", "PEA"):
+        fee, rate = D(1), D(0)
     tick = number(form["tick"])
     basis = cost * sold / held
 
     def prices(goal):
-        return exit_prices(
-            cost=cost, held=held, sold=sold, fee=fee, rate=rate, tick=tick, goal=goal
-        )
+        fixed = exit_prices(cost=cost, held=held, sold=sold, fee=fee, rate=rate, tick=tick, goal=goal)
+        if envelope != "PEA":
+            return fixed
+        capped = exit_prices(cost=cost, held=held, sold=sold, fee=D(0), rate=D(".005"), tick=tick, goal=goal)
+        return ExitPrices(*(min(getattr(fixed, k), getattr(capped, k)) for k in ("break_even", "profitable", "target")))
 
     goal = number(form["goal"], True)
     if form["unit"] == "%":
@@ -147,11 +159,15 @@ def simulate(row, form):
         (p, prices(basis * p / 100).target)
         for p in (0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100)
     ]
-    gain = row["price"] * sold * (1 - rate) - fee - basis if "price" in row else None
+    gross = row["price"] * sold if "price" in row else None
+    sale_fee = (min(fee, gross * D(".005")) if envelope == "PEA" else fee + gross * rate) if gross is not None else None
+    gain = gross - sale_fee - basis if gross is not None else None
     return {
         "result": result,
         "targets": targets,
         "gain": gain,
+        "sale_fee": sale_fee,
+        "target_fee": min(fee, result.target * sold * D(".005")) if envelope == "PEA" else fee + result.target * sold * rate,
         "sold": sold,
         "recover": prices(cost - basis).target,
     }

@@ -52,3 +52,8 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] Migration DEFAULT vers CTO avec conservation des identifiants ; comptes minimum de chaque profil.
 [ ] Livret A et compte courant : soldes manuels, isolation des profils.
 [ ] Simulateur libre et position existante, ordres séparés, absence de création de position en simulation libre.
+
+[ ] GUI : Dashboard, Épargne CTO/PEA/Livret A et Compte courant, pagination et filtres.
+[ ] Simulateur : sélection d'une position, CTO 1 €, PEA plafond estimé, paliers conservés.
+[ ] Réimport du même UUID : aucune nouvelle opération ; conflit réel refusé.
+[ ] Noms CSV, ticker et logo local renseignés manuellement ; anciens imports à enrichir.

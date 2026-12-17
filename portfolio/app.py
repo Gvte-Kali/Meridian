@@ -31,7 +31,7 @@ from .ledger import (
     valid_isin,
 )
 from .sheets import synchronize
-from .trade import parse
+from .trade import instrument_names, parse
 
 BASE = Path(__file__).parent
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
@@ -198,6 +198,16 @@ def write(db, session, form, owner, context):
             "INSERT INTO book(owner,name,kind) VALUES (?,?,?)",
             (owner, name, form["kind"]),
         )
+    elif action == "instrument":
+        code = form["isin"].strip().upper()
+        ticker = form.get("ticker", "").strip().upper()
+        logo = form.get("logo", "").strip()
+        if not valid_isin(code) or not any(p["isin"] == code for p in positions(db, owner).values()) or not 1 <= len(name) <= 80 or len(ticker) > 24:
+            raise ValueError("Identité du titre invalide.")
+        # Logo facultatif : image locale uniquement, pas de requête à un tiers.
+        if logo and (not logo.startswith("/static/logos/") or "/" in logo[len("/static/logos/"):] or not logo.endswith((".png", ".webp", ".svg"))):
+            raise ValueError("Logo local invalide.")
+        db.execute("INSERT OR REPLACE INTO instrument VALUES (?,?,?,?)", (code, name, ticker, logo))
     elif action == "preview":
         data = form["file"].file.read().decode("utf-8-sig")
         parsed, issues = parse(data, valid_isin)
@@ -214,6 +224,8 @@ def write(db, session, form, owner, context):
             ).fetchone():
                 raise ValueError("Vérifiez les destinations.")
             mapping[kind] = book
+        for code, label in instrument_names(data, valid_isin).items():
+            db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)", (code, label))
         key = db.execute(
             "INSERT INTO batch(owner,created,state,events,pea,other) VALUES (?,?,'aperçu',?,?,?)",
             (
@@ -353,7 +365,12 @@ async def index(request: Request, page: str = "patrimoine"):
         if request.method == "POST"
         else {}
     )
-    context = {"page": page, "pages": pages, "csrf": csrf, "form": form}
+    context = {"page": page, "pages": pages, "csrf": csrf, "form": form,
+               "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "import"),
+               "envelope": request.query_params.get("kind", "CTO"),
+               "pick": request.query_params.get("pick", "")}
+    if context["envelope"] not in ("CTO", "PEA", "LIVRET_A", "OTHER"):
+        context["envelope"] = "CTO"
     with closing(connect()) as db, localcontext() as precision:
         precision.prec = 70
         owner = session.get("profile", 1)
@@ -373,7 +390,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios")
                 ):
-                    return RedirectResponse("/" + page, 303)
+                    return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
                 context["error"] = "Données invalides ou doublon."
             except ValueError as exc:
@@ -451,7 +468,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 if book["kind"] in CASH_KINDS:
                     value = Decimal(balance["amount"]) if balance else None
                 groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
-            context.update(groups=groups, books=books,
+            metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
+            context.update(groups=groups, books=books, metadata=metadata,
                 sheet=sync.get(f"sheet:{owner}", ""),
                 last_sync=sync.get(f"sync:{owner}"),
                 active=active,
@@ -474,5 +492,6 @@ async def index(request: Request, page: str = "patrimoine"):
                     (owner,),
                 ).fetchall(),
                 entries=events(db, owner)[::-1],
+                book_names={b["id"]: b["name"] for b in books},
             )
     return templates.TemplateResponse(request, "index.html", context)

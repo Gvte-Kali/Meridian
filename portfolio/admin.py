@@ -66,6 +66,7 @@ def initialize():
             raise RuntimeError("Schéma SQLite incompatible")
         db.execute("""CREATE TABLE IF NOT EXISTS cash_balance(
             book INTEGER PRIMARY KEY REFERENCES book(id), amount TEXT NOT NULL, updated TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE IF NOT EXISTS instrument(isin TEXT PRIMARY KEY, name TEXT NOT NULL, ticker TEXT NOT NULL DEFAULT '', logo TEXT NOT NULL DEFAULT '')""")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]

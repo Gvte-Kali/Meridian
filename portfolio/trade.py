@@ -307,3 +307,14 @@ def reconstruct(events):
             for key, value in sorted(cash.items())
         ],
     }
+
+
+def instrument_names(source, validate_isin):
+    """Names declared by the broker; no invented ticker or exchange."""
+    result = {}
+    for item in csv.DictReader(StringIO(source.lstrip("\ufeff"), newline="")):
+        code = item.get("symbol", "")
+        name = item.get("name", "").strip()
+        if validate_isin(code) and name:
+            result[code] = name[:160]
+    return result
