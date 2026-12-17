@@ -133,32 +133,47 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <h3>Opérations manuelles</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Titre</th><th>Type</th><th>Quantité</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for m in movements %}<tr><td>{{ m.created }}</td><td>{{ metadata.get(m.isin,{}).get('name',m.isin) }}</td><td>{{ m.side }}</td><td>{{ m.units }}</td><td>{{ m.amount }} €</td><td>{{ m.fees }} €</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% else %}
-<section><h3>Référentiel et cours</h3>
-<p>OpenFIGI : {{ 'clé enregistrée' if figi_configured else 'mode sans clé' }}. Cours : {{ 'clé enregistrée' if prices_configured else 'aucune clé' }}.</p>
-<form method="post">{{ token('provider_config') }}
-{{ field('Clé OpenFIGI facultative','figi_key','','password',false) }}
-<label><input type="checkbox" name="clear_figi_key" value="yes">Supprimer la clé OpenFIGI</label>
-{{ field('Clé Twelve Data facultative','prices_key','','password',false) }}
-<label><input type="checkbox" name="clear_prices_key" value="yes">Supprimer la clé de cours</label>
-<label><input type="checkbox" name="prices_enabled" value="yes" {% if provider.prices_enabled=='1' %}checked{% endif %}>Activer les cours horaires (usage privé autorisé par mon offre)</label>
-<button>Enregistrer</button></form>
-<p>{{ provider.reference_status or 'Référentiel non synchronisé' }}</p>
-<form method="post">{{ token('reference_sync') }}<label><input type="checkbox" name="refresh" value="yes">Actualiser aussi les instruments connus</label><button>Synchroniser OpenFIGI</button></form>
-<p>{{ provider.prices_status or 'Cours automatiques non synchronisés' }}</p>
-<form method="post">{{ token('prices_sync') }}<button>Actualiser les cours maintenant</button></form>
-<p>Les tâches s’exécutent côté serveur. Actualisez cette page pour consulter leur état. OpenFIGI ne fournit ni cours ni logos. Les cours nécessitent une cotation EUR confirmée et une offre autorisée.</p>
-{% for code,candidates,listing in registry_rows %}<details><summary>{{ metadata.get(code,{}).get('name',code) }} · {{ code }} · {{ candidates|length }} correspondance(s)</summary>
-{% if candidates %}<form method="post">{{ token('reference_select') }}<input type="hidden" name="isin" value="{{ code }}"><label>Correspondance OpenFIGI<select name="figi">{% for c in candidates %}<option value="{{ c.figi }}">{{ c.name }} · {{ c.ticker }} · {{ c.exchCode }} · {{ c.figi }}</option>{% endfor %}</select></label><button>Valider l’identité</button></form>{% endif %}
-<form method="post">{{ token('listing') }}<input type="hidden" name="isin" value="{{ code }}">{{ field('Ticker de cotation EUR vérifié','symbol',listing.get('symbol','')) }}{{ field('Code MIC de la place','mic',listing.get('mic','')) }}<button>Enregistrer la cotation</button></form></details>{% endfor %}
+
+<div class="settings-tabs tabs" aria-label="Rubriques des paramètres">
+{% for k,l in [('profiles','Profils'),('api','Sources de données'),('registry','Instruments'),('sheets','Google Sheets'),('account','Compte et affichage')] %}
+<a href="?tab={{ k }}" {% if tab==k %}aria-current="page"{% endif %}>{{ l }}</a>
+{% endfor %}</div>
+{% if tab=='api' %}
+<div class="settings-intro"><h2>Sources de données</h2><p>Configurez les fournisseurs une seule fois. Meridian conserve les informations localement.</p></div>
+<form method="post" class="provider-form">{{ token('provider_config') }}
+<div class="provider-grid">
+<section class="provider-card">
+<div class="bar"><h3>OpenFIGI</h3><span class="badge">{{ 'Clé configurée' if figi_configured else 'Sans clé' }}</span></div>
+<p>Identification des instruments, noms, tickers et places de cotation.</p>
+<label>Clé API facultative<input type="password" name="figi_key" autocomplete="off" placeholder="{{ 'Nouvelle clé (facultatif)' if figi_configured else 'Saisir une clé API' }}"></label>
+{% if figi_configured %}<label class="check"><input type="checkbox" name="clear_figi_key" value="yes">Supprimer la clé enregistrée</label>{% endif %}
+<a class="sub-link" href="https://gvte-kali.github.io/Meridian/configuration/" target="_blank" rel="noopener noreferrer">Guide de configuration ↗</a>
 </section>
-<article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
-<form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>
-<article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
-{% if active.id!=1 %}<form method="post">{{ token('archive') }}<button>Archiver le profil</button></form>{% endif %}
-<form method="post">{{ token('profile') }}{{ field('Nouveau profil','name') }}<button>Créer le profil</button></form>
-{% for p in profiles if p.archived %}<form method="post">{{ token('restore') }}<button name="profile" value="{{ p.id }}">Restaurer {{ p.name }}</button></form>{% endfor %}</article>
-<article><h3>Portefeuilles · {{ active.name }}</h3>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
-<form method="post">{{ token('book') }}{{ field('Nom','name') }}<label>Type<select name="kind">{% for kind in ('PEA','CTO','LIVRET_A','CURRENT','AV','CRYPTO','BOND','Autre') %}<option>{{ kind }}</option>{% endfor %}</select></label><button>Créer le portefeuille</button></form></article>
+<section class="provider-card">
+<div class="bar"><h3>Twelve Data</h3><span class="badge">{{ 'Clé configurée' if prices_configured else 'Non configuré' }}</span></div>
+<p>Cours indicatifs en euros, actualisés toutes les heures.</p>
+<label>Clé API<input type="password" name="prices_key" autocomplete="off" placeholder="{{ 'Nouvelle clé (facultatif)' if prices_configured else 'Saisir une clé API' }}"></label>
+{% if prices_configured %}<label class="check"><input type="checkbox" name="clear_prices_key" value="yes">Supprimer la clé enregistrée</label>{% endif %}
+<label class="check"><input type="checkbox" name="prices_enabled" value="yes" {% if provider.prices_enabled=='1' %}checked{% endif %}>Activer les cours horaires (si mon offre autorise cet usage privé)</label>
+</section>
+</div>
+<div class="settings-actions"><small>Les clés existantes ne sont jamais réaffichées. Un champ vide conserve la clé.</small><button>Enregistrer les sources</button></div></form>
+<section class="settings-panel"><h3>Synchronisation des cours</h3><p class="status-text">{{ provider.prices_status or 'Aucune synchronisation effectuée' }}</p>
+<form method="post" class="inline-actions">{{ token('prices_sync') }}<button {% if provider.prices_enabled!='1' %}disabled{% endif %}>Actualiser les cours maintenant</button></form>
+<small>Les cotations EUR doivent être confirmées dans l’onglet Instruments.</small></section>
+{% elif tab=='registry' %}
+<div class="settings-intro"><h2>Référentiel des instruments</h2><p>Informations locales partagées entre les profils.</p></div>
+<section class="settings-panel"><div class="bar"><div><h3>Synchronisation OpenFIGI</h3><small>{{ provider.reference_status or 'Aucune synchronisation effectuée' }}</small></div><span class="badge">{{ 'Avec clé' if figi_configured else 'Sans clé' }}</span></div>
+<form method="post" class="inline-actions">{{ token('reference_sync') }}<label class="check"><input type="checkbox" name="refresh" value="yes">Actualiser également les instruments connus</label><button>Synchroniser</button></form>
+<small>Le traitement continue sur le serveur. Actualisez la page pour voir son état. OpenFIGI ne fournit ni prix ni logos.</small></section>
+<div class="grid registry-stats"><article><small>Instruments</small><h3>{{ registry_rows|length }}</h3></article><article><small>Correspondances trouvées</small><h3>{{ registry_rows|selectattr('1')|list|length }}</h3></article><article><small>Cotations configurées</small><h3>{{ registry_rows|selectattr('2')|list|length }}</h3></article></div>
+<section class="settings-panel registry-list"><div class="bar"><h3>Instruments connus</h3><input type="search" data-registry-filter aria-label="Rechercher un instrument" placeholder="Nom, ticker ou ISIN"></div>
+{% for code,candidates,listing in registry_rows %}<details class="registry-item" data-registry-item><summary><span class="registry-name">{{ asset(code,metadata.get(code,{}).get('name'),metadata.get(code,{}).get('ticker'),metadata.get(code,{}).get('logo')) }}</span><span class="registry-state badge">{{ candidates|length }} correspondance(s)</span><span class="badge">{{ 'Cotation configurée' if listing else 'Cotation à définir' }}</span></summary>
+<div class="registry-body">
+{% if candidates %}<form method="post" class="settings-fields">{{ token('reference_select') }}<input type="hidden" name="isin" value="{{ code }}"><label>Correspondance OpenFIGI<select name="figi">{% for c in candidates %}<option value="{{ c.figi }}">{{ c.name }} · {{ c.ticker }} · {{ c.exchCode }} · {{ c.figi }}</option>{% endfor %}</select></label><button>Valider l’identité</button></form>{% else %}<p>Aucune correspondance disponible. Lancez une synchronisation.</p>{% endif %}
+<form method="post" class="settings-fields">{{ token('listing') }}<input type="hidden" name="isin" value="{{ code }}">{{ field('Ticker de cotation EUR vérifié','symbol',listing.get('symbol','')) }}{{ field('Code MIC de la place','mic',listing.get('mic','')) }}<button>Enregistrer la cotation</button></form></div></details>{% else %}<p>Aucun instrument enregistré.</p>{% endfor %}
+<p data-registry-empty hidden>Aucun résultat pour cette recherche.</p></section>
+{% elif tab=='sheets' %}
 <details><summary>Google Sheets · Export des positions</summary>
 <p>Partagez un classeur dédié avec le compte de service et créez un onglet Positions. La clé est demandée à chaque envoi.</p>
 {% if last_sync %}Dernier envoi {{ last_sync }}{% endif %}
@@ -166,5 +181,19 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {{ field('Identifiant du classeur','spreadsheet',sheet) }}{{ field('Clé JSON du compte de service','key','','file') }}
 <label><input type="checkbox" name="consent" value="yes" required>Remplacer les valeurs des colonnes A à F de Positions par les identifiants, quantités, coûts et valorisations du profil actif</label>
 <button>Exporter vers Google Sheets</button></form></details>
-<button id="theme">Changer de thème</button><form method="post">{{ token('logout') }}<button>Se déconnecter</button></form>
+
+{% elif tab=='account' %}
+<article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
+<form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>
+
+<section class="settings-panel"><h3>Affichage et session</h3><div class="inline-actions"><button type="button" id="theme">Changer de thème</button><form method="post">{{ token('logout') }}<button>Se déconnecter</button></form></div></section>
+{% else %}
+<article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
+{% if active.id!=1 %}<form method="post">{{ token('archive') }}<button>Archiver le profil</button></form>{% endif %}
+<form method="post">{{ token('profile') }}{{ field('Nouveau profil','name') }}<button>Créer le profil</button></form>
+{% for p in profiles if p.archived %}<form method="post">{{ token('restore') }}<button name="profile" value="{{ p.id }}">Restaurer {{ p.name }}</button></form>{% endfor %}</article>
+<article><h3>Portefeuilles · {{ active.name }}</h3>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
+<form method="post">{{ token('book') }}{{ field('Nom','name') }}<label>Type<select name="kind">{% for kind in ('PEA','CTO','LIVRET_A','CURRENT','AV','CRYPTO','BOND','Autre') %}<option>{{ kind }}</option>{% endfor %}</select></label><button>Créer le portefeuille</button></form></article>
+
+{% endif %}
 {% endif %}{% endif %}</main></body></html>

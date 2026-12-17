@@ -28,3 +28,14 @@ for (const table of document.querySelectorAll('[data-table]')) {
   table.querySelector('[data-next]').addEventListener('click',()=>{page++;refresh()});
   refresh();
 }
+
+const registryFilter=document.querySelector('[data-registry-filter]');
+registryFilter?.addEventListener('input',()=>{
+  let found=0;
+  const query=registryFilter.value.trim().toLocaleLowerCase('fr');
+  for(const item of document.querySelectorAll('[data-registry-item]')){
+    item.hidden=!item.querySelector('summary').textContent.toLocaleLowerCase('fr').includes(query);
+    if(!item.hidden)found++;
+  }
+  document.querySelector('[data-registry-empty]').hidden=found!==0;
+});

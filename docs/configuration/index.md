@@ -12,9 +12,9 @@ permalink: /configuration/
 2. Créer le compte et suivre les indications de validation éventuelles.
 3. Se connecter sur [OpenFIGI](https://www.openfigi.com/user/login), puis ouvrir la page Account.
 4. Créer ou consulter la clé API depuis cette page.
-5. Dans Meridian, ouvrir Profils et paramètres → Référentiel et cours.
+5. Dans Meridian, ouvrir Profils et paramètres → Sources de données.
 6. Coller la clé dans le champ OpenFIGI, puis enregistrer. Laisser vide pour conserver la configuration existante ; cocher Supprimer pour revenir au mode sans clé.
-7. Cliquer sur Synchroniser OpenFIGI. Actualiser la page pour suivre le résultat.
+7. Ouvrir Instruments et cliquer sur Synchroniser. Actualiser la page pour suivre le résultat.
 
 L'API v3 est gratuite : 25 requêtes/minute et 10 ISIN/requête sans clé ; 250 requêtes/minute et 100 ISIN/requête avec clé. Meridian applique des limites plus conservatrices. Les correspondances multiples restent consultables et doivent être validées avant de choisir une cotation. Les données sont conservées dans SQLite. Aucun cours ni logo n'est fourni par OpenFIGI.
 
@@ -24,7 +24,7 @@ L'API v3 est gratuite : 25 requêtes/minute et 10 ISIN/requête sans clé ; 250 
 
 OpenFIGI ne fournit pas de prix. Le connecteur expérimental Twelve Data est distinct et exige sa propre clé. Créer un compte sur [Twelve Data](https://twelvedata.com/), consulter les conditions et la couverture de l'offre gratuite avant activation. La couverture des instruments européens et les droits d'usage ne sont pas garantis. Ne souscrire aucun abonnement pour Meridian.
 
-Dans Référentiel et cours, enregistrer la clé Twelve Data, activer les cours horaires uniquement si l'offre autorise cet usage privé. Pour chaque instrument, saisir le ticker et le code MIC de la cotation EUR vérifiée. Le serveur tente une collecte toutes les heures, même sans navigateur ouvert. Il ne convertit pas une devise étrangère et conserve le dernier cours en cas d'échec. Le budget local est de 700 tentatives/jour, avec espacement des requêtes. Les limites réelles du fournisseur peuvent être inférieures. Le cours manuel reste disponible sans clé. Le timestamp est celui du fournisseur, pas l'heure de collecte. Ne pas partager les données de cours externes si la licence ne l'autorise pas.
+Dans Sources de données, enregistrer la clé Twelve Data, activer les cours horaires uniquement si l'offre autorise cet usage privé. Dans Instruments, pour chaque instrument, saisir le ticker et le code MIC de la cotation EUR vérifiée. Le serveur tente une collecte toutes les heures, même sans navigateur ouvert. Il ne convertit pas une devise étrangère et conserve le dernier cours en cas d'échec. Le budget local est de 700 tentatives/jour, avec espacement des requêtes. Les limites réelles du fournisseur peuvent être inférieures. Le cours manuel reste disponible sans clé. Le timestamp est celui du fournisseur, pas l'heure de collecte. Ne pas partager les données de cours externes si la licence ne l'autorise pas.
 
 Les clés restent côté serveur dans la base active, en clair comme les autres paramètres privés, et sont incluses dans les sauvegardes chiffrées. Ne jamais les publier ni les envoyer dans une conversation.
 

@@ -68,3 +68,5 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] OpenFIGI sans clé puis avec clé : correspondances, cache, ambiguïtés, absence de secrets dans la GUI.
 [ ] Cours Twelve Data : EUR et MIC exacts, timestamp, quota, erreur et conservation du dernier cours ; collecte horaire sans navigateur.
 [ ] Vérifier sauvegarde/restauration du référentiel et des paramètres API.
+
+[ ] Paramètres : cinq onglets, formulaires API séparés visuellement, cases 18px, recherche instruments, conservation des clés et navigation après POST, responsive clair/sombre.

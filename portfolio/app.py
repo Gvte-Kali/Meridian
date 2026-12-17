@@ -433,7 +433,7 @@ async def index(request: Request, page: str = "patrimoine"):
         else {}
     )
     context = {"page": page, "pages": pages, "csrf": csrf, "form": form,
-               "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "import"),
+               "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "profiles" if page == "parametres" else "import"),
                "envelope": request.query_params.get("kind", "CTO"),
                "pick": request.query_params.get("pick", "")}
     if context["envelope"] not in ("CTO", "PEA", "LIVRET_A", "OTHER"):
