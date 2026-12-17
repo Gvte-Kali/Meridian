@@ -47,3 +47,8 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] meridian code avant activation : affichage du code existant via sudo, identique après redémarrage du conteneur ; aucun nouveau fichier secret.
 [ ] meridian code après activation : message Compte déjà configuré, aucun code affiché.
 [ ] meridian code hors terminal : refus sans divulgation ; vérifier le rappel de la commande en fin d'installation.
+
+[ ] Import CSV officiel : PEA_MARKETING et TRANSFER_INSTANT_OUTBOUND, sans données personnelles dans les fixtures.
+[ ] Migration DEFAULT vers CTO avec conservation des identifiants ; comptes minimum de chaque profil.
+[ ] Livret A et compte courant : soldes manuels, isolation des profils.
+[ ] Simulateur libre et position existante, ordres séparés, absence de création de position en simulation libre.

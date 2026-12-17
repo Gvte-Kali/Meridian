@@ -113,6 +113,16 @@ def positions(db, owner):
     return rows
 
 
+def hypothetical(form):
+    units = number(form["hyp_units"])
+    price = number(form["hyp_price"])
+    fee = number(form["hyp_fee"], True)
+    row = {"name": "Simulation libre", "quantity": units, "cost": units * price + fee}
+    if form.get("hyp_quote"):
+        row["price"] = number(form["hyp_quote"])
+    return row
+
+
 def simulate(row, form):
     held = row["quantity"]
     sold = number(form["sold"]) if form.get("sold") else held

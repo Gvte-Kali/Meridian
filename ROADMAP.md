@@ -18,3 +18,5 @@ Les phases sont regroupées pour la recette demandée. La validation humaine et 
 | M11 | Export manuel des positions d’un profil vers Sheets | Validation Google, autres onglets, planification et historique complet |
 | M12 | Interface responsive, thème, manifeste, Compose et guide Tailscale | Installation PWA complète et recette HTTPS |
 | M13 | Tests Linux AMD64 et Chromium | CI multiplateforme et qualification Pi 3/4/5 |
+
+Évolution : CTO/PEA/Livret A par profil, compte courant optionnel, solde manuel, simulateur libre et ordres séparés. Recette et tests à effectuer ; les flux bancaires CSV ne certifient pas un solde.

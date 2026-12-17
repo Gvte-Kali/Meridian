@@ -42,6 +42,8 @@ TYPES = {
     "TRANSFER_OUT": ("CASH", "transfer"),
     "TRANSFER_INSTANT_INBOUND": ("CASH", "transfer"),
     "REFERRAL": ("CASH", "reward"),
+    "PEA_MARKETING": ("CASH", "reward"),
+    "TRANSFER_INSTANT_OUTBOUND": ("CASH", "transfer"),
     "CARD_ORDERING_FEE": ("CASH", "spending"),
     "CARD_TRANSACTION": ("CASH", "spending"),
 }

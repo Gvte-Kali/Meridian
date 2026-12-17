@@ -32,6 +32,23 @@ def connect():
     return db
 
 
+REQUIRED_BOOKS = (("Mon PEA", "PEA"), ("Mon CTO", "CTO"), ("Livret A", "LIVRET_A"))
+CASH_KINDS = ("LIVRET_A", "CURRENT")
+
+
+def ensure_books(db, owner):
+    # Legacy DEFAULT contains the brokerage account's imported transactions.
+    # Preserve IDs and import links when migrating it to CTO.
+    db.execute("UPDATE book SET kind='CTO' WHERE owner=? AND kind='DEFAULT'", (owner,))
+    for name, kind in REQUIRED_BOOKS:
+        if not db.execute("SELECT 1 FROM book WHERE owner=? AND kind=?", (owner, kind)).fetchone():
+            candidate, suffix = name, 2
+            while db.execute("SELECT 1 FROM book WHERE owner=? AND name=?", (owner, candidate)).fetchone():
+                candidate = f"{name} ({suffix})"
+                suffix += 1
+            db.execute("INSERT INTO book(owner,name,kind) VALUES (?,?,?)", (owner, candidate, kind))
+
+
 def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(connect()) as db, db:
@@ -47,6 +64,10 @@ def initialize():
             db.execute("PRAGMA user_version=2")
         if db.execute("PRAGMA user_version").fetchone()[0] != 2:
             raise RuntimeError("Schéma SQLite incompatible")
+        db.execute("""CREATE TABLE IF NOT EXISTS cash_balance(
+            book INTEGER PRIMARY KEY REFERENCES book(id), amount TEXT NOT NULL, updated TEXT NOT NULL)""")
+        for profile in db.execute("SELECT id FROM profile").fetchall():
+            ensure_books(db, profile["id"])
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 

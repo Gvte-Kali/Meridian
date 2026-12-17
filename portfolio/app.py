@@ -18,9 +18,10 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .admin import connect, initialize
+from .admin import CASH_KINDS, connect, ensure_books, initialize
 from .ledger import (
     events,
+    hypothetical,
     manual_change,
     now,
     number,
@@ -50,10 +51,11 @@ failures = deque(maxlen=10)
 app.mount("/static", StaticFiles(directory=BASE / "static"))
 templates = Jinja2Templates(directory=BASE)
 pages = {
-    "patrimoine": "Patrimoine",
-    "revente": "Revente",
-    "activite": "Activité",
-    "parametres": "Paramètres",
+    "patrimoine": "Mon patrimoine",
+    "simulateur": "Simulateur",
+    "revente": "Ordres de revente",
+    "activite": "Transactions et imports",
+    "parametres": "Profils et paramètres",
 }
 
 
@@ -179,6 +181,7 @@ def write(db, session, form, owner, context):
         session["profile"] = db.execute(
             "INSERT INTO profile(name) VALUES (?)", (name,)
         ).lastrowid
+        ensure_books(db, session["profile"])
     elif action == "switch":
         session["profile"] = int(form["profile"])
     elif action == "rename":
@@ -189,7 +192,7 @@ def write(db, session, form, owner, context):
     elif action == "restore":
         db.execute("UPDATE profile SET archived=0 WHERE id=?", (int(form["profile"]),))
     elif action == "book":
-        if form["kind"] not in ("PEA", "DEFAULT", "CTO", "AV", "Autre"):
+        if form["kind"] not in ("PEA", "CTO", "LIVRET_A", "CURRENT", "AV", "CRYPTO", "BOND", "Autre"):
             raise ValueError("Type inconnu.")
         db.execute(
             "INSERT INTO book(owner,name,kind) VALUES (?,?,?)",
@@ -207,7 +210,7 @@ def write(db, session, form, owner, context):
             book = int(form[kind])
             if not db.execute(
                 "SELECT 1 FROM book WHERE id=? AND owner=? AND kind=?",
-                (book, owner, kind),
+                (book, owner, "CTO" if kind == "DEFAULT" else kind),
             ).fetchone():
                 raise ValueError("Vérifiez les destinations.")
             mapping[kind] = book
@@ -242,6 +245,16 @@ def write(db, session, form, owner, context):
         ):
             raise ValueError("Lot indisponible.")
         positions(db, owner)
+    elif action == "cash_balance":
+        book = int(form["book"])
+        entry = db.execute("SELECT kind FROM book WHERE id=? AND owner=?", (book, owner)).fetchone()
+        if not entry or entry["kind"] not in CASH_KINDS:
+            raise ValueError("Compte de liquidités invalide.")
+        amount = number(form["balance"], True)
+        db.execute("INSERT OR REPLACE INTO cash_balance VALUES (?,?,?)", (book, str(amount), now()))
+    elif action == "simulate_free":
+        row = hypothetical(form)
+        context.update(calculation=simulate(row, form), selected=row)
     elif action == "placed":
         db.execute(
             """UPDATE orders SET state='placé manuellement' WHERE id=? AND state='préparé'
@@ -259,7 +272,7 @@ def write(db, session, form, owner, context):
         if (
             not valid_isin(code)
             or not db.execute(
-                "SELECT 1 FROM book WHERE id=? AND owner=?", (book, owner)
+                "SELECT 1 FROM book WHERE id=? AND owner=? AND kind NOT IN ('LIVRET_A','CURRENT')", (book, owner)
             ).fetchone()
         ):
             raise ValueError("ISIN ou portefeuille invalide.")
@@ -426,7 +439,19 @@ async def index(request: Request, page: str = "patrimoine"):
                     (f"sheet:{owner}", f"sync:{owner}"),
                 )
             )
-            context.update(
+            books = db.execute("SELECT * FROM book WHERE owner=? ORDER BY CASE kind WHEN 'CTO' THEN 0 WHEN 'PEA' THEN 1 WHEN 'LIVRET_A' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END,id", (owner,)).fetchall()
+            balances = {r["book"]: r for r in db.execute("SELECT c.* FROM cash_balance c JOIN book b ON b.id=c.book WHERE b.owner=?", (owner,))}
+            from decimal import Decimal
+            groups = []
+            for book in books:
+                holdings = [p for p in rows if p["book"] == book["id"]]
+                opened_book = [p for p in holdings if p["quantity"] != 0]
+                value = sum((p["value"] for p in opened_book), Decimal(0)) if all("value" in p for p in opened_book) else None
+                balance = balances.get(book["id"])
+                if book["kind"] in CASH_KINDS:
+                    value = Decimal(balance["amount"]) if balance else None
+                groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
+            context.update(groups=groups, books=books,
                 sheet=sync.get(f"sheet:{owner}", ""),
                 last_sync=sync.get(f"sync:{owner}"),
                 active=active,
@@ -435,9 +460,6 @@ async def index(request: Request, page: str = "patrimoine"):
                 total=total,
                 cost=cost,
                 gain=total - cost if total is not None and cost is not None else None,
-                books=db.execute(
-                    "SELECT * FROM book WHERE owner=?", (owner,)
-                ).fetchall(),
                 orders=db.execute(
                     "SELECT orders.* FROM orders JOIN book ON orders.book=book.id WHERE owner=? ORDER BY orders.id DESC",
                     (owner,),
