@@ -122,12 +122,17 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}
 
 {% else %}
-<div class="tabs">{% for k in ('CTO','PEA') %}<a href="?kind={{ k }}" {% if envelope==k %}aria-current="page"{% endif %}>{{ k }}</a>{% endfor %}</div>
-<p>Simulation indicative, hors spread et coûts tiers. CTO : frais de vente estimés à 1 € ; PEA : min(1 €, 0,5 % du montant). Fiscalité française 2026 : PFU CTO 31,4 % ; aucune imposition immédiate sur une vente interne au PEA. Aucun ordre transmis.</p>
+<div class="tabs">{% for k in ('CTO','PEA') %}<a href="?kind={{ k }}" {% if envelope==k and simulation_mode!='fiscalite' %}aria-current="page"{% endif %}>{{ k }}</a>{% endfor %}<a href="?kind={{ envelope }}&amp;mode=fiscalite" {% if simulation_mode=='fiscalite' %}aria-current="page"{% endif %}>Fiscalité</a></div>
+{% if simulation_mode=='fiscalite' %}
+<section><h3>Frais de transaction</h3><p>CTO : frais de vente estimés à 1 €.</p><p>PEA : min(1 €, 0,5 % du montant).</p></section>
+<section><h3>Fiscalité française 2026</h3><p>CTO : PFU indicatif de 31,4 %.</p><p>PEA : aucune imposition immédiate sur une vente interne au plan.</p></section>
+<section><h3>Avertissements</h3><p>Simulation indicative, hors spread et coûts tiers. Aucun ordre transmis.</p></section>
+{% else %}
 
 <section class="sim-launch"><h3>Simulation libre</h3><p>Calculer un prix de revente sans position enregistrée.</p><a class="sim-choice" href="?kind={{ envelope }}&amp;mode=free">Ouvrir la simulation libre →</a></section>
 <h3>Simuler une position existante</h3>
 <div class="sim-list">{% for p in rows if p.quantity and p.cost and p.kind==envelope %}<a class="sim-choice" href="?kind={{ envelope }}&amp;pick={{ p.book }}-{{ p.isin }}">{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}<span>→</span></a>{% else %}<a href="/patrimoine">Ajouter une position avec un coût connu →</a>{% endfor %}</div>
+{% endif %}
 {% endif %}
 {% elif page=='revente' %}
 <p>Historique des anciens paliers locaux. Aucun ordre transmis au courtier.</p><a href="/simulateur">Retour au simulateur →</a>
