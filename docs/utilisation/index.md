@@ -1,21 +1,28 @@
-# Utiliser Meridian
+---
+title: Premiers pas
+layout: default
+nav_order: 2
+permalink: /utilisation/
+---
 
-![Logo Meridian](../../portfolio/static/icon.svg)
+# Vos premiers pas
 
-## Patrimoine
+Sur téléphone, touchez **Menu** en bas de l’écran. Sur ordinateur, les rubriques se trouvent à gauche.
 
-Le Dashboard présente les portefeuilles. Dans **Compte courant**, retrouvez les transactions importées PEA/CTO et les opérations manuelles. Les calendriers de début et fin sont inclusifs ; laissez une borne vide pour ne pas la limiter. Les filtres de recherche, type et sens se combinent avec les dates. Les opérations manuelles ont leurs propres filtres. Ce registre ne certifie pas un solde bancaire.
+## Importer un relevé Trade Republic
 
-## Importations
+1. Vérifiez le nom du profil en haut de la page. Pour en choisir un autre, sélectionnez-le puis cliquez sur **Changer**.
+2. Ouvrez **Importations** et choisissez votre relevé au format CSV. C’est le fichier qui contient la liste de vos opérations, en français et en euros.
+3. Vérifiez où ranger les opérations du PEA et du compte-titres (CTO). Si un compte manque, [créez son portefeuille](../configuration/).
+4. Cliquez sur **Importer et prévisualiser**. Vérifiez les dates, les montants et le nombre de nouvelles opérations.
+5. Si tout est correct, cliquez sur **Valider l’import**. Retrouvez ensuite vos placements dans **Mon patrimoine → Dashboard**.
 
-Sélectionnez le profil et les destinations, choisissez le CSV, cliquez sur **Importer et prévisualiser**, contrôlez l’aperçu puis validez. L’historique indique le nom du fichier (si connu), la date, le nombre de lignes normalisées et l’état. Le nombre comprend les opérations déjà connues. Pour supprimer un lot, ouvrez **Supprimer cet import**, saisissez SUPPRIMER et confirmez. **Tout supprimer** agit uniquement sur le profil actif. Les doublons présents dans un autre lot validé restent disponibles. Vérifiez les positions et objectifs après suppression. Une suppression qui rend la reconstruction incohérente est refusée.
+## Estimer un prix de vente
 
-## Paramètres avancés
+Dans **Simulateur**, choisissez une action. Pour essayer sans relevé, ouvrez **Simulation libre**.
 
-Le référentiel Instruments reste accessible dans Paramètres > Paramètres avancés pour les diagnostics ISIN, cotations, OpenFIGI et logos.
+Indiquez la quantité et le bénéfice souhaité. Par exemple, pour gagner 10 € après frais sur l’ensemble de la vente, choisissez **€** et saisissez **10**. Cliquez sur **Calculer** pour obtenir le prix cible par titre.
 
-## Captures
+## Voir comment votre épargne pourrait évoluer
 
-À ajouter après recette sur une instance isolée avec données fictives. Aucune capture réelle n’a été réalisée dans ce lot.
-
-L’historique des imports est paginé (25 lots par page), filtrable par recherche et état. Dans Paramètres > Compte et affichage, le fuseau du navigateur peut remplacer Europe/Paris pour les horodatages affichés dans les imports et journaux. Ce réglage local ne change pas la planification serveur.
+Dans **Mon patrimoine → Projection d’épargne**, renseignez votre capital de départ, vos versements et la durée. Cliquez sur **Calculer la projection**. Le résultat dépend du rendement que vous avez choisi.
