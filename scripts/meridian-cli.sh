@@ -2,6 +2,11 @@
 # Meridian CLI managed v1
 set -euo pipefail
 
+# Clear only interactive terminals; preserve redirected output and automation.
+if [[ -t 0 && -t 1 && -n ${TERM:-} && ${TERM:-} != dumb && ${MERIDIAN_KEEP_SCREEN:-0} != 1 ]]; then
+  clear -x 2>/dev/null || printf '\033[H\033[2J'
+fi
+
 cyan= blue= gold= orange= purple= gray= reset=
 if [[ -t 1 && -z ${NO_COLOR+x} && ${TERM:-} != dumb ]]; then
   cyan=$'\e[1;96m' blue=$'\e[1;94m' gold=$'\e[93m'
@@ -170,7 +175,7 @@ case "$1" in
     sudo install -m 0755 -o root -g root scripts/meridian-cli.sh /usr/local/bin/meridian.new
     sudo mv -T /usr/local/bin/meridian.new /usr/local/bin/meridian
     printf '\n[4/4] État du conteneur\n'
-    exec /usr/local/bin/meridian status
+    exec env MERIDIAN_KEEP_SCREEN=1 /usr/local/bin/meridian status
     ;;
   uninstall)
     [[ -f /opt/meridian-lite/scripts/uninstall-linux.sh ]] || {
