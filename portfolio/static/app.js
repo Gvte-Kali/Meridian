@@ -1,3 +1,33 @@
+// Keep the two rows inside the visible area when Android resizes or restores the app.
+;(() => {
+  const shell = document.querySelector('body.with-nav');
+  if (!shell) return;
+  const mobile = window.matchMedia('(max-width: 800px)');
+  const view = window.visualViewport;
+  let frame = 0;
+  function fit() {
+    frame = 0;
+    if (!mobile.matches || (view && view.scale !== 1)) {
+      shell.style.removeProperty('--visible-height');
+      shell.style.removeProperty('--visible-top');
+      return;
+    }
+    const height = view?.height || window.innerHeight;
+    if (height <= 0) return;
+    shell.style.setProperty('--visible-height', Math.floor(height) + 'px');
+    shell.style.setProperty('--visible-top', Math.max(0, view?.offsetTop || 0) + 'px');
+  }
+  function schedule() {
+    if (!frame) frame = requestAnimationFrame(fit);
+  }
+  fit();
+  window.addEventListener('resize', schedule);
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('visibilitychange', schedule);
+  view?.addEventListener('resize', schedule);
+  view?.addEventListener('scroll', schedule);
+})();
+
 document.documentElement.classList.toggle('dark',localStorage.theme==='dark')
 document.querySelector('#theme')?.addEventListener('click',()=>{
   localStorage.theme=document.documentElement.classList.toggle('dark')?'dark':'light'
