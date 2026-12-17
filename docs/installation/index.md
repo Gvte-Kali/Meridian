@@ -142,7 +142,6 @@ Depuis votre compte habituel (sans sudo). Docker et Git sont installés automati
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/install-linux.sh -o /tmp/meridian-install-linux.sh
-less /tmp/meridian-install-linux.sh
 bash /tmp/meridian-install-linux.sh
 ```
 
@@ -191,11 +190,10 @@ meridian uninstall
 
 Elle ouvre le menu interactif de désinstallation avec les mêmes confirmations que le script autonome. Aucun effacement n'est effectué sans confirmation.
 
-Si la commande est absente (ancienne installation), télécharger et inspecter le désinstallateur depuis le compte habituel :
+Si la commande est absente (ancienne installation), télécharger le désinstallateur depuis le compte habituel :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/uninstall-linux.sh -o "$HOME/meridian-uninstall-linux.sh"
-less "$HOME/meridian-uninstall-linux.sh"
 bash "$HOME/meridian-uninstall-linux.sh"
 ```
 
