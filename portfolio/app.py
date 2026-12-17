@@ -1,5 +1,4 @@
 import csv
-import hashlib
 import json
 import os
 import secrets
@@ -33,7 +32,7 @@ from .ledger import (
 )
 from .sheets import synchronize
 from .trade import instrument_names, parse, transfer_hints
-from . import registry
+from . import registry, users
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
 from .display import transaction_label
@@ -119,9 +118,11 @@ async def protect(request, call_next):
 
 @app.get("/logos/{code}")
 def logo(request: Request, code: str):
-    if not request.session.get("auth") or not valid_isin(code):
+    if not valid_isin(code):
         raise HTTPException(404)
     with closing(connect()) as db:
+        if not users.current(db, request.session):
+            raise HTTPException(404)
         row = db.execute("SELECT image,media FROM instrument_logo WHERE isin=?", (code,)).fetchone()
         if not row:
             raise HTTPException(404)
@@ -139,30 +140,21 @@ def authenticate(db, session, form):
     if len(failures) == 10 and time.monotonic() - failures[0] < 60:
         raise ValueError("Trop de tentatives. Réessayez dans une minute.")
     failures.append(time.monotonic())
-    config = dict(db.execute("SELECT key,value FROM config"))
     username = account_name(form.get("username", ""))
-    password = form["password"]
-    if not 12 <= len(password) <= 128:
-        raise ValueError("Utilisez entre 12 et 128 caractères.")
-    if "setup" in config:
-        if not secrets.compare_digest(
-            config["setup"].encode(), form.get("code", "").strip().encode()
-        ):
+    password = form.get("password", "")
+    setup = db.execute("SELECT value FROM config WHERE key='setup'").fetchone()
+    if setup:
+        if not secrets.compare_digest(setup[0].encode(), form.get("code", "").strip().encode()):
             raise ValueError("Code initial incorrect.")
+        users.create(db, username, password)
         db.execute("DELETE FROM config WHERE key='setup'")
-        db.execute("INSERT INTO config VALUES ('username',?)", (username,))
-        config["salt"] = secrets.token_hex(16)
-        db.execute("INSERT INTO config VALUES ('salt',?)", (config["salt"],))
-    digest = hashlib.pbkdf2_hmac(
-        "sha256", password.encode(), bytes.fromhex(config["salt"]), 600000
-    ).hex()
-    if "password" not in config:
-        db.execute("INSERT INTO config VALUES ('password',?)", (digest,))
-    elif not (secrets.compare_digest(config.get("username", "admin"), username) and secrets.compare_digest(config["password"], digest)):
+    row = users.verify(db, username, password)
+    if not row:
         raise ValueError("Connexion refusée.")
     failures.clear()
     session.clear()
-    session.update(auth=True, csrf=secrets.token_urlsafe(), profile=1)
+    session.update(auth=True, uid=row["id"], revision=row["revision"], csrf=secrets.token_urlsafe(), profile=1)
+
 
 
 def write(db, session, form, owner, context):
@@ -170,7 +162,8 @@ def write(db, session, form, owner, context):
     if action == "login":
         authenticate(db, session, form)
         return
-    if not session.get("auth"):
+    actor = users.current(db, session)
+    if not actor:
         raise HTTPException(403)
 
     if action == "logout":
@@ -256,21 +249,25 @@ def write(db, session, form, owner, context):
         if not selected:
             raise ValueError("Correspondance inconnue.")
         db.execute("INSERT INTO instrument(isin,name,ticker) VALUES (?,?,?) ON CONFLICT(isin) DO UPDATE SET name=excluded.name,ticker=excluded.ticker", (code, selected["name"], selected["ticker"]))
-    elif action == "account_rename":
-        username = account_name(form.get("username", ""))
-        password = form.get("current_password", "")
-        if not 12 <= len(password) <= 128:
-            raise ValueError("Mot de passe actuel incorrect.")
+    elif action in ("account_rename", "user_manage"):
         if len(failures) == 10 and time.monotonic() - failures[0] < 60:
             raise ValueError("Trop de tentatives. Réessayez dans une minute.")
         failures.append(time.monotonic())
-        config = dict(db.execute("SELECT key,value FROM config WHERE key IN ('salt','password')"))
-        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(config["salt"]), 600000).hex()
-        if not secrets.compare_digest(config["password"], digest):
+        if not users.verify(db, actor["username"], form.get("current_password", "")):
             raise ValueError("Mot de passe actuel incorrect.")
         failures.clear()
-        db.execute("INSERT OR REPLACE INTO config VALUES ('username',?)", (username,))
-        session.clear()
+        if action == "account_rename":
+            operation, target, value = "rename", actor["username"], form.get("username", "")
+        else:
+            operation, target = form.get("operation", ""), form.get("target", "")
+            value = form.get("new_username", "") if operation == "rename" else form.get("new_password", "")
+            if operation in ("add", "passwd") and value != form.get("confirm_password", ""):
+                raise ValueError("Les mots de passe diffèrent.")
+            if operation == "delete" and form.get("confirmation") != "SUPPRIMER":
+                raise ValueError("Saisissez SUPPRIMER pour confirmer.")
+        users.change(db, operation, target, value)
+        if not users.current(db, session):
+            session.clear()
     elif action == "sheets":
         if form.get("consent") != "yes":
             raise ValueError("Confirmez le remplacement de l’onglet.")
@@ -579,6 +576,10 @@ async def index(request: Request, page: str = "patrimoine"):
         context["envelope"] = "CTO"
     with closing(connect()) as db, localcontext() as precision:
         precision.prec = 70
+        if session.get("auth") and not users.current(db, session):
+            session.clear()
+            csrf = session.setdefault("csrf", secrets.token_urlsafe())
+            context["csrf"] = csrf
         owner = session.get("profile", 1)
         if request.method == "POST":
             if form.get("csrf") != csrf:
@@ -603,13 +604,16 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["error"] = "Données invalides ou doublon."
             except ValueError as exc:
                 context["error"] = str(exc)
-        context["csrf"] = session["csrf"]
-        if not session.get("auth"):
+        context["csrf"] = session.setdefault("csrf", secrets.token_urlsafe())
+        actor = users.current(db, session)
+        if not actor:
             context["setup"] = bool(
                 db.execute("SELECT 1 FROM config WHERE key='setup'").fetchone()
             )
         else:
-            context["username"] = db.execute("SELECT value FROM config WHERE key='username'").fetchone()[0]
+            context["username"] = actor["username"]
+            if page == "parametres" and context["tab"] == "users":
+                context["login_users"] = users.list_users(db)
             profiles = db.execute("SELECT * FROM profile").fetchall()
             active = next(
                 (p for p in profiles if p["id"] == owner and not p["archived"]),

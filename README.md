@@ -88,3 +88,19 @@ Choisir un identifiant à l'activation. Les installations déjà activées utili
 ## Interface et importations
 
 Le guide [d’utilisation](docs/utilisation/index.md) décrit le compte courant fusionné, les filtres par calendrier et la suppression sélective des imports.
+
+## Administrateurs et récupération
+
+Dans Paramètres > Utilisateurs, créer, renommer, désactiver, réactiver, supprimer ou réinitialiser un compte. Tous les comptes ont les mêmes droits administrateur sur tous les profils ; ne créer que des comptes de confiance. La migration conserve l’identifiant et le mot de passe existants mais impose une reconnexion. Les patrimoines ne sont pas liés aux comptes.
+
+```bash
+meridian users
+meridian user add secours
+meridian user passwd secours
+meridian user rename secours admin-secours
+meridian user disable admin-secours
+meridian user enable admin-secours
+meridian user delete admin-secours
+```
+
+Les mots de passe sont saisis sans écho, jamais en argument. Les commandes nécessitent sudo et une image Docker Meridian déjà construite ; elles utilisent le volume existant, même si le service web est arrêté. Le dernier administrateur actif est protégé. Une modification invalide les anciennes sessions du compte.

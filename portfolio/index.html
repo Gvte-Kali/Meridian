@@ -144,7 +144,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% else %}
 
 <div class="settings-tabs tabs" aria-label="Rubriques des paramètres">
-{% for k,l in [('profiles','Profils'),('api','Sources de données'),('registry','Paramètres avancés'),('sheets','Google Sheets'),('account','Compte et affichage')] %}
+{% for k,l in [('profiles','Profils'),('api','Sources de données'),('registry','Paramètres avancés'),('sheets','Google Sheets'),('account','Compte et affichage'),('users','Utilisateurs')] %}
 <a href="?tab={{ k }}" {% if tab==k %}aria-current="page"{% endif %}>{{ l }}</a>
 {% endfor %}</div>
 {% if tab=='api' %}
@@ -176,6 +176,17 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <label><input type="checkbox" name="consent" value="yes" required>Remplacer les valeurs des colonnes A à F de Positions par les identifiants, quantités, coûts et valorisations du profil actif</label>
 <button>Exporter vers Google Sheets</button></form></details>
 
+{% elif tab=='users' %}
+<section class="settings-panel"><h2>Utilisateurs</h2><p>Tous les comptes sont administrateurs et ont accès à tous les patrimoines et paramètres. Les profils patrimoniaux restent indépendants. Une modification de compte révoque ses sessions existantes.</p>
+<div class="table-wrap"><table><thead><tr><th>Identifiant</th><th>Rôle</th><th>État</th><th>Actions</th></tr></thead><tbody>
+{% for user in login_users %}<tr><td>{{ user.username }}{% if user.username==username %} · Vous{% endif %}</td><td>Administrateur</td><td>{{ '✓ Actif' if user.enabled else '— Désactivé' }}</td><td>
+<details><summary>Gérer</summary>
+<form method="post">{{ token('user_manage') }}<input type="hidden" name="target" value="{{ user.username }}"><input type="hidden" name="operation" value="rename">{{ field('Nouvel identifiant','new_username') }}{{ field('Votre mot de passe actuel','current_password','','password') }}<button>Renommer</button></form>
+<form method="post">{{ token('user_manage') }}<input type="hidden" name="target" value="{{ user.username }}"><input type="hidden" name="operation" value="passwd">{{ field('Nouveau mot de passe','new_password','','password') }}{{ field('Confirmer le nouveau mot de passe','confirm_password','','password') }}{{ field('Votre mot de passe actuel','current_password','','password') }}<button>Réinitialiser le mot de passe</button></form>
+<form method="post">{{ token('user_manage') }}<input type="hidden" name="target" value="{{ user.username }}"><input type="hidden" name="operation" value="{{ 'disable' if user.enabled else 'enable' }}">{{ field('Votre mot de passe actuel','current_password','','password') }}<button>{{ 'Désactiver' if user.enabled else 'Réactiver' }}</button></form>
+<form method="post">{{ token('user_manage') }}<input type="hidden" name="target" value="{{ user.username }}"><input type="hidden" name="operation" value="delete">{{ field('Saisir SUPPRIMER','confirmation') }}{{ field('Votre mot de passe actuel','current_password','','password') }}<button class="danger">Supprimer le compte</button></form>
+</details></td></tr>{% endfor %}</tbody></table></div></section>
+<section class="settings-panel"><h3>Créer un administrateur</h3><form method="post">{{ token('user_manage') }}<input type="hidden" name="operation" value="add">{{ field('Identifiant','target') }}{{ field('Mot de passe (12 à 128 caractères)','new_password','','password') }}{{ field('Confirmer le mot de passe','confirm_password','','password') }}{{ field('Votre mot de passe actuel','current_password','','password') }}<button>Créer le compte</button></form></section>
 {% elif tab=='account' %}
 <article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
 <form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>

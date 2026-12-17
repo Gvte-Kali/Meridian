@@ -97,9 +97,9 @@ def initialize():
         db.execute("CREATE TABLE IF NOT EXISTS api_log(id INTEGER PRIMARY KEY AUTOINCREMENT, provider TEXT NOT NULL, at TEXT NOT NULL, operation TEXT NOT NULL, status TEXT NOT NULL, detail TEXT NOT NULL, ms INTEGER NOT NULL)")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
-        # Existing installations retain their password and receive a predictable login.
-        if db.execute("SELECT 1 FROM config WHERE key='password'").fetchone():
-            db.execute("INSERT OR IGNORE INTO config VALUES ('username','admin')")
+        # Migrate the existing administrator without changing the password or profiles.
+        from .users import migrate
+        migrate(db)
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
@@ -167,8 +167,9 @@ if __name__ == "__main__":
             )
     elif mode == "accounts":
         with closing(connect()) as db:
-            row = db.execute("SELECT value FROM config WHERE key='username'").fetchone()
-            print("Compte administrateur : " + row[0] if row else "Compte administrateur non initialisé.")
+            from .users import list_users
+            for row in list_users(db):
+                print("Administrateur : " + row["username"] + (" (actif)" if row["enabled"] else " (désactivé)"))
             print("Profils patrimoniaux (distincts des comptes de connexion) :")
             for profile in db.execute("SELECT id,name,archived FROM profile ORDER BY id"):
                 print(f"  {profile['id']} — {profile['name']!r}" + (" (archivé)" if profile["archived"] else ""))

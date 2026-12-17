@@ -40,3 +40,6 @@ M08 — Projection multi-portefeuilles : onglet dédié, intérêts composés, i
 
 - [ ] Recette ergonomie des imports, projection et heure locale.
 - [ ] Gestion multi-utilisateurs : authentification, révocation, migration et tests de sécurité.
+
+- [x] Implémentation gestion des administrateurs web/CLI et migration.
+- [ ] Recette de migration, révocation, accès CLI hors service et préservation des patrimoines.

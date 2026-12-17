@@ -24,3 +24,5 @@ Nettoyage de main après M00. Retrait de la pile PostgreSQL et n8n, des ancienne
 - Tableau paginé des imports, projection restructurée, fuseau d’affichage du navigateur, libellés simplifiés.
 
 - Boutons indépendants pour enregistrer OpenFIGI et Twelve Data ; rappel des crédits Basic et des droits d’usage.
+
+- Gestion des comptes administrateurs indépendants des patrimoines, migration du compte existant, révocation des sessions et CLI de récupération.

@@ -130,3 +130,11 @@ Recette clés API — non exécutée
 [ ] Enregistrer OpenFIGI indépendamment de Twelve Data et vérifier la persistance.
 [ ] Enregistrer Twelve Data sans activer les cours ; vérifier que OpenFIGI reste inchangé.
 [ ] Champs vides, suppression explicite et absence de clés dans les réponses HTML.
+
+Recette comptes — non exécutée
+[ ] Migration du compte existant et reconnexion avec ancien mot de passe.
+[ ] Création, renommage, réinitialisation, désactivation, réactivation et suppression web/CLI.
+[ ] Ancienne session refusée après chaque mutation et accès logo refusé.
+[ ] Dernier administrateur actif protégé, y compris via CLI.
+[ ] Patrimoines, imports et paramètres conservés.
+[ ] CLI de récupération lorsque le service est arrêté.

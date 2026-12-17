@@ -3,8 +3,26 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|accounts|update|uninstall}"
+  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|accounts|update|uninstall|users}" "         meridian user {add|passwd|rename|disable|enable|delete} IDENTIFIANT [NOUVEL_IDENTIFIANT]"
 }
+if [[ ${1:-} == user || ${1:-} == users ]]; then
+  cd /opt/meridian-lite
+  if [[ $1 == users ]]; then
+    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    set -- list
+  else
+    shift
+    case "${1:-}" in
+      rename) [[ $# -eq 3 ]] || { usage >&2; exit 2; } ;;
+      add|passwd|disable|enable|delete) [[ $# -eq 2 ]] || { usage >&2; exit 2; } ;;
+      *) usage >&2; exit 2 ;;
+    esac
+  fi
+  sudo -k
+  sudo -v
+  # A one-shot container can recover accounts even when the web service is stopped.
+  exec sudo docker compose -p meridian-lite run --rm --no-deps app python -m portfolio.users "$@"
+fi
 if [[ $# -ne 1 ]]; then
   usage >&2
   exit 2
