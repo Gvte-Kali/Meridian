@@ -188,3 +188,9 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
   .mobile-tools .mobile-profile-picker small,.mobile-tools .mobile-profile-picker label{color:#cbd5e1}
   .mobile-tools .mobile-profile-picker form{display:grid;gap:8px;margin-top:8px}
 }
+
+@media (max-width:800px), (pointer:coarse) and (max-height:540px) and (max-width:1100px){
+  .mobile-tools.left-handed{grid-template-columns:minmax(0,7fr) minmax(0,3fr)}
+  .mobile-tools.left-handed > .mobile-actions{grid-column:2;grid-row:1}
+  .mobile-tools.left-handed > details:not(.mobile-actions){grid-column:1;grid-row:1}
+}
