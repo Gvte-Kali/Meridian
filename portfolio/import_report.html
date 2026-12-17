@@ -1,0 +1,90 @@
+{% macro choose(name, selected='') %}
+<select name="{{ name }}" required>
+  <option value="">Choisir une catégorie</option>
+  {% for code,label in classes.items() if code not in ('security','pending') %}
+  <option value="{{ code }}" {% if code==selected %}selected{% endif %}>{{ label }}</option>
+  {% endfor %}
+</select>
+{% endmacro %}
+{% macro draft(action) %}
+{{ token(action) }}
+<input type="hidden" name="id" value="{{ batch }}">
+<input type="hidden" name="review_token" value="{{ review_token }}">
+{% endmacro %}
+{% if import_issues %}
+<article role="alert">
+  <h3>Import bloqué · aucune opération ajoutée</h3>
+  <p>{{ read_count }} lignes lues · {{ import_issues|length }} à corriger. Vérifiez le fichier avant de le sélectionner à nouveau.</p>
+  {% for issue in import_issues %}<p>Ligne {{ issue.line }} · {{ issue.reason }}</p>{% endfor %}
+</article>
+{% endif %}
+{% if report %}
+<article>
+  <h3>{{ report_state or 'Aperçu' }} · {{ report.filename or ('Lot #' ~ batch) }}</h3>
+  <p>{{ active.name }} · {{ preview[0].date }} au {{ preview[-1].date }}</p>
+  {% if report.data %}
+  <p><b>{{ report.lines|length }} lignes lues</b> · {{ added }} nouvelles · {{ report.known|length }} déjà connues · {{ report.repeats }} répétées dans le fichier</p>
+  {% else %}<p>Ancien import · {{ preview|length }} opérations conservées. Les numéros de ligne et les doublons d’origine sont indisponibles.</p>{% endif %}
+  {% for marker,count in report.markers.items() %}<span class="badge">{{ marker }} · {{ count }}</span>{% endfor %}
+  {% if report.markers %}<p>Les mentions Round-up et Saveback décrivent des opérations déjà comptées. Elles ne créent aucun mouvement supplémentaire.</p>{% endif %}
+  {% if report.groups %}
+  <h3>Opérations à catégoriser</h3>
+  <p>Choisissez une catégorie par type. La case facultative enregistre ce choix pour les prochains imports du profil après validation. Les opérations passées restent inchangées.</p>
+  <form method="post" action="/activite">{{ draft('review_csv') }}
+    {% for kind,rows in report.groups.items() %}
+    <article><label>{{ kind }} · {{ rows|length }} opération(s) {{ choose('class_' ~ loop.index0) }}</label>
+    {% for e in rows[:3] %}<small>{{ e.date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }} · {{ e.amount }} €</small>{% endfor %}
+    <label><input type="checkbox" name="remember_{{ loop.index0 }}" value="yes"> Mémoriser pour ce profil</label></article>
+    {% endfor %}
+    <button>Appliquer et revoir l’aperçu</button>
+  </form>
+  {% endif %}
+  <details><summary>Montants par compte et par catégorie</summary>
+    <p>Montants déclarés dans ce fichier, opérations déjà connues comprises. Chaque identifiant compte une seule fois.</p>
+    {% for pair,values in report.totals.items() %}
+    <p>{{ 'CTO' if pair[0]=='DEFAULT' else 'PEA' }} · {{ classes.get(pair[1],pair[1]) }} ({{ values[0] }}) · {{ values[1]|eur }}</p>
+    {% endfor %}
+    {% if report.accounting %}
+    <p>{{ report.accounting.matched_pairs }} paire(s) de virements rapprochée(s) dans le fichier.</p>
+    {% for c in report.accounting.cash %}<p>{{ 'CTO' if c.account_type=='DEFAULT' else 'PEA' }} · Total déclaré {{ c.declared|eur }} · Virements non rapprochés {{ c.unresolved_transfers|eur }}</p>{% endfor %}
+    {% endif %}
+  </details>
+  {% if report.accounting %}
+  {% for p in report.accounting.positions if p.incomplete or p.uncertain %}
+  <p role="alert">{{ p.isin }} · {% if p.incomplete %}Historique incomplet dans ce fichier. {% endif %}{% if p.uncertain %}Montant ou frais à vérifier.{% endif %} Coût non calculable avec ce relevé seul.</p>
+  {% endfor %}
+  {% endif %}
+  {% for kind,category in report.data.get('choices',{}).items() if kind not in report.data.get('proposed',{}) %}<p>Choix pour ce fichier · {{ kind }} → {{ classes[category] }}</p>{% endfor %}
+  {% for kind,category in report.data.get('proposed',{}).items() %}<p>Règle {{ 'à enregistrer' if review_token else 'à la validation' }} · {{ kind }} → {{ classes[category] }}</p>{% endfor %}
+  {% for kind,category in report.data.get('applied',{}).items() %}<p>Règle appliquée · {{ kind }} → {{ classes[category] }}</p>{% endfor %}
+  <details><summary>Vérifier toutes les lignes</summary>
+    {% if report.data %}<small>Empreinte SHA-256 du fichier · {{ report.data.sha256 }}</small>{% endif %}
+    <div data-table>
+    <div class="bar"><input data-filter type="search" placeholder="Type, date, identifiant…" aria-label="Rechercher une opération">
+    <select data-kind aria-label="État des lignes"><option value="">Tous les états</option>{% for status in ('Nouvelle','Connue','Répétée','Historique') %}<option>{{ status }}</option>{% endfor %}</select></div>
+    {% for line in report.lines %}
+    {% set e=report.index[line.uid] %}
+    {% set status='Historique' if not report.data else 'Répétée' if line.duplicate else 'Connue' if line.uid in report.known else 'Nouvelle' %}
+    <p data-row data-kind="{{ status }}"><b>{{ line.line or '—' }} · {{ status }} · {{ e.date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }}</b>
+      <br>{{ e.type|transaction_label }} · {{ classes.get(e.classification,e.classification) }}{% if line.benefit %} · {{ line.benefit }}{% if line.inherited %} (historique){% endif %}{% endif %} · {{ e.amount }} €
+      {% if e.isin %}<br>{{ e.isin }} · {{ e.shares }} titre(s) à {{ e.price }} €{% endif %}
+      <small>Frais {{ e.fee or '—' }} · Taxe {{ e.tax or '—' }} · {{ e.type }} · {{ line.uid }}</small>
+    </p>{% endfor %}
+    <div class="bar"><button type="button" data-prev>Précédent</button><small data-count aria-live="polite"></small><button type="button" data-next>Suivant</button></div>
+    </div>
+  </details>
+  {% if review_token and not report.groups %}
+  <form method="post" action="/activite">{{ draft('confirm') }}<button>Valider l’import</button><a href="/activite">Quitter sans valider</a></form>
+  {% endif %}
+</article>
+{% endif %}
+<details><summary>Règles de catégorisation · {{ rules|length }}</summary>
+<p>Ces choix concernent uniquement les nouvelles opérations de {{ active.name }}.</p>
+{% for kind,category in rules.items() %}
+<form method="post" action="/activite">{{ token() }}
+<input type="hidden" name="kind" value="{{ kind }}"><input type="hidden" name="old" value="{{ category }}">
+<label>{{ kind }} {{ choose('category',category) }}</label>
+<button name="action" value="edit_rule">Modifier</button>
+<button name="action" value="delete_rule" formnovalidate>Supprimer la règle</button></form>
+{% else %}<p>Aucune règle enregistrée.</p>{% endfor %}
+</details>

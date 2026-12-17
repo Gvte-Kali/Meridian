@@ -31,7 +31,7 @@ from .ledger import (
     valid_isin,
 )
 from .sheets import synchronize
-from .trade import CASH_CLASSES, instrument_names, parse, transfer_hints
+from . import imports
 from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
@@ -378,55 +378,14 @@ def write(db, session, form, owner, context):
             raise ValueError("Logo local invalide.")
         db.execute("INSERT OR REPLACE INTO instrument VALUES (?,?,?,?)", (code, name, ticker, logo))
     elif action == "preview":
-        data = form["file"].file.read().decode("utf-8-sig")
-        db.execute("CREATE TABLE IF NOT EXISTS import_rule(owner INTEGER, kind TEXT, classification TEXT, PRIMARY KEY(owner,kind))")
-        rules = dict(db.execute("SELECT kind,classification FROM import_rule WHERE owner=?", (owner,)))
-        supplied = {key[5:]: value for key, value in form.items() if key.startswith("rule_") and value in CASH_CLASSES}
-        parsed, issues = parse(data, valid_isin, rules | supplied)
-        if issues and all("type" in issue for issue in issues):
-            context.update(import_issues=issues, import_classes=CASH_CLASSES)
-            return
-        if issues or not parsed or any(e["currency"] != "EUR" for e in parsed):
-            raise ValueError(
-                "CSV refusé. Vérifiez le format et la devise EUR. " + str(issues[:3])
-            )
-        for kind, classification in supplied.items():
-            if any(e["type"] == kind and e["classification"] == classification for e in parsed):
-                db.execute("INSERT OR REPLACE INTO import_rule VALUES (?,?,?)", (owner, kind, classification))
-        mapping = {}
-        for kind in {e["account_type"] for e in parsed}:
-            book = int(form[kind])
-            if not db.execute(
-                "SELECT 1 FROM book WHERE id=? AND owner=? AND kind=?",
-                (book, owner, "CTO" if kind == "DEFAULT" else kind),
-            ).fetchone():
-                raise ValueError("Vérifiez les destinations.")
-            mapping[kind] = book
-        key = db.execute(
-            "INSERT INTO batch(owner,created,state,events,pea,other) VALUES (?,?,'aperçu',?,?,?)",
-            (
-                owner,
-                now(),
-                json.dumps(parsed),
-                mapping.get("PEA"),
-                mapping.get("DEFAULT"),
-            ),
-        ).lastrowid
-        filename = str(form["file"].filename or "").replace("\\", "/").rsplit("/", 1)[-1][:255]
-        db.execute("UPDATE batch SET filename=? WHERE id=? AND owner=?", (filename, key, owner))
-        db.execute(
-            "DELETE FROM batch WHERE state='aperçu' AND owner=? AND id<>?", (owner, key)
-        )
-        for uid,hint in transfer_hints(data).items():
-            db.execute("INSERT INTO transfer_hint VALUES (?,?,?)",(key,uid,hint))
-        for code, label in instrument_names(data, valid_isin).items():
-            db.execute("INSERT INTO broker_identity VALUES (?,?,?)", (key,code,label))
-        context.update(
-            preview=parsed,
-            batch=key,
-            added=len(events(db, owner, key)) - len(events(db, owner)),
-        )
+        imports.preview(db, owner, actor["id"], form, context)
+    elif action == "review_csv":
+        imports.review(db, owner, actor["id"], form, context)
+    elif action in ("edit_rule", "delete_rule"):
+        imports.manage(db, owner, form)
     elif action in ("confirm", "undo"):
+        if action == "confirm":
+            imports.confirm(db, owner, actor["id"], form)
         previous_codes=set(registry.known_codes(db))
         before, after = (
             ("aperçu", "validé") if action == "confirm" else ("validé", "annulé")
@@ -646,6 +605,8 @@ async def index(request: Request, page: str = "patrimoine"):
                         session["backup_warning"] = True
                 if form.get("action") in ("reference_sync", "provider_config", "figi_config", "prices_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
+                if action == "confirm":
+                    return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues")
                 ):
@@ -679,6 +640,21 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["saved_sim"] = persistence.get(db, actor["id"], scope, {})
             if page == "patrimoine" and context["tab"] == "projection" and not form:
                 context["form"] = persistence.get(db, actor["id"], f"projection:{owner}", {})
+            context["classes"] = imports.LABELS
+            if page == "activite":
+                context["rules"] = imports.rules(db, owner)
+                report_id = request.query_params.get("report")
+                if report_id and request.method == "GET":
+                    try:
+                        if not report_id.isascii() or not report_id.isdigit() or len(report_id)>18:
+                            raise ValueError("Numéro de lot invalide.")
+                        record, parsed, data = imports.load(db, owner, int(report_id))
+                        context["report_state"] = record["state"]
+                        imports.show(context, record["id"], record["filename"], parsed, data)
+                    except ValueError as exc:
+                        context["error"] = str(exc)
+            if page == "patrimoine" and context["tab"] == "courant":
+                context["benefits"] = imports.benefits(db, owner)
             rows = list(positions(db, owner).values())
             for position in rows:
                 if position.get("at"):

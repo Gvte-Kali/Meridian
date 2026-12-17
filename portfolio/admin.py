@@ -102,6 +102,8 @@ def initialize():
         migrate(db)
         from . import persistence
         persistence.migrate(db)
+        from . import imports
+        imports.migrate(db)
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 

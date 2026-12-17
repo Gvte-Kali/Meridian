@@ -138,3 +138,17 @@ Recette comptes — non exécutée
 [ ] Dernier administrateur actif protégé, y compris via CLI.
 [ ] Patrimoines, imports et paramètres conservés.
 [ ] CLI de récupération lorsque le service est arrêté.
+
+Import CSV · I3 à I9
+Tests locaux sur base temporaire depuis la racine du dépôt
+python -m unittest discover -s tests -p 'test_csv_pipeline.py' -v
+python -m unittest discover -s tests -p 'test_persistence.py' -v
+
+I10 · Recette à réaliser ensemble sur Pi 3, dans un environnement isolé
+[ ] Conserver une sauvegarde indépendante avant toute mise à jour et vérifier qu’elle est lisible.
+[ ] Comparer les positions et les opérations historiques avant et après migration sur une copie.
+[ ] Contrôler les totaux CTO et PEA, les achats, les ventes, les frais et les virements sur deux CSV réels se chevauchant.
+[ ] Comparer les mentions Round-up Visa et Amazon aux justificatifs. Saveback à vérifier dès qu’un exemple réel est disponible.
+[ ] Classer un type CASH, valider, redémarrer puis modifier et supprimer la règle. Vérifier le second profil.
+[ ] Réimporter, comparer les identifiants et tester un conflit sur données fictives. Vérifier les deux copies automatiques.
+[ ] Mesurer temps et mémoire sur le Pi 3. Vérifier la lisibilité du rapport sur téléphone et ordinateur.

@@ -38,20 +38,16 @@ def valid_isin(code):
 
 
 def events(db, owner, incoming=None):
-    seen = {}
     mapped = {}
     for batch in db.execute(
-        "SELECT * FROM batch WHERE state='validé' OR id=?", (incoming,)
+        "SELECT * FROM batch WHERE owner=? AND (state='validé' OR id=?) ORDER BY id",
+        (owner, incoming),
     ):
         for event in json.loads(batch["events"]):
             book = batch["pea" if event["account_type"] == "PEA" else "other"]
             uid = event["transaction_id"]
-            if seen.setdefault(uid, (book, event)) != (book, event):
-                raise ValueError(
-                    "UUID en conflit ou déjà associé à un autre portefeuille."
-                )
-            if batch["owner"] == owner:
-                mapped[uid] = (book, event)
+            if mapped.setdefault(uid, (book, event)) != (book, event):
+                raise ValueError("UUID en conflit ou déjà associé à un autre portefeuille.")
     return sorted(mapped.values(), key=lambda pair: pair[1]["datetime"])
 
 

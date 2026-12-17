@@ -78,14 +78,23 @@ def decimal_field(value):
 CASH_CLASSES = ("funding", "transfer", "spending", "reward", "income", "tax", "other")
 
 
-def parse(source, validate_isin, rules=None):
-    stream = StringIO(source.lstrip("\ufeff"), newline="")
-    reader = csv.reader(stream, strict=True)
+def benefit(item):
+    """Only explicit broker codes or a complete, unambiguous purchase label."""
+    if item["type"] == "BENEFITS_SAVEBACK":
+        return "Saveback"
+    if item["type"] != "BUY":
+        return ""
+    label = " ".join(item.get("description", "").casefold().split())
+    return {"round up": "Round-up", "round-up": "Round-up", "roundup": "Round-up",
+            "saveback": "Saveback"}.get(label, "")
+
+
+def parse(source, validate_isin, rules=None, *, review=None):
+    reader = csv.reader(StringIO(source.lstrip("\ufeff"), newline=""), strict=True)
     headers = tuple(next(reader, []))
     if len(headers) != len(HEADERS) or set(headers) != set(HEADERS):
         raise ValueError("En-têtes Trade Republic FR non reconnus.")
-    events = {}
-    issues = []
+    events, issues, marks = {}, [], {}
     for line, row in enumerate(reader, 2):
         if line > 20001:
             raise ValueError("Limite de 20 000 opérations par aperçu.")
@@ -93,18 +102,31 @@ def parse(source, validate_isin, rules=None):
             if len(row) != len(HEADERS):
                 raise ValueError("Nombre de colonnes invalide")
             item = dict(zip(headers, row))
-            event = parse_event(item, validate_isin, rules)
-            previous = events.setdefault(event["transaction_id"], event)
-            if previous != event:
-                raise ValueError("UUID en conflit dans le fichier")
+            kind = item["type"]
+            if not kind.strip() or len(kind) > 120 or not kind.isprintable():
+                raise ValueError("Code d’opération absent ou invalide")
+            unknown = kind not in TYPES and kind not in (rules or {})
+            if unknown and review is not None:
+                # A pending cash event must pass every other check first.
+                event = parse_event(item, validate_isin, {kind: "other"})
+                event["classification"] = "pending"
+            else:
+                event = parse_event(item, validate_isin, rules)
+            if review is not None and event["currency"] != "EUR":
+                raise ValueError("Seuls les relevés en euros sont pris en charge")
+            uid = event["transaction_id"]
+            marker = benefit(item)
+            if uid in events and (events[uid] != event or marks[uid] != marker):
+                raise ValueError("Même identifiant avec des données différentes")
+            if review is not None:
+                review.append(dict(line=line, uid=uid, duplicate=uid in events, benefit=marker))
+            events[uid], marks[uid] = event, marker
         except ValueError as exc:
             issue = {"line": line, "reason": str(exc)}
-            if len(row) == len(HEADERS) and item["type"] not in TYPES and item["category"] == "CASH" and not item["shares"] and not item["price"]:
+            if len(row) == len(headers) and item["type"] not in TYPES and item["category"] == "CASH" and not item["shares"] and not item["price"]:
                 issue.update(type=item["type"], date=item["date"], amount=item["amount"])
             issues.append(issue)
-    return sorted(
-        events.values(), key=lambda event: (event["datetime"], event["transaction_id"])
-    ), issues
+    return sorted(events.values(), key=lambda event: (event["datetime"], event["transaction_id"])), issues
 
 
 def parse_event(item, validate_isin, rules=None):
@@ -281,6 +303,8 @@ def reconstruct(events):
                     bucket["rewards"] += amount
                 elif kind in ("income", "tax", "other"):
                     bucket[kind] += amount
+                else:
+                    raise ValueError("Catégorie non comptabilisée : " + str(kind))
                 continue
             key = (account, event["isin"], currency)
             position = positions.setdefault(

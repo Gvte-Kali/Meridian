@@ -43,3 +43,20 @@ M08 — Projection multi-portefeuilles : onglet dédié, intérêts composés, i
 
 - [x] Implémentation gestion des administrateurs web/CLI et migration.
 - [ ] Recette de migration, révocation, accès CLI hors service et préservation des patrimoines.
+
+## Import CSV Trade Republic · I3 à I10
+
+I3 à I9 sont implémentées et testées sur des données synthétiques. La recette sur Raspberry Pi reste ouverte.
+
+| Phase | Périmètre |
+|---|---|
+| I3 | Titres, mouvements de liquidités, revenus, fiscalité, primes, transferts et montants ambigus |
+| I4 | Choix par type de mouvement CASH sans quantité ni prix, par groupes de 50 types |
+| I5 | Règles SQLite par profil, facultatives, modifiables et supprimables sans réécriture historique |
+| I6 | Code BENEFITS_SAVEBACK et libellé complet Round Up, Round-up, Roundup ou Saveback pour un achat. Aucun classement par montant ou par entreprise |
+| I7 | Contrôle des identifiants par profil, conservation des catégories historiques et blocage des conflits |
+| I8 | Rapport par lot, lignes, empreinte du fichier, répartition, répétitions et avertissements |
+| I9 | Tests locaux et documentation. Contrôles de terrain dans tests.txt |
+| I10 | À réaliser ensemble sur Pi 3 avec une copie de la base et des CSV réels |
+
+Les anciens lots sans rapport affichent les données disponibles. Les numéros de ligne, les répétitions originales et les mentions absentes ne sont pas reconstitués. Le rapport d’un fichier seul peut signaler une vente sans achat antérieur si l’achat est dans un autre relevé.

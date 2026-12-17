@@ -12,3 +12,12 @@ LABELS = {
 
 def transaction_label(code):
     return LABELS.get(code, code)
+
+LABELS.update({
+    "CUSTOMER_INBOUND": "Dépôt",
+    "TRANSFER_DIRECT_DEBIT_INBOUND": "Virement par prélèvement",
+    "DIVIDEND": "Dividende", "DISTRIBUTION": "Distribution",
+    "INTEREST_PAYMENT": "Intérêts", "BENEFITS_SAVEBACK": "Prime Saveback",
+    "CARD_TRANSACTION_INTERNATIONAL": "Paiement international",
+    "TAX_OPTIMIZATION": "Régularisation fiscale",
+})
