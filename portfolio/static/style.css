@@ -32,12 +32,12 @@ aside{inset:auto 0 0;width:100%;padding:8px 3px calc(8px + env(safe-area-inset-b
 aside .brand{display:none}
 body.with-nav{
   position:fixed;
-  inset:0;
+  inset:var(--visible-top,0px) 0 auto;
   display:grid;
   overflow:hidden;
   height:100vh;
-  height:100dvh;
-  grid-template-rows:minmax(0,1fr) auto;
+  height:var(--visible-height,100dvh);
+  grid-template-rows:minmax(0,1fr) max-content;
   grid-template-columns:minmax(0,1fr);
 }
 body.with-nav > main{
@@ -114,4 +114,9 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
     box-shadow:0 -6px 24px #0003;
   }
   .mobile-tools nav a{flex-direction:row;justify-content:flex-start;padding:10px 14px;gap:12px;font-size:15px}
+}
+
+.app-refresh{display:none}
+@media(max-width:800px) and (display-mode:standalone), (max-width:800px) and (display-mode:fullscreen){
+  .app-refresh{display:inline-flex;align-items:center;min-height:44px;font-size:14px}
 }
