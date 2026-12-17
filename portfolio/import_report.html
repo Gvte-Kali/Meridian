@@ -23,7 +23,10 @@
   <h3>{{ report_state or 'Aperçu' }} · {{ report.filename or ('Lot #' ~ batch) }}</h3>
   <p>{{ active.name }} · {{ preview[0].date }} au {{ preview[-1].date }}</p>
   {% if report.data %}
-  <p><b>{{ report.lines|length }} lignes lues</b> · {{ added }} nouvelles · {{ report.known|length }} déjà connues · {{ report.repeats }} répétées dans le fichier</p>
+  <div class="csv-counts" aria-label="Compte-rendu de lecture">
+  {% for label,count in [('Lignes lues',report.lines|length),('Nouvelles',added),('Déjà connues',report.known|length),('Répétées',report.repeats)] %}
+  <div><small>{{ label }}</small><b>{{ count }}</b></div>
+  {% endfor %}</div>
   {% else %}<p>Ancien import · {{ preview|length }} opérations conservées. Les numéros de ligne et les doublons d’origine sont indisponibles.</p>{% endif %}
   {% for marker,count in report.markers.items() %}<span class="badge">{{ marker }} · {{ count }}</span>{% endfor %}
   {% if report.markers %}<p>Les mentions Round-up et Saveback décrivent des opérations déjà comptées. Elles ne créent aucun mouvement supplémentaire.</p>{% endif %}
@@ -39,15 +42,29 @@
     <button>Appliquer et revoir l’aperçu</button>
   </form>
   {% endif %}
-  <details><summary>Montants par compte et par catégorie</summary>
-    <p>Montants déclarés dans ce fichier, opérations déjà connues comprises. Chaque identifiant compte une seule fois.</p>
-    {% for pair,values in report.totals.items() %}
-    <p>{{ 'CTO' if pair[0]=='DEFAULT' else 'PEA' }} · {{ classes.get(pair[1],pair[1]) }} ({{ values[0] }}) · {{ values[1]|eur }}</p>
+  <details class="csv-breakdown"><summary>Montants par compte et par catégorie</summary>
+    <p>Montants nets déclarés dans le fichier, opérations déjà connues comprises. Chaque identifiant compte une seule fois.</p>
+    <div class="csv-accounts">
+    {% for account in ('DEFAULT','PEA') %}
+      {% set categories = report.totals.items()|selectattr('0.0','equalto',account)|list %}
+      {% if categories %}
+      <div class="csv-account">
+        <h3>{{ 'CTO' if account=='DEFAULT' else 'PEA' }}</h3>
+        <dl class="csv-categories">
+        {% for pair,values in categories|sort(attribute='0.1') %}
+          <div><dt>{{ classes.get(pair[1],pair[1]) }}<small>{{ values[0] }} opération(s)</small></dt><dd class="{{ 'loss' if values[1]<0 else 'profit' if values[1]>0 else '' }}">{{ '+' if values[1]>0 else '' }}{{ values[1]|eur }}</dd></div>
+        {% endfor %}
+        </dl>
+        {% if report.accounting %}
+        {% for c in report.accounting.cash if c.account_type==account %}
+        <dl class="csv-totals"><div><dt>Total déclaré</dt><dd>{{ c.declared|eur }}</dd></div><div><dt>Virements non rapprochés</dt><dd>{{ c.unresolved_transfers|eur }}</dd></div></dl>
+        {% endfor %}
+        {% endif %}
+      </div>
+      {% endif %}
     {% endfor %}
-    {% if report.accounting %}
-    <p>{{ report.accounting.matched_pairs }} paire(s) de virements rapprochée(s) dans le fichier.</p>
-    {% for c in report.accounting.cash %}<p>{{ 'CTO' if c.account_type=='DEFAULT' else 'PEA' }} · Total déclaré {{ c.declared|eur }} · Virements non rapprochés {{ c.unresolved_transfers|eur }}</p>{% endfor %}
-    {% endif %}
+    </div>
+    {% if report.accounting %}<p class="csv-note">{{ report.accounting.matched_pairs }} paire(s) de virements rapprochée(s) dans le fichier.</p>{% endif %}
   </details>
   {% if report.accounting %}
   {% for p in report.accounting.positions if p.incomplete or p.uncertain %}
