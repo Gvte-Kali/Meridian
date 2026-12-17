@@ -162,3 +162,19 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
   .mobile-actions nav button{width:100%;text-align:left;min-height:48px}
   header .header-logout{display:none}
 }
+
+.header-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.header-controls form{margin:0}
+.profile-picker{position:relative;margin:0;padding:0;border:0;background:transparent}
+.profile-picker>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);list-style:none}
+.profile-picker>summary::-webkit-details-marker{display:none}
+.profile-picker>summary::after{content:'▾'}
+.profile-popover{position:absolute;z-index:20;right:0;top:calc(100% + 8px);width:min(280px,calc(100vw - 48px));padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 6px 20px #0003}
+.profile-popover form{display:grid;gap:10px;margin-top:10px}.profile-popover select{width:100%}
+.theme-icon{display:grid;place-items:center;background:var(--panel);color:var(--ink);padding:10px;min-width:46px}
+.theme-icon:hover{background:var(--bg)}
+.mobile-actions nav .mobile-theme{background:#1e293b;color:#fff;border-color:#475569}
+@media (max-width:800px), (pointer:coarse) and (max-height:540px) and (max-width:1100px){
+.header-controls .header-theme,.header-controls .header-logout{display:none}
+.profile-popover{position:static;width:min(280px,calc(100vw - 48px));margin-top:8px;box-shadow:none}
+}
