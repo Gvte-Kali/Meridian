@@ -269,9 +269,14 @@ def reconstruct(events):
                     "fees": ZERO,
                     "taxes": ZERO,
                     "uncertain": False,
+                    "buy_units": ZERO,
+                    "buy_notional": ZERO,
                 },
             )
             shares = Decimal(event["shares"])
+            if shares > 0:
+                position["buy_units"] += shares
+                position["buy_notional"] += shares * Decimal(event["price"])
             position["fees"] += Decimal(event.get("fee") or "0")
             position["taxes"] += Decimal(event.get("tax") or "0")
             execution = trade_cash(event)

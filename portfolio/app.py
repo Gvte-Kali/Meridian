@@ -452,6 +452,12 @@ def write(db, session, form, owner, context):
                     now(),
                 ),
             )
+        if action == "previous_close":
+            from datetime import date
+            session_date = date.fromisoformat(form["close_session"])
+            if session_date > datetime.now(UTC).date():
+                raise ValueError("Date de clôture future.")
+            db.execute("INSERT OR REPLACE INTO previous_close VALUES (?,?,?,?)",(code,str(number(form["close_price"])),session_date.isoformat(),"Manuel"))
         if action == "quote" and not form.get("price"):
             raise ValueError("Cours obligatoire.")
         if action in ("holding", "quote") and form.get("price"):

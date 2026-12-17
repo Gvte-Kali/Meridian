@@ -96,7 +96,13 @@ def positions(db, owner):
     metadata = {r["isin"]: r for r in db.execute("SELECT * FROM instrument")}
     quotes = {q["isin"]: q for q in db.execute("SELECT * FROM quote")}
     sources = {q["isin"]: q for q in db.execute("SELECT * FROM quote_source")}
+    closes = {r["isin"]:r for r in db.execute("SELECT * FROM previous_close")}
     for row in rows.values():
+        if row.get("buy_units"):
+            row["acquisition_average"] = row["buy_notional"] / row["buy_units"]
+        if row["isin"] in closes:
+            close = closes[row["isin"]]
+            row.update(previous_close=D(close["price"]), close_session=close["session"], close_source=close["source"])
         row["kind"] = books[row["book"]]["kind"]
         info = metadata.get(row["isin"])
         if info:
@@ -153,6 +159,8 @@ def simulate(row, form):
         capped = exit_prices(cost=cost, held=held, sold=sold, fee=D(0), rate=D(".005"), tick=tick, goal=goal)
         return ExitPrices(*(min(getattr(fixed, k), getattr(capped, k)) for k in ("break_even", "profitable", "target")))
 
+    if form["unit"] not in ("€","%"):
+        raise ValueError("Unité de bénéfice invalide.")
     goal = number(form["goal"], True)
     if form["unit"] == "%":
         goal *= basis / 100
@@ -164,7 +172,15 @@ def simulate(row, form):
     gross = row["price"] * sold if "price" in row else None
     sale_fee = (min(fee, gross * D(".005")) if envelope == "PEA" else fee + gross * rate) if gross is not None else None
     gain = gross - sale_fee - basis if gross is not None else None
+    target_gross = result.target * sold
+    target_fee = min(fee, target_gross * D(".005")) if envelope == "PEA" else fee + target_gross * rate
+    gross_profit = target_gross - target_fee - basis
+    tax_rate = D(".314") if envelope == "CTO" else D(0)
+    tax = max(D(0),gross_profit) * tax_rate
     return {
+        "basis":basis, "goal":goal, "target_gross":target_gross, "gross_profit":gross_profit,
+        "tax":tax, "tax_rate":tax_rate*100, "net_profit":gross_profit-tax, "envelope":envelope,
+        "net_return":(gross_profit-tax)/basis*100 if basis else None,
         "result": result,
         "targets": targets,
         "gain": gain,

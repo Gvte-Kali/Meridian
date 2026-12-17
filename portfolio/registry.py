@@ -249,6 +249,18 @@ def quote_value(data, symbol, mic):
     return str(price), at.isoformat(timespec="seconds")
 
 
+def previous_close_value(data):
+    """Previous session relative to provider quote date; not a fabricated session date."""
+    try:
+        value = Decimal(str(data["previous_close"]))
+        session = datetime.fromisoformat(data["datetime"]).date().isoformat()
+        if not value.is_finite() or value <= 0:
+            return None
+        return str(value),session
+    except (KeyError,ValueError,TypeError,ArithmeticError):
+        return None
+
+
 def sync_quotes():
     with closing(connect()) as db:
         key = setting(db, "prices_key")
@@ -276,14 +288,18 @@ def sync_quotes():
             put(db, "prices_counter", f"{day}:{used+1}")
         try:
             # One request per symbol, capped below Basic's 8 credits/minute.
-            url = "https://api.twelvedata.com/quote?" + urlencode({"symbol": row["symbol"], "mic_code": row["mic"], "apikey": key})
-            value, at = quote_value(request_json(url), row["symbol"], row["mic"])
+            url = "https://api.twelvedata.com/quote?" + urlencode({"symbol": row["symbol"], "mic_code": row["mic"], "interval":"1day", "apikey": key})
+            data = request_json(url)
+            value, at = quote_value(data, row["symbol"], row["mic"])
+            previous = previous_close_value(data)
             with closing(connect()) as db, db:
                 current = db.execute("SELECT symbol,mic FROM quote_listing WHERE isin=?", (row["isin"],)).fetchone()
                 if current and tuple(current) == (row["symbol"], row["mic"]):
                     db.execute("INSERT INTO quote VALUES (?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,at=excluded.at WHERE excluded.at>=quote.at",
                                (row["isin"], value, at))
                     db.execute("INSERT OR REPLACE INTO quote_source VALUES (?,?,?)", (row["isin"], at, "Twelve Data"))
+                    if previous:
+                        db.execute("INSERT INTO previous_close VALUES (?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,session=excluded.session,source=excluded.source WHERE excluded.session>=previous_close.session",(row["isin"],previous[0],previous[1],"Twelve Data"))
             success += 1
         except (ValueError, ArithmeticError, OverflowError):
             failed += 1

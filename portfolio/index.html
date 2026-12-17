@@ -4,6 +4,7 @@
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
+{% macro goal_field(v) %}<div class="goal-field" data-goal><label >Bénéfice souhaité (avant impôts, après frais)</label><div class="unit-input"><input aria-label="Bénéfice souhaité" name="goal" value="{{ v.get('goal','0') }}" inputmode="decimal" required><select name="unit" aria-label="Unité du bénéfice"><option {% if v.get('unit')!='%' %}selected{% endif %}>€</option><option {% if v.get('unit')=='%' %}selected{% endif %}>%</option></select></div><div class="goal-range" hidden><input type="range" min="0" max="100" step="1" value="0" aria-label="Ajuster le rendement en pourcentage"><small>0–100 % (base : capital vendu, frais d’achat inclus)</small></div></div>{% endmacro %}
 {% macro identity(p) %}<input type="hidden" name="book" value="{{ p.book }}"><input type="hidden" name="isin" value="{{ p.isin }}">{% endmacro %}
 {% macro delta(x) %}{% if x is none %}—{% else %}<span class="{{ 'loss' if x<0 else 'profit' }}">{{ '+' if x>0 }}{{ x|eur }}</span>{% endif %}{% endmacro %}
 {% macro tx_table(items,meta,names) %}<section class="transaction-table" data-table><div class="bar"><input data-filter type="search" placeholder="Rechercher date, titre, montant…" aria-label="Rechercher les transactions"><select data-kind aria-label="Filtrer le type"><option value="">Tous les types</option>{% for kind in items|map(attribute='1.type')|unique|sort %}<option>{{ kind }}</option>{% endfor %}</select></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Opération</th><th>Titre</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for book,e in items %}<tr data-row data-kind="{{ e.type }}"><td>{{ e.date }}</td><td>{{ 'CTO / espèces' if e.account_type=='DEFAULT' else e.account_type }}</td><td>{{ e.type }}</td><td>{% if e.isin %}{{ asset(e.isin,meta.get(e.isin,{}).get('name'),meta.get(e.isin,{}).get('ticker'),meta.get(e.isin,{}).get('logo')) }}{% else %}—{% endif %}</td><td>{{ e.amount }} €</td><td>{{ e.fee or '—' }}</td></tr>{% endfor %}</tbody></table></div><div class="bar"><button type="button" data-prev>Précédent</button><small data-count></small><button type="button" data-next>Suivant</button></div></section>{% endmacro %}
@@ -53,14 +54,18 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if group.cash %}<p>Solde manuel · {{ group.balance.updated if group.balance else 'Non renseigné' }}</p>
 <form method="post">{{ token('cash_balance') }}<input type="hidden" name="book" value="{{ group.book.id }}">{{ field('Solde actuel (€)','balance',group.balance.amount if group.balance else '') }}<button>Enregistrer le solde</button></form>
 {% elif not group.rows %}<p>Aucune position enregistrée.</p>{% endif %}
-{% for p in group.rows %}<article data-search><div class="bar">{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}<b>{{ p.get('value')|eur }}</b></div>
-<small>{{ p.label }} · {{ p.isin }} · {{ 'Instantané' if p.manual else 'Historique CSV' }}</small>
+{% for state,title in [('open','Positions détenues'),('closed','Positions clôturées'),('unknown','Historique à vérifier')] %}
+{% set items=group.rows|selectattr('quantity','none')|list if state=='unknown' else group.rows|rejectattr('quantity','none')|selectattr('quantity','equalto',0)|list if state=='closed' else group.rows|rejectattr('quantity','none')|rejectattr('quantity','equalto',0)|list %}
+{% if items %}<h4>{{ title }} · {{ items|length }}</h4><div class="table-wrap position-table"><table><thead><tr><th>Actif</th><th>Quantité (titres)</th><th>Prix moyen achats<br>hors frais (€/titre)</th><th>PRU restant<br>frais inclus (€/titre)</th><th>Frais cumulés (€)</th><th>Clôture précédente<br>(€/titre)</th><th>Valeur (€)</th><th>Gain {{ 'réalisé' if state=='closed' else 'latent' }} (€)</th><th>Détails</th></tr></thead>
+{% for p in items %}<tbody data-search><tr><td>{{ asset(p.isin,p.name,p.get('ticker'),p.get('logo')) }}</td><td>{{ p.quantity if p.quantity is not none else '—' }}</td><td>{{ p.get('acquisition_average')|eur }}</td><td>{{ p.get('average')|eur }}</td><td>{{ (p.fees|abs)|eur if p.fees is not none else '—' }}</td><td>{{ p.get('previous_close')|eur }}{% if p.close_session %}<small class="cell-note">{{ 'Avant séance du ' if p.close_source=='Twelve Data' else 'Séance du ' }}{{ p.close_session }}</small>{% endif %}</td><td>{{ p.get('value')|eur }}</td><td>{{ delta(p.realized if state=='closed' else p.get('gain')) }}</td><td><button type="button" class="row-toggle" aria-expanded="false" aria-controls="detail-{{ p.book }}-{{ p.isin }}">Déplier</button></td></tr>
+<tr id="detail-{{ p.book }}-{{ p.isin }}" hidden><td colspan="9" class="position-detail"><small>{{ p.label }} · {{ p.isin }} · {{ 'Instantané' if p.manual else 'Historique CSV' }}</small>
 {% if p.quantity is none %}<p>Historique incomplet ou coût ambigu</p>{% elif p.quantity %}
 <p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Gain latent {{ delta(p.get('gain')) }}</p>
 <small>Cours {{ p.get("source","Manuel") }} · Daté du {{ p.at or "—" }} · {{ p.get('price')|eur }} {% if p.stale %}· Saisie ancienne, plus d’une heure{% endif %}</small>
 <form method="post">{{ token('quote') }}{{ identity(p) }}{{ field('Nouveau cours (€)','price') }}<button>Actualiser</button><a href="/simulateur?kind={{ p.kind }}&amp;pick={{ p.book }}-{{ p.isin }}">Simuler une vente →</a></form>
 {% else %}<p>Position clôturée</p>{% endif %}
-<details><summary>Identité du titre</summary><form method="post">{{ token('instrument') }}{{ identity(p) }}{{ field('Nom officiel','name',p.name) }}{{ field('Ticker (place à vérifier)','ticker',p.get('ticker',''),'text',false) }}{{ field('Logo local facultatif','logo',p.get('logo',''),'text',false) }}<button>Enregistrer</button></form></details>
+<form method="post">{{ token("previous_close") }}{{ identity(p) }}{{ field("Clôture (€ par titre)","close_price") }}{{ field("Date de la séance","close_session","","date") }}<button>Enregistrer la clôture</button></form>
+<details><summary>Identité du titre</summary><form method="post">{{ token('instrument') }}{{ identity(p) }}{{ field('Nom officiel','name',p.name) }}{{ field('Ticker (place à vérifier)','ticker',p.get('ticker',''),'text',false) }}<input type="hidden" name="logo" value="{{ p.get('logo','') }}"><button>Enregistrer</button></form></details>
 {% if p.manual %}
 <details><summary>Enregistrer une opération réalisée</summary>
 <form method="post">{{ token('movement') }}{{ identity(p) }}
@@ -71,7 +76,7 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}
 {% if total and p.value %}Poids {{ (100*p.value/total)|round(2) }} % · {% endif %}
-{% if p.realized is not none %}Résultat réalisé {{ delta(p.realized) }} · Frais enregistrés {{ p.fees|eur }}{% endif %}</article>{% endfor %}</section>{% endfor %}
+{% if p.realized is not none %}Résultat réalisé {{ delta(p.realized) }} · Frais enregistrés {{ p.fees|eur }}{% endif %}</td></tr></tbody>{% endfor %}</table></div>{% endif %}{% endfor %}</section>{% endfor %}
 <details {% if scenarios %}open{% endif %}><summary>Projections d’épargne</summary>
 <form method="post">{{ token('project') }}
 {% for k,label in [('initial','Capital initial (€)'),('monthly','Versement mensuel (€)'),('annual','Rendement annuel (%)'),('inflation','Inflation annuelle (%)'),('years','Années'),('capital_goal','Objectif (€)')] %}
@@ -81,32 +86,29 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}
 {% elif page=='simulateur' %}
 <div class="tabs">{% for k in ('CTO','PEA') %}<a href="?kind={{ k }}" {% if envelope==k %}aria-current="page"{% endif %}>{{ k }}</a>{% endfor %}</div>
-<p>Simulation avant impôt. CTO : 1 € par ordre. PEA : estimation min(1 €, 0,5 % du montant) pour un ordre en ligne. Hors spread et coûts tiers. Aucun ordre transmis.</p>
-{% if calculation %}<section class="hero"><small>{{ selected.name }} · {{ calculation.sold }} titres</small>
-<h3>Objectif · {{ calculation.result.target }} €</h3>
-Équilibre {{ calculation.result.break_even }} € · Premier bénéfice {{ calculation.result.profitable }} €
-<p>Frais estimés au prix cible {{ calculation.target_fee|eur }} · Gain au cours saisi {{ delta(calculation.gain) }} · Récupération du capital total à {{ calculation.recover }} €</p></section>
-<div class="grid">{% for pct,price in calculation.targets %}<article>{{ pct }} %<br><b>{{ price }} €</b></article>{% endfor %}</div>{% endif %}
+<p>Simulation indicative, hors spread et coûts tiers. CTO : frais de vente estimés à 1 € ; PEA : min(1 €, 0,5 % du montant). Fiscalité française 2026 : PFU CTO 31,4 % ; aucune imposition immédiate sur une vente interne au PEA. Aucun ordre transmis.</p>
+{% if calculation %}<section class="hero"><small>{{ selected.name }} · {{ calculation.sold }} titre(s)</small><h3>Résultat de la simulation</h3><div class="grid result-kpis"><article><small>Prix de vente cible (€/titre)</small><h3>{{ calculation.result.target|eur }}</h3></article><article><small>Bénéfice avant impôts (€)</small><h3>{{ delta(calculation.gross_profit) }}</h3></article><article><small>Impôts estimés (€)</small><h3>{{ calculation.tax|eur }}</h3></article><article><small>Bénéfice après impôts (€)</small><h3>{{ delta(calculation.net_profit) }}</h3></article></div>
+<div class="table-wrap"><table><tbody><tr><th>Objectif avant impôts, après frais</th><td>{{ calculation.goal|eur }}</td></tr><tr><th>Capital correspondant aux titres vendus (frais d’achat inclus)</th><td>{{ calculation.basis|eur }}</td></tr><tr><th>Produit brut de la vente</th><td>{{ calculation.target_gross|eur }}</td></tr><tr><th>Frais de vente estimés</th><td>{{ calculation.target_fee|eur }}</td></tr><tr><th>Taux fiscal simulé</th><td>{{ calculation.tax_rate }} %</td></tr><tr><th>Rendement net sur capital vendu</th><td>{{ calculation.net_return|round(2) }} %</td></tr><tr><th>Seuil d’équilibre (€/titre)</th><td>{{ calculation.result.break_even|eur }}</td></tr><tr><th>Premier bénéfice (€/titre)</th><td>{{ calculation.result.profitable|eur }}</td></tr><tr><th>Gain au cours saisi avant impôts</th><td>{{ delta(calculation.gain) }}</td></tr></tbody></table></div>
+<p>{% if calculation.envelope=='PEA' %}Vente interne au PEA : fiscalité immédiate nulle. Un retrait éventuel est imposé sur les gains du plan selon son âge ; ce calcul ne simule pas un retrait.{% else %}PFU indicatif 31,4 % (12,8 % + 18,6 %). Ne tient pas compte des moins-values imputables, du barème progressif ou de la situation fiscale personnelle.{% endif %}</p></section>
+<details><summary>Autres objectifs de rendement avant impôts</summary><div class="table-wrap"><table><thead><tr><th>Objectif (%)</th><th>Prix de vente (€/titre)</th></tr></thead><tbody>{% for pct,price in calculation.targets %}<tr><td>{{ pct }} %</td><td>{{ price|eur }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
 <section><h3>Simulation libre — sans position enregistrée</h3>
 <form method="post">{{ token('simulate_free') }}<input type="hidden" name="envelope" value="{{ envelope }}">
 {% set v=form if form.get('action')=='simulate_free' else {} %}
-{{ field('Quantité achetée','hyp_units',v.get('hyp_units','')) }}
+{{ field('Quantité achetée (titres)','hyp_units',v.get('hyp_units','')) }}
 {{ field('Prix unitaire d’achat (€)','hyp_price',v.get('hyp_price','')) }}
 {{ field('Frais d’achat totaux (€)','hyp_fee',v.get('hyp_fee','0')) }}
 {{ field('Cours de référence facultatif (€)','hyp_quote',v.get('hyp_quote',''),'text',false) }}
 {{ field('Quantité à vendre (vide = totalité)','sold',v.get('sold',''),'text',false) }}
 <input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0">
-{{ field('Pas de prix (€)','tick',v.get('tick','0.01')) }}
-{{ field('Bénéfice souhaité','goal',v.get('goal','0')) }}
-<label>Unité<select name="unit"><option>€</option><option {% if v.get('unit')=='%' %}selected{% endif %}>%</option></select></label><button>Calculer</button></form></section>
+<label>Pas de cotation (€/titre)<input name="tick" value="{{ v.get('tick','0.01') }}" required><small>Plus petit écart de prix autorisé ; le prix cible est arrondi au pas supérieur.</small></label>
+{{ goal_field(v) }}<button>Calculer</button></form></section>
 <h3>Simuler une position existante</h3>
 {% for p in rows if p.quantity and p.cost and p.kind==envelope %}<article class="compact" id="p{{ p.book }}{{ p.isin }}"><a href="?kind={{ envelope }}&amp;pick={{ p.book }}-{{ p.isin }}">{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}</a>
 {% if pick == (p.book|string ~ '-' ~ p.isin) or (selected and selected.get('book')==p.book and selected.get('isin')==p.isin) %}
 <p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Cours {{ p.get('price')|eur }}</p>
 <form method="post">{{ token() }}{{ identity(p) }}
 {% set v=form if selected and selected.book==p.book and selected.isin==p.isin else {} %}
-{{ field('Quantité vendue','sold',v.get('sold',p.quantity)) }}<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0">{{ field('Pas de prix (€)','tick',v.get('tick','0.01')) }}{{ field('Bénéfice souhaité','goal',v.get('goal','0')) }}
-<label>Unité<select name="unit"><option>€</option><option {% if v.get('unit')=='%' %}selected{% endif %}>%</option></select></label>
+{{ field('Quantité vendue (titres)','sold',v.get('sold',p.quantity)) }}<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0"><label>Pas de cotation (€/titre)<input name="tick" value="{{ v.get('tick','0.01') }}" required><small>Plus petit écart de prix autorisé ; le prix cible est arrondi au pas supérieur.</small></label>{{ goal_field(v) }}
 <button name="action" value="simulate">Calculer</button><button name="action" value="order">Enregistrer le palier</button></form>{% endif %}</article>
 {% else %}<a href="/patrimoine">Ajouter une position avec un coût connu →</a>{% endfor %}
 {% elif page=='revente' %}

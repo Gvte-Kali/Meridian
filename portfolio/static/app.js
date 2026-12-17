@@ -39,3 +39,12 @@ registryFilter?.addEventListener('input',()=>{
   }
   document.querySelector('[data-registry-empty]').hidden=found!==0;
 });
+
+for(const button of document.querySelectorAll('.row-toggle')){
+  button.addEventListener('click',()=>{const row=document.getElementById(button.getAttribute('aria-controls'));if(!row)return;row.hidden=!row.hidden;button.setAttribute('aria-expanded',String(!row.hidden));button.textContent=row.hidden?'Déplier':'Replier';});
+}
+for(const group of document.querySelectorAll('[data-goal]')){
+  const unit=group.querySelector('select'),goal=group.querySelector('input[name=goal]'),range=group.querySelector('input[type=range]'),box=group.querySelector('.goal-range');
+  const update=()=>{box.hidden=unit.value!=='%';const value=Number(goal.value.replace(',','.'));if(Number.isFinite(value))range.value=Math.max(0,Math.min(100,value));};
+  unit.addEventListener('change',update);goal.addEventListener('input',update);range.addEventListener('input',()=>{goal.value=range.value;});update();
+}
