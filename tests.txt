@@ -94,3 +94,5 @@ Recette utilisateur : logos ASML et Equinor visibles dans le patrimoine. [ ] GUI
 [ ] EODHD recherche ISIN/EUR exacte, clôture antérieure non ajustée, quota 20, horaire 07h Paris, cache, dates, GUI, répartition complète/incomplète, marge 0,50 €.
 
 [ ] Simulation : choix titres ou pourcentage, curseur et raccourcis 25/50/75/100 %, fractions, validation serveur, quantité restante, calcul fiscal sur la quantité vendue. Tests synthétiques écrits, non exécutés.
+
+Recette utilisateur : EODHD 2/9 avant interruption, dashboard titres 403,16 €, Livret A non renseigné. [ ] Reprise EODHD, diagnostic, graphiques partiels, attribution confirmée des flux Livret A sans doublons, objectif net CTO/PEA et interface sources.

@@ -89,6 +89,9 @@ def initialize():
         db.execute("CREATE TABLE IF NOT EXISTS previous_close(isin TEXT PRIMARY KEY, price TEXT NOT NULL, session TEXT NOT NULL, source TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS eod_listing(isin TEXT PRIMARY KEY, symbol TEXT NOT NULL, exchange TEXT NOT NULL, mic TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS daily_close(isin TEXT PRIMARY KEY, price TEXT NOT NULL, session TEXT NOT NULL, fetched TEXT NOT NULL, symbol TEXT NOT NULL, mic TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS eod_attempt(isin TEXT PRIMARY KEY, updated TEXT NOT NULL, status TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS transfer_hint(batch INTEGER REFERENCES batch(id) ON DELETE CASCADE, uid TEXT NOT NULL, hint TEXT NOT NULL, PRIMARY KEY(batch,uid))")
+        db.execute("CREATE TABLE IF NOT EXISTS savings_transfer(owner INTEGER NOT NULL, uid TEXT NOT NULL, book INTEGER REFERENCES book(id) ON DELETE CASCADE, PRIMARY KEY(owner,uid))")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
         # Existing installations retain their password and receive a predictable login.

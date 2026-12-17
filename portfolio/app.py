@@ -32,9 +32,9 @@ from .ledger import (
     valid_isin,
 )
 from .sheets import synchronize
-from .trade import instrument_names, parse
+from .trade import instrument_names, parse, transfer_hints
 from . import registry
-from .dashboard import savings_summary
+from .dashboard import savings_summary, asset_summary
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -358,6 +358,8 @@ def write(db, session, form, owner, context):
         db.execute(
             "DELETE FROM batch WHERE state='aperçu' AND owner=? AND id<>?", (owner, key)
         )
+        for uid,hint in transfer_hints(data).items():
+            db.execute("INSERT INTO transfer_hint VALUES (?,?,?)",(key,uid,hint))
         for code, label in instrument_names(data, valid_isin).items():
             db.execute("INSERT INTO broker_identity VALUES (?,?,?)", (key,code,label))
         context.update(
@@ -406,6 +408,17 @@ def write(db, session, form, owner, context):
         db.execute("DELETE FROM logo_association WHERE isin=?", (code,))
         db.execute("DELETE FROM logo_credit WHERE isin=?", (code,))
         db.execute("UPDATE instrument SET logo='' WHERE isin=?", (code,))
+    elif action == "savings_assign":
+        book=int(form["book"])
+        uid=form["uid"]
+        if not db.execute("SELECT 1 FROM book WHERE id=? AND owner=? AND kind='LIVRET_A'",(book,owner)).fetchone():
+            raise ValueError("Livret A invalide.")
+        if not any(e["transaction_id"]==uid and e["classification"]=="transfer" and e["account_type"]=="DEFAULT" for _,e in events(db,owner)):
+            raise ValueError("Transfert non admissible.")
+        if form.get("remove")=="yes":
+            db.execute("DELETE FROM savings_transfer WHERE owner=? AND uid=?",(owner,uid))
+        else:
+            db.execute("INSERT OR REPLACE INTO savings_transfer VALUES (?,?,?)",(owner,uid,book))
     elif action == "cash_balance":
         book = int(form["book"])
         entry = db.execute("SELECT kind FROM book WHERE id=? AND owner=?", (book, owner)).fetchone()
@@ -617,19 +630,34 @@ async def index(request: Request, page: str = "patrimoine"):
             books = db.execute("SELECT * FROM book WHERE owner=? ORDER BY CASE kind WHEN 'CTO' THEN 0 WHEN 'PEA' THEN 1 WHEN 'LIVRET_A' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END,id", (owner,)).fetchall()
             balances = {r["book"]: r for r in db.execute("SELECT c.* FROM cash_balance c JOIN book b ON b.id=c.book WHERE b.owner=?", (owner,))}
             from decimal import Decimal
+            assigned=dict(db.execute("SELECT uid,book FROM savings_transfer WHERE owner=?",(owner,)))
+            hints=dict(db.execute("SELECT h.uid,h.hint FROM transfer_hint h JOIN batch b ON b.id=h.batch WHERE b.owner=? AND b.state='validé'",(owner,)))
+            transfers=[dict(e, hint=hints.get(e["transaction_id"],""), assigned=assigned.get(e["transaction_id"])) for _,e in events(db,owner) if e["classification"]=="transfer" and e["account_type"]=="DEFAULT"]
+            context["savings_candidates"]=transfers[::-1]
             groups = []
             for book in books:
                 holdings = [p for p in rows if p["book"] == book["id"]]
                 opened_book = [p for p in holdings if p["quantity"] != 0]
                 value = sum((p["value"] for p in opened_book), Decimal(0)) if all("value" in p for p in opened_book) else None
+                estimated=False
                 balance = balances.get(book["id"])
+                if value is None and opened_book and all(p.get("value",p.get("cost")) is not None for p in opened_book):
+                    value=sum((p.get("value",p.get("cost")) for p in opened_book),Decimal(0))
+                    estimated=True
                 if book["kind"] in CASH_KINDS:
                     value = Decimal(balance["amount"]) if balance else None
-                groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
-            context.update(savings= savings_summary(groups), eod_status=registry.setting(db,"eod_status"))
+                    if book["kind"]=="LIVRET_A" and not balance:
+                        linked=[e for e in transfers if e["assigned"]==book["id"]]
+                        if linked:
+                            value=-sum((Decimal(e["amount"]) for e in linked),Decimal(0))
+                            estimated=True
+                groups.append(dict(book=book, rows=holdings, value=value, balance=balance, estimated=estimated, cash=book["kind"] in CASH_KINDS))
+            context.update(savings=savings_summary(groups), assets=asset_summary(rows), eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
+                context["eod_attempts"] = [dict(x) for x in db.execute("SELECT * FROM eod_attempt ORDER BY isin")]
+                context["eod_counter"] = registry.setting(db,"eod_counter")
                 context["eod_configured"] = bool(registry.setting(db,"eod_key"))
                 context["eod_enabled"] = registry.setting(db,"eod_enabled")=="1"
                 context["logo_configured"] = bool(registry.setting(db,"logo_key"))

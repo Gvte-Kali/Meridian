@@ -125,7 +125,10 @@ def positions(db, owner):
                 close = daily[row["isin"]]
                 value = D(close["price"])*qty
                 row.update(price=D(close["price"]),at=close["fetched"],source="EODHD · clôture",value=value,gain=value-row["cost"])
-            elif quote and not daily_enabled:
+            elif row.get("close_source")=="Manuel":
+                value=row["previous_close"]*qty
+                row.update(price=row["previous_close"],source="Clôture manuelle",value=value,gain=value-row["cost"])
+            elif quote:
                 value = D(quote["price"]) * qty
                 row.update(
                     price=D(quote["price"]),
@@ -196,9 +199,14 @@ def simulate(row, form):
     if form["unit"] == "%":
         goal *= basis / 100
     margin = number(form.get("margin","0"), True)
-    result = prices(goal+margin)
+    tax_rate = D(".314") if envelope == "CTO" else D(0)
+    goal_tax = form.get("goal_tax","before")
+    if goal_tax not in ("before","after"):
+        raise ValueError("Objectif fiscal invalide.")
+    gross_goal = goal/(1-tax_rate) if goal_tax=="after" else goal
+    result = prices(gross_goal+margin)
     targets = [
-        (p, prices(basis * p / 100 + margin).target)
+        (p, prices((basis * p / 100)/(1-tax_rate if goal_tax=="after" else D(1)) + margin).target)
         for p in (0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100)
     ]
     gross = row["price"] * sold if "price" in row else None
@@ -210,7 +218,7 @@ def simulate(row, form):
     tax_rate = D(".314") if envelope == "CTO" else D(0)
     tax = max(D(0),gross_profit) * tax_rate
     return {
-        "basis":basis, "goal":goal, "margin":margin, "target_gross":target_gross, "gross_profit":gross_profit,
+        "basis":basis, "goal":goal, "goal_tax":goal_tax, "gross_goal":gross_goal, "margin":margin, "liquidities":target_gross-target_fee, "target_gross":target_gross, "gross_profit":gross_profit,
         "tax":tax, "tax_rate":tax_rate*100, "net_profit":gross_profit-tax, "envelope":envelope,
         "net_return":(gross_profit-tax)/basis*100 if basis else None,
         "result": result,

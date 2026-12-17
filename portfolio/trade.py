@@ -323,3 +323,18 @@ def instrument_names(source, validate_isin):
         if validate_isin(code) and name:
             result[code] = name[:160]
     return result
+
+
+def transfer_hints(source):
+    """Store only a normalized explicit Livret A marker, never bank identifiers."""
+    result={}
+    for item in csv.DictReader(StringIO(source.lstrip("\\ufeff"),newline="")):
+        if item.get("type") not in ("TRANSFER_OUT","TRANSFER_IN","TRANSFER_INSTANT_OUTBOUND","TRANSFER_INSTANT_INBOUND"):
+            continue
+        text=" ".join(item.get(k,"") or "" for k in ("description","counterparty_name","payment_reference"))
+        if re.search(r"\\blivret[ \\-]+a\\b",text,re.I):
+            try:
+                result[str(UUID(item["transaction_id"]))]="Livret A mentionné dans le CSV"
+            except (ValueError,KeyError):
+                pass
+    return result

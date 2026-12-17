@@ -442,10 +442,15 @@ def sync_daily():
     # Refresh verified listings before spending quota on discovery.
     with closing(connect()) as db:
         existing = {row[0] for row in db.execute("SELECT isin FROM eod_listing")}
-    codes.sort(key=lambda code:(code not in existing,code))
+        fresh = {row[0] for row in db.execute("SELECT isin FROM daily_close WHERE substr(fetched,1,10)=?",(datetime.now(UTC).date().isoformat(),))}
+    codes.sort(key=lambda code:(code in fresh,code not in existing,code))
+    skipped = 0
     for code in codes:
         if STOP.is_set():
             return
+        if code in fresh:
+            skipped += 1
+            continue
         try:
             with closing(connect()) as db:
                 listing = db.execute("SELECT * FROM eod_listing WHERE isin=?",(code,)).fetchone()
@@ -467,17 +472,21 @@ def sync_daily():
             fetched = stamp()
             with closing(connect()) as db, db:
                 db.execute("INSERT INTO daily_close VALUES (?,?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,session=excluded.session,fetched=excluded.fetched,symbol=excluded.symbol,mic=excluded.mic WHERE excluded.session>=daily_close.session",(code,price,session,fetched,symbol+"."+exchange,mic))
+                db.execute("INSERT OR REPLACE INTO eod_attempt VALUES (?,?,?)",(code,fetched,"Clôture reçue"))
             ok+=1
-        except ValueError as exc:
+        except (ValueError,ArithmeticError,TypeError) as exc:
             failed+=1
             detail=str(exc)
-            LOG.warning("EODHD %s: %s",code,detail if detail.startswith(("Fournisseur HTTP","Budget EODHD","Aucune","Clôtures","Historique","Recherche")) else "Réponse invalide")
-            if detail.startswith(("Budget EODHD","Fournisseur HTTP 429","Fournisseur HTTP 401","Fournisseur HTTP 403","Fournisseur inaccessible")):
+            safe = detail if detail.startswith(("Fournisseur HTTP","Budget EODHD","Aucune","Clôtures","Historique","Recherche")) else "Réponse invalide"
+            LOG.warning("EODHD %s: %s",code,safe)
+            with closing(connect()) as db, db:
+                db.execute("INSERT OR REPLACE INTO eod_attempt VALUES (?,?,?)",(code,stamp(),safe))
+            if detail.startswith(("Budget EODHD","Fournisseur HTTP 429","Fournisseur HTTP 401","Fournisseur inaccessible")):
                 break
         if STOP.wait(3.2):
             return
     with closing(connect()) as db, db:
-        put(db,"eod_status",f"{ok}/{len(codes)} clôtures récupérées, {failed} échec(s) — {stamp()}. Dernières valeurs conservées.")
+        put(db,"eod_status",f"{ok} nouvelles clôtures, {skipped} déjà actualisées, {failed} échec(s), {len(codes)-ok-skipped-failed} non traitées — {stamp()}. Dernières valeurs conservées.")
     LOG.info("EODHD: %d/%d clôtures, %d échecs",ok,len(codes),failed)
 
 

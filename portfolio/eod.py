@@ -51,7 +51,7 @@ def closing_price(data, today):
 
 
 def url(path,key,**args):
-    return "https://eodhd.com/api/"+path+"?"+urlencode({"api_token":key,"fmt":"json",**args})
+    return "https://eodhd.com/api/"+path+"?"+urlencode({"api_token":key,"fmt":"json",**{("from" if k=="from_" else k):v for k,v in args.items()}})
 
 
 def due(now,last):
