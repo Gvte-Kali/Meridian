@@ -96,3 +96,5 @@ Recette utilisateur : logos ASML et Equinor visibles dans le patrimoine. [ ] GUI
 [ ] Simulation : choix titres ou pourcentage, curseur et raccourcis 25/50/75/100 %, fractions, validation serveur, quantité restante, calcul fiscal sur la quantité vendue. Tests synthétiques écrits, non exécutés.
 
 Recette utilisateur : EODHD 2/9 avant interruption, dashboard titres 403,16 €, Livret A non renseigné. [ ] Reprise EODHD, diagnostic, graphiques partiels, attribution confirmée des flux Livret A sans doublons, objectif net CTO/PEA et interface sources.
+
+[ ] Dashboard fusionné : onglet Épargne globale, un onglet par portefeuille réel (y compris plusieurs CTO/PEA), camembert et résumé au-dessus des positions, Livret A, exclusion compte courant, anciens liens, filtres français et entrées/sorties, données conservées. Tests synthétiques écrits, non exécutés.

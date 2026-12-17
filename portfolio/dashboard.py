@@ -3,13 +3,11 @@ from decimal import Decimal as D
 import math
 
 def savings_summary(groups):
-    kinds = ("LIVRET_A","PEA","CTO")
-    labels = ("Livret A","PEA","CTO")
     entries=[]
-    for i,(kind,label) in enumerate(zip(kinds,labels)):
-        books=[g for g in groups if g["book"]["kind"]==kind]
-        value=sum((g["value"] for g in books),D(0)) if all(g["value"] is not None for g in books) else None
-        entries.append(dict(label=label,value=value,idx=i,pct=None,path="",estimated=any(g.get("estimated") for g in books)))
+    for i,g in enumerate(g for g in groups if g["book"]["kind"]!="CURRENT"):
+        book=g["book"]
+        label=book["name"]
+        entries.append(dict(label=label,value=g["value"],idx=i%8,pct=None,path="",estimated=bool(g.get("estimated"))))
     return allocation(entries)
 
 
@@ -40,3 +38,22 @@ def asset_summary(rows):
     for i,p in enumerate(r for r in rows if r["quantity"]!=0):
         entries.append(dict(label=p["name"],value=p.get("value",p.get("cost")),estimated="value" not in p,idx=i%8))
     return allocation(entries)
+
+
+def portfolio_summary(group):
+    rows=group["rows"]
+    opened=[p for p in rows if p["quantity"]!=0]
+    def sum_field(items,key):
+        if any(p.get(key) is None for p in items):
+            return None
+        return sum((p[key] for p in items),D(0))
+    return dict(
+        allocation=allocation([dict(label=group["book"]["name"],value=group["value"],estimated=group.get("estimated",False),idx=0)]) if group["cash"] else asset_summary(rows),
+        invested=sum_field(opened,"cost") if not group["cash"] else None,
+        gain=sum_field(opened,"gain") if not group["cash"] else None,
+        realized=sum_field(rows,"realized") if not group["cash"] else None,
+        fees=sum_field(rows,"fees") if not group["cash"] else None,
+        active=sum(p["quantity"] is not None and p["quantity"]>0 for p in rows),
+        closed=sum(p["quantity"]==0 for p in rows),
+        unknown=sum(p["quantity"] is None for p in rows),
+    )

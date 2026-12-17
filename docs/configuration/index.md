@@ -62,3 +62,6 @@ Créer un compte gratuit personnel sur https://eodhd.com/ ; copier le jeton du t
 
 ### Épargne incomplète et transferts
 Le dashboard propose un solde Livret A manuel (prioritaire) ou une estimation des flux nets par association explicite des transferts CSV existants. Un réimport sans doublon enrichit les indices de destination ; aucune affectation sur le seul montant. Le solde initial et les intérêts ne sont pas déduits. Les titres sans cours sont estimés au PRU dans les graphiques uniquement. Les pourcentages partiels excluent les données inconnues. L'objectif de simulation peut être avant ou après impôt ; vente PEA interne sans impôt immédiat.
+
+### Navigation patrimoine
+Mon patrimoine → Dashboard → Épargne affiche la répartition des portefeuilles d'épargne ; chaque portefeuille possède son onglet propre, son résumé et ses positions dépliables. Les comptes courants sont séparés. Les filtres des transactions affichent des libellés français et un sens entrant/sortant ; les codes CSV restent inchangés.

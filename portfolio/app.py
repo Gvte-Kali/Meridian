@@ -34,7 +34,8 @@ from .ledger import (
 from .sheets import synchronize
 from .trade import instrument_names, parse, transfer_hints
 from . import registry
-from .dashboard import savings_summary, asset_summary
+from .dashboard import savings_summary, asset_summary, portfolio_summary
+from .display import transaction_label
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -92,6 +93,7 @@ def paris_time(value):
     return datetime.fromisoformat(value).astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y à %H:%M")
 
 templates.env.filters["paris_time"] = paris_time
+templates.env.filters["transaction_label"] = transaction_label
 
 
 @app.middleware("http")
@@ -537,6 +539,9 @@ async def index(request: Request, page: str = "patrimoine"):
                "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "profiles" if page == "parametres" else "import"),
                "envelope": request.query_params.get("kind", "CTO"),
                "pick": request.query_params.get("pick", "")}
+    context["selected_book"] = request.query_params.get("book", "")
+    if page=="patrimoine" and context["tab"]=="epargne":
+        context["tab"]="dashboard"
     if context["envelope"] not in ("CTO", "PEA", "LIVRET_A", "OTHER"):
         context["envelope"] = "CTO"
     with closing(connect()) as db, localcontext() as precision:
@@ -652,7 +657,13 @@ async def index(request: Request, page: str = "patrimoine"):
                             value=-sum((Decimal(e["amount"]) for e in linked),Decimal(0))
                             estimated=True
                 groups.append(dict(book=book, rows=holdings, value=value, balance=balance, estimated=estimated, cash=book["kind"] in CASH_KINDS))
-            context.update(savings=savings_summary(groups), assets=asset_summary(rows), eod_status=registry.setting(db,"eod_status"))
+            savings_groups=[g for g in groups if g["book"]["kind"]!="CURRENT"]
+            selected_group=next((g for g in savings_groups if str(g["book"]["id"])==context["selected_book"]),None)
+            if selected_group is None and (request.query_params.get("tab")=="epargne" or request.query_params.get("kind")):
+                selected_group=next((g for g in savings_groups if g["book"]["kind"]==context["envelope"] or (context["envelope"]=="OTHER" and g["book"]["kind"] not in ("CTO","PEA","LIVRET_A"))),None)
+            for g in savings_groups:
+                g["summary"]=portfolio_summary(g)
+            context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
