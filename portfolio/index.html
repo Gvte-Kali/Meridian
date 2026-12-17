@@ -16,6 +16,8 @@
 {% if not active %}
 <strong>◒ Meridian</strong><h1>{{ 'Créer mon accès' if setup else 'Connexion' }}</h1>
 <form method="post">{{ token('login') }}{% if setup %}{{ field('Code initial (commande meridian code)','code','','password') }}{% endif %}
+<label>Identifiant de connexion<input name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,39}" required></label>
+{% if setup %}<small>3 à 40 caractères : lettres, chiffres, point, tiret ou underscore.</small>{% endif %}
 {{ field('Mot de passe · 12 caractères minimum','password','','password') }}<button>Continuer</button></form>
 {% else %}
 <header><h1>{{ pages[page] }}</h1><form method="post">{{ token('switch') }}<select aria-label="Profil" name="profile">{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button>Changer</button></form></header>
@@ -131,6 +133,8 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <h3>Opérations manuelles</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Titre</th><th>Type</th><th>Quantité</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for m in movements %}<tr><td>{{ m.created }}</td><td>{{ metadata.get(m.isin,{}).get('name',m.isin) }}</td><td>{{ m.side }}</td><td>{{ m.units }}</td><td>{{ m.amount }} €</td><td>{{ m.fees }} €</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% else %}
+<article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
+<form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>
 <article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
 {% if active.id!=1 %}<form method="post">{{ token('archive') }}<button>Archiver le profil</button></form>{% endif %}
 <form method="post">{{ token('profile') }}{{ field('Nouveau profil','name') }}<button>Créer le profil</button></form>

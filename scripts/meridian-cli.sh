@@ -3,7 +3,7 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|update|uninstall}"
+  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|accounts|update|uninstall}"
 }
 if [[ $# -ne 1 ]]; then
   usage >&2
@@ -20,6 +20,10 @@ case "$1" in
     sudo -k
     printf '\n%s\n\n' "Code confidentiel d'initialisation — ne pas partager."
     sudo docker compose -p meridian-lite exec -T app python -m portfolio.admin setup
+    ;;
+  accounts)
+    cd /opt/meridian-lite
+    sudo docker compose -p meridian-lite exec -T app python -m portfolio.admin accounts
     ;;
   update)
     [[ $EUID -ne 0 ]] || { echo "Lancez meridian update sans sudo." >&2; exit 1; }

@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .admin import CASH_KINDS, connect, ensure_books, initialize
+from .admin import CASH_KINDS, account_name, connect, ensure_books, initialize
 from .ledger import (
     events,
     hypothetical,
@@ -97,6 +97,7 @@ def authenticate(db, session, form):
         raise ValueError("Trop de tentatives. Réessayez dans une minute.")
     failures.append(time.monotonic())
     config = dict(db.execute("SELECT key,value FROM config"))
+    username = account_name(form.get("username", ""))
     password = form["password"]
     if not 12 <= len(password) <= 128:
         raise ValueError("Utilisez entre 12 et 128 caractères.")
@@ -106,6 +107,7 @@ def authenticate(db, session, form):
         ):
             raise ValueError("Code initial incorrect.")
         db.execute("DELETE FROM config WHERE key='setup'")
+        db.execute("INSERT INTO config VALUES ('username',?)", (username,))
         config["salt"] = secrets.token_hex(16)
         db.execute("INSERT INTO config VALUES ('salt',?)", (config["salt"],))
     digest = hashlib.pbkdf2_hmac(
@@ -113,7 +115,7 @@ def authenticate(db, session, form):
     ).hex()
     if "password" not in config:
         db.execute("INSERT INTO config VALUES ('password',?)", (digest,))
-    elif not secrets.compare_digest(config["password"], digest):
+    elif not (secrets.compare_digest(config.get("username", "admin"), username) and secrets.compare_digest(config["password"], digest)):
         raise ValueError("Connexion refusée.")
     failures.clear()
     session.clear()
@@ -134,7 +136,22 @@ def write(db, session, form, owner, context):
     name = form.get("name", "").strip()
     if action in ("profile", "rename", "book", "holding") and not 1 <= len(name) <= 80:
         raise ValueError("Nom obligatoire, 80 caractères maximum.")
-    if action == "sheets":
+    if action == "account_rename":
+        username = account_name(form.get("username", ""))
+        password = form.get("current_password", "")
+        if not 12 <= len(password) <= 128:
+            raise ValueError("Mot de passe actuel incorrect.")
+        if len(failures) == 10 and time.monotonic() - failures[0] < 60:
+            raise ValueError("Trop de tentatives. Réessayez dans une minute.")
+        failures.append(time.monotonic())
+        config = dict(db.execute("SELECT key,value FROM config WHERE key IN ('salt','password')"))
+        digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(config["salt"]), 600000).hex()
+        if not secrets.compare_digest(config["password"], digest):
+            raise ValueError("Mot de passe actuel incorrect.")
+        failures.clear()
+        db.execute("INSERT OR REPLACE INTO config VALUES ('username',?)", (username,))
+        session.clear()
+    elif action == "sheets":
         if form.get("consent") != "yes":
             raise ValueError("Confirmez le remplacement de l’onglet.")
         sheet = form["spreadsheet"].strip()
@@ -401,6 +418,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 db.execute("SELECT 1 FROM config WHERE key='setup'").fetchone()
             )
         else:
+            context["username"] = db.execute("SELECT value FROM config WHERE key='username'").fetchone()[0]
             profiles = db.execute("SELECT * FROM profile").fetchall()
             active = next(
                 (p for p in profiles if p["id"] == owner and not p["archived"]),

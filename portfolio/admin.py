@@ -2,6 +2,7 @@
 
 import getpass
 import os
+import re
 import secrets
 import sqlite3
 import sys
@@ -49,6 +50,13 @@ def ensure_books(db, owner):
             db.execute("INSERT INTO book(owner,name,kind) VALUES (?,?,?)", (owner, candidate, kind))
 
 
+def account_name(value):
+    value = value.strip()
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{2,39}", value):
+        raise ValueError("Identifiant : 3 à 40 caractères, lettres ASCII, chiffres, point, tiret ou underscore.")
+    return value.lower()
+
+
 def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(connect()) as db, db:
@@ -69,6 +77,9 @@ def initialize():
         db.execute("""CREATE TABLE IF NOT EXISTS instrument(isin TEXT PRIMARY KEY, name TEXT NOT NULL, ticker TEXT NOT NULL DEFAULT '', logo TEXT NOT NULL DEFAULT '')""")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
+        # Existing installations retain their password and receive a predictable login.
+        if db.execute("SELECT 1 FROM config WHERE key='password'").fetchone():
+            db.execute("INSERT OR IGNORE INTO config VALUES ('username','admin')")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
@@ -134,5 +145,12 @@ if __name__ == "__main__":
                 if row
                 else "Compte déjà configuré."
             )
+    elif mode == "accounts":
+        with closing(connect()) as db:
+            row = db.execute("SELECT value FROM config WHERE key='username'").fetchone()
+            print("Compte administrateur : " + row[0] if row else "Compte administrateur non initialisé.")
+            print("Profils patrimoniaux (distincts des comptes de connexion) :")
+            for profile in db.execute("SELECT id,name,archived FROM profile ORDER BY id"):
+                print(f"  {profile['id']} — {profile['name']!r}" + (" (archivé)" if profile["archived"] else ""))
     elif mode in ("backup", "restore"):
         archive(mode)

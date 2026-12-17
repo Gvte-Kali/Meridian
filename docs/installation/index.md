@@ -208,3 +208,9 @@ bash "$HOME/meridian-uninstall-linux.sh"
 ```
 
 Choix 1 (défaut) conserve le volume SQLite et copie .env dans le dossier personnel. Choix 2 efface également les données après confirmation SUPPRIMER. Copier toute sauvegarde hors de /opt/meridian-lite avant de continuer. Docker et Tailscale restent installés ; vérifier et retirer manuellement la route Serve 443 si elle est exclusivement dédiée à Meridian. Pour réinstaller avec les données conservées, recréer les mêmes paramètres HTTPS ou remettre la copie .env dans le dossier cloné avant le déploiement.
+
+### Compte de connexion
+
+À la première activation, choisir un identifiant (3 à 40 caractères ASCII : lettres, chiffres, point, tiret ou underscore) et un mot de passe. Sur une installation déjà activée avant cette évolution, utiliser `admin` et le mot de passe existant. Modifier ensuite l'identifiant dans Profils et paramètres → Compte de connexion, avec confirmation du mot de passe. Une reconnexion est nécessaire.
+
+Depuis le serveur, `meridian accounts` affiche via sudo l'identifiant administrateur et la liste des profils patrimoniaux, jamais les mots de passe ni le code initial. Le conteneur doit être démarré. Les profils ne sont pas des comptes de connexion indépendants.

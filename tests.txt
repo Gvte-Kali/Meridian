@@ -59,3 +59,8 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] Noms CSV, ticker et logo local renseignés manuellement ; anciens imports à enrichir.
 
 [ ] meridian update : pull fast-forward, reconstruction healthy, CLI actualisé et données conservées ; refus si branche différente ou fichiers suivis modifiés.
+
+[ ] Création avec identifiant personnalisé, connexion correcte et refus d'un mauvais identifiant.
+[ ] Migration d'un compte existant vers admin, conservation du mot de passe et des profils.
+[ ] Modification de l'identifiant avec mot de passe actuel, reconnexion et refus de l'ancien identifiant.
+[ ] meridian accounts : identifiant et profils uniquement, aucune divulgation des secrets.
