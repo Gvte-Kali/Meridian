@@ -7,6 +7,7 @@ if ! docker info >/dev/null 2>&1 || ! docker compose version >/dev/null 2>&1; th
 fi
 docker compose config --quiet
 docker compose up --build --wait --wait-timeout 120 -d
+docker compose exec -T app python -c 'from portfolio.app import templates; templates.env.get_template("index.html")'
 docker compose port app 8000
 if [[ "${1:-}" != --no-setup-display ]]; then
   docker compose exec -T app python -m portfolio.admin setup

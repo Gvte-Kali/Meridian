@@ -114,3 +114,8 @@ Recette refonte interface — non exécutée
 [ ] Calendriers : bornes inclusives, une seule borne, dates inversées, effacement, combinaison avec recherche, pagination.
 [ ] Vérifier opérations manuelles, ancien lien Transactions, navigation mobile et thèmes.
 [ ] Captures sur données fictives uniquement.
+
+Correctif HTTP 500 : trace utilisateur confirmant TemplateSyntaxError (endif manquant).
+[x] Contrôle structurel des blocs Jinja effectué avant commit.
+[ ] Exécuter le test Jinja2 et vérifier le rendu des pages sur le Pi.
+[ ] Vérifier que meridian update exige une nouvelle authentification sudo.

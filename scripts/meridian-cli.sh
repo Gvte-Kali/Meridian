@@ -35,6 +35,8 @@ case "$1" in
       echo "Exécutable CLI non reconnu ; mise à jour annulée." >&2
       exit 1
     fi
+    sudo -k
+    sudo -v
     printf '\n[1/4] Récupération des mises à jour\n'
     git pull --ff-only
     printf '\n[2/4] Reconstruction de Meridian (volume conservé)\n'
