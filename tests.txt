@@ -1,18 +1,26 @@
-M00 — Essais effectués sous Linux, Python 3.12.14
-À la racine du dépôt, dans un terminal
-python3 -m unittest -v portfolio.test_foundations
+Recette Meridian Lite — utiliser exclusivement des données synthétiques
 
-Résultat mesuré avec Python 3.12.14 : 5 tests réussis.
-Équilibre exact, vente partielle, 24 combinaisons de pas et quantités, entrées invalides, copie et contrôle d’intégrité SQLite sur la même machine.
+[ ] Dans le terminal du Pi, depuis ~/meridian-lite, lancer bash install.sh puis docker compose ps. Attendre healthy.
+[ ] Ouvrir le tunnel SSH décrit dans README.md depuis le PC. Vérifier http://127.0.0.1:8090/api/v1/health puis la page d’accueil.
+[ ] Créer l’accès avec le code initial. Se déconnecter, vérifier qu’un mauvais mot de passe est refusé puis se reconnecter.
+[ ] Dans Patrimoine, saisir Test, FR0000120271, 10 titres, PRU 10,10 €, cours 12 €. Attendre 101 € investis, 120 € de titres et +19 € latents.
+[ ] Revente, 10 titres, frais fixes 1 €, variables 0 %, pas 0,01 €, objectif 10 €. Attendre équilibre 10,20 €, premier bénéfice 10,21 €, cible 11,20 €, gain 18 € au cours saisi.
+[ ] Enregistrer un palier, le marquer placé et l’annuler. Vérifier que les 10 titres restent en portefeuille.
+[ ] Activité, charger tests/fixtures/trade_republic_fr.csv depuis le PC. Prévisualiser les 10 opérations, confirmer, réimporter et vérifier zéro nouvelle opération. Annuler le lot.
+[ ] Paramètres, créer un autre profil. Vérifier l’absence du titre, créer un portefeuille puis revenir au profil Personnel.
+[ ] Sur la position manuelle, confirmer une vente de 5 titres à 12 € avec 1 € de frais. Attendre 5 titres restants et 8,50 € réalisés.
+[ ] Vérifier le thème, la recherche, la lisibilité des gains et pertes et la navigation sur téléphone.
+[ ] Relancer bash install.sh et vérifier les données après reconnexion.
+[ ] Tester la sauvegarde et la restauration dans une installation vierge selon README.md.
+[ ] Sur Pi 3, relever docker stats --no-stream pendant une prévisualisation et vérifier la réactivité.
+[ ] Facultatif, exporter dans un classeur de test dédié. Vérifier les six colonnes et l’absence de secrets.
 
-Recette humaine à effectuer
-Vérifier les cinq succès puis exécuter dans le même terminal
-python3 -c "from decimal import Decimal as D; from portfolio.resale import exit_prices; print(exit_prices(cost=D('101'),held=D('10'),sold=D('10'),fee=D('1'),tick=D('0.01'),goal=D('10')))"
+Contrôles de développement
+python3 -m unittest discover -v
+docker compose exec -T app python - < tests/verify_archive.py
+docker compose exec -T app python - < tests/verify_sheets.py
+tests/browser.cjs requiert Node, Playwright et Chromium sur une machine de recette isolée. Fournir TEST_PASSWORD, TEST_CODE au premier lancement et CHROMIUM_PATH si nécessaire. Ce test écrit des données synthétiques.
 
-Sous Windows remplacer python3 par py -3.12.
-Résultats attendus en euros par titre : équilibre 10,20, premier bénéfice 10,21, objectif de 10 euros à 11,20.
-Confirmer la distinction entre équilibre et premier bénéfice, ainsi que l’architecture proposée dans ARCHITECTURE.md.
-Aucune qualification de performance Raspberry Pi, Windows, macOS ou de restauration entre systèmes à ce stade.
-
-Après nettoyage de main, python3 -m unittest discover -v a exécuté cinq tests avec succès.
-Contrôle de structure du CSV synthétique Trade Republic pour M04 : 10 opérations, 23 colonnes par ligne.
+Résultats Linux AMD64
+8 tests unitaires réussis. Parcours Chromium ordinateur et vue mobile réussi. Réinstallation Docker avec conservation des données vérifiée. Sauvegarde chiffrée et restauration dans un fichier temporaire, refus d’écrasement et rejet d’altération vérifiés. Payload Sheets vérifié hors ligne avec une clé synthétique.
+Restent à vérifier sur matériel réel : ARM64, Pi 3/4/5, Docker Desktop, transfert entre systèmes, HTTPS Tailscale et compte Google.

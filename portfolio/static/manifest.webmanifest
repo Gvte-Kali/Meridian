@@ -1,1 +1,16 @@
-{"name":"Meridian","short_name":"Meridian","lang":"fr","start_url":"/","display":"standalone","theme_color":"#185bc4"}
+{
+  "name": "Meridian",
+  "short_name": "Meridian",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#185bc4",
+  "icons": [
+    {
+      "src": "/static/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "scope": "/"
+}

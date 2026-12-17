@@ -1,12 +1,13 @@
 """Private SQLite store and offline recovery commands."""
-from contextlib import closing
-from pathlib import Path
+
 import getpass
 import os
 import secrets
 import sqlite3
 import sys
 import tempfile
+from contextlib import closing
+from pathlib import Path
 
 ROOT = Path(os.getenv("MERIDIAN_DATA", Path(__file__).parent / "instance"))
 DB = ROOT / "portfolio.sqlite"
@@ -35,17 +36,25 @@ def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(connect()) as db, db:
         if db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            db.executescript("BEGIN IMMEDIATE;"+SCHEMA)
+            db.executescript("BEGIN IMMEDIATE;" + SCHEMA)
             for key in ("setup", "signing"):
-                db.execute("INSERT INTO config VALUES (?,?)", (key, secrets.token_urlsafe(32)))
-        if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                db.execute(
+                    "INSERT INTO config VALUES (?,?)", (key, secrets.token_urlsafe(32))
+                )
+        if db.execute("PRAGMA user_version").fetchone()[0] == 1:
+            db.execute("""CREATE TABLE movement(id INTEGER PRIMARY KEY, holding INTEGER REFERENCES holding,
+                       side TEXT, units TEXT, amount TEXT, fees TEXT, realized TEXT, dividend TEXT, created TEXT)""")
+            db.execute("PRAGMA user_version=2")
+        if db.execute("PRAGMA user_version").fetchone()[0] != 2:
             raise RuntimeError("Schéma SQLite incompatible")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
 def archive(mode):
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from hashlib import scrypt
+
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
     path = ROOT / "transfer.bin"
     password = getpass.getpass("Phrase de sauvegarde (16 caractères minimum) : ")
     if len(password) < 16:
@@ -54,7 +63,15 @@ def archive(mode):
     header = data[:32] if data else b"MER1" + secrets.token_bytes(28)
     if header[:4] != b"MER1":
         sys.exit("Archive inconnue")
-    key = scrypt(password.encode(), salt=header[4:20], n=32768, r=8, p=1, maxmem=67108864)
+    key = scrypt(
+        password.encode(),
+        salt=header[4:20],
+        n=32768,
+        r=8,
+        p=1,
+        dklen=32,
+        maxmem=67108864,
+    )
     cipher = AESGCM(key)
     with tempfile.TemporaryDirectory(dir=ROOT) as folder:
         tmp = Path(folder) / "snapshot"
@@ -64,14 +81,24 @@ def archive(mode):
             with closing(connect()) as db, closing(sqlite3.connect(tmp)) as copy:
                 db.backup(copy)
             blob = Path(folder) / "encrypted"
-            blob.write_bytes(header + cipher.encrypt(header[20:], tmp.read_bytes(), header))
+            blob.write_bytes(
+                header + cipher.encrypt(header[20:], tmp.read_bytes(), header)
+            )
             blob.replace(path)
         else:
             tmp.write_bytes(cipher.decrypt(header[20:], data[32:], header))
             with closing(sqlite3.connect(tmp)) as db, db:
-                if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                if db.execute("PRAGMA integrity_check").fetchone()[
+                    0
+                ] != "ok" or db.execute("PRAGMA user_version").fetchone()[0] not in (
+                    1,
+                    2,
+                ):
                     sys.exit("Base incompatible")
-                db.execute("UPDATE config SET value=? WHERE key='signing'", (secrets.token_urlsafe(32),))
+                db.execute(
+                    "UPDATE config SET value=? WHERE key='signing'",
+                    (secrets.token_urlsafe(32),),
+                )
             os.link(tmp, DB)  # Atomic, refuses any existing destination.
 
 
@@ -80,6 +107,10 @@ if __name__ == "__main__":
     if mode == "setup":
         with closing(connect()) as db:
             row = db.execute("SELECT value FROM config WHERE key='setup'").fetchone()
-            print("Code initial confidentiel : " + row[0] if row else "Compte déjà configuré.")
-    elif mode in ("backup","restore"):
+            print(
+                "Code initial confidentiel : " + row[0]
+                if row
+                else "Compte déjà configuré."
+            )
+    elif mode in ("backup", "restore"):
         archive(mode)

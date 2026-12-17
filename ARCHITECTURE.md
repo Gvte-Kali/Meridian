@@ -17,3 +17,9 @@ Un processus Uvicorn local. Les vues Jinja2 et HTMX ainsi que REST /api/v1 appel
 Le mode natif écoute sur la boucle locale. Le mode serveur cible un conteneur, un volume privé et HTTPS via Tailscale Serve. Les interfaces partagent le même domaine. L’intégration Sheets sera un export facultatif par profil avec permissions explicites. Standard conserve cette architecture. Un changement vers PostgreSQL et des workers dépendra des mesures de concurrence.
 
 [Décision de précision et stockage](docs/adr/0001-lite.md)
+
+## Implémentation de recette
+
+À la demande de déploiement unifié, Docker Compose lance un processus Uvicorn qui sert FastAPI et Jinja2. La version Lite utilise sqlite3 et PRAGMA user_version pour ses deux étapes de schéma. Les adaptateurs se trouvent dans portfolio/admin.py et portfolio/sheets.py. Les calculs de seuil restent indépendants et les écritures sont sérialisées par BEGIN IMMEDIATE. Le compte local utilise PBKDF2-HMAC-SHA256, un sel aléatoire et des sessions signées. Les opérations du profil sont contrôlées côté serveur. Les profils appartiennent au même administrateur.
+
+Les lots CSV sont réduits à des événements normalisés et recalculés à la lecture. Cette approche convient à une recette de taille limitée. Le volume de données et la latence des exports Sheets doivent être mesurés avant une exploitation continue. La commande de secours utilise sqlite3.backup et chiffre la copie avec AES-GCM. Le test de restauration vérifie l’intégrité SQLite, la version de schéma et le refus d’écrasement.

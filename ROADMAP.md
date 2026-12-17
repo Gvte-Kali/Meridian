@@ -1,26 +1,20 @@
-# Plan Meridian
+# Meridian Lite — état de la version de recette
 
-Chaque étape inclut tests automatisés, recette manuelle, documentation, commit et validation humaine avant la suivante.
+Les phases sont regroupées pour la recette demandée. La validation humaine et matérielle reste ouverte.
 
-| Phase | Résultat attendu | État |
+| Phase | Disponible | Reste à faire |
 |---|---|---|
-| M00 | Audit, architecture Lite et preuve de précision | Recette humaine attendue |
-| M01 | Application native, migrations SQLite et première navigation française | Planifiée |
-| M02 | Authentification locale, sessions, profils et portefeuilles isolés | Planifiée |
-| M03 | Saisie manuelle, positions initiales et cours horodatés | Planifiée |
-| M04 | Imports Trade Republic réversibles avec aperçu, contrôles et historique | Planifiée |
-| M05 | Patrimoine consolidé, liquidités, frais, opérations et allocations | Planifiée |
-| M06 | Assistant de revente, objectifs, paliers et suivi manuel des ordres | Planifiée |
-| M07 | Tarification et fiscalité sourcées, PEA et CTO, simulations | Planifiée |
-| M08 | Performances TWR et XIRR, projections et inflation | Planifiée |
-| M09 | Fournisseurs autorisés, cache et budgets de requêtes | Planifiée |
-| M10 | Sauvegarde chiffrée, migration et reprise interplateforme | Planifiée |
-| M11 | Sheets par profil, export unidirectionnel vers ChatGPT | Planifiée |
-| M12 | PWA, accessibilité, Compose privé, HTTPS et Tailscale Serve | Planifiée |
-| M13 | Qualification matérielle Pi 3, 4 et 5, portabilité et sécurité | Planifiée |
-
-## Mission Codex M01 proposée
-
-Après validation M00, créer dans portfolio/ les adaptateurs SQLite, les migrations Alembic, l’entrée FastAPI et les templates. Ajouter les dépendances épinglées et la CI de test Linux, Windows et macOS. Lancer localement sur la boucle locale avec un processus. Fournir une page de diagnostic /api/v1/health sans donnée personnelle. Préparer les quatre entrées Patrimoine, Revente, Activité et Paramètres, en français par défaut, avec navigation tactile et thème clair ou sombre. Seules les actions implémentées seront activables.
-
-Vérifier sur une base temporaire l’installation neuve, deux démarrages, la conservation de données synthétiques et la réponse HTTP. Exécuter pytest, les tests M00 et une recette Playwright mobile et bureau. Documenter les commandes par système et les résultats. Préserver les données de l’ancienne édition et le domaine financier. Reporter l’accès distant et la saisie de données personnelles à la mise en place de l’authentification.
+| M00 | Calcul des seuils, audit, copie SQLite | Validation du modèle de règlement |
+| M01 | Application FastAPI, SQLite versionnée, diagnostic et interface française | Distribution native et migrations Alembic |
+| M02 | Administrateur local, profils, archivage et portefeuilles | Permissions multi-utilisateurs, gestion avancée des enveloppes |
+| M03 | Instantanés, achats, ventes, dividendes, cours manuels | Places, cotations multiples et autres devises |
+| M04 | CSV Trade Republic FR en EUR, aperçu, déduplication et annulation | XLSX après confirmation du format, autres courtiers, correspondances personnalisées |
+| M05 | Titres, coût, gains, concentration par position et récapitulatif des profils | Liquidités certifiées, historique patrimonial, ventilation géographique et sectorielle |
+| M06 | Objectifs par paliers, simulation partielle, suivi manuel | Réconciliation des exécutions, réservations de quantités |
+| M07 | Frais fixes et proportionnels saisis | Grilles datées, fiscalité sourcée, change et spread |
+| M08 | Épargne programmée, capital cible et inflation | TWR, XIRR, simulations de dividendes et renforcement |
+| M09 | Cours manuels partagés par ISIN | Fournisseurs, licences, cache et cotations horodatées |
+| M10 | Copie SQLite chiffrée, restauration sur base neuve | Test interplateforme, migration de l’ancienne édition |
+| M11 | Export manuel des positions d’un profil vers Sheets | Validation Google, autres onglets, planification et historique complet |
+| M12 | Interface responsive, thème, manifeste, Compose et guide Tailscale | Installation PWA complète et recette HTTPS |
+| M13 | Tests Linux AMD64 et Chromium | CI multiplateforme et qualification Pi 3/4/5 |

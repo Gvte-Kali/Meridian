@@ -1,28 +1,54 @@
 """Native Trade Republic FR CSV parser and Decimal-only accounting."""
+
+import csv
+import re
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-import csv
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal, localcontext
 from io import StringIO
-import re
 from uuid import UUID
 
 HEADERS = (
-    "datetime","date","account_type","category","type","asset_class","name","symbol","shares",
-    "price","amount","fee","tax","currency","original_amount","original_currency","fx_rate",
-    "description","transaction_id","counterparty_name","counterparty_iban","payment_reference","mcc_code",
+    "datetime",
+    "date",
+    "account_type",
+    "category",
+    "type",
+    "asset_class",
+    "name",
+    "symbol",
+    "shares",
+    "price",
+    "amount",
+    "fee",
+    "tax",
+    "currency",
+    "original_amount",
+    "original_currency",
+    "fx_rate",
+    "description",
+    "transaction_id",
+    "counterparty_name",
+    "counterparty_iban",
+    "payment_reference",
+    "mcc_code",
 )
 TYPES = {
-    "BUY": ("TRADING", "security"), "SELL": ("TRADING", "security"),
+    "BUY": ("TRADING", "security"),
+    "SELL": ("TRADING", "security"),
     "CUSTOMER_INPAYMENT": ("CASH", "funding"),
-    "TRANSFER_IN": ("CASH", "transfer"), "TRANSFER_OUT": ("CASH", "transfer"),
+    "TRANSFER_IN": ("CASH", "transfer"),
+    "TRANSFER_OUT": ("CASH", "transfer"),
     "TRANSFER_INSTANT_INBOUND": ("CASH", "transfer"),
     "REFERRAL": ("CASH", "reward"),
-    "CARD_ORDERING_FEE": ("CASH", "spending"), "CARD_TRANSACTION": ("CASH", "spending"),
+    "CARD_ORDERING_FEE": ("CASH", "spending"),
+    "CARD_TRANSACTION": ("CASH", "spending"),
 }
 NUMERIC = ("shares", "price", "amount", "fee", "tax", "original_amount", "fx_rate")
-STAMP = re.compile(r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,12}))?(?:Z|\+00:00)")
+STAMP = re.compile(
+    r"(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,12}))?(?:Z|\+00:00)"
+)
 ZERO = Decimal(0)
 CENT = Decimal("0.01")
 
@@ -59,7 +85,9 @@ def parse(source, validate_isin):
                 raise ValueError("UUID en conflit dans le fichier")
         except ValueError as exc:
             issues.append({"line": line, "reason": str(exc)})
-    return sorted(events.values(), key=lambda event: (event["datetime"], event["transaction_id"])), issues
+    return sorted(
+        events.values(), key=lambda event: (event["datetime"], event["transaction_id"])
+    ), issues
 
 
 def parse_event(item, validate_isin):
@@ -82,12 +110,28 @@ def parse_event(item, validate_isin):
         raise ValueError("Date ou UUID invalide") from exc
     if session != item["date"] or str(UUID(uid)) != item["transaction_id"].lower():
         raise ValueError("Date ou UUID invalide")
-    event = {key: item[key] for key in ("account_type","category","type","asset_class","currency","original_currency")}
+    event = {
+        key: item[key]
+        for key in (
+            "account_type",
+            "category",
+            "type",
+            "asset_class",
+            "currency",
+            "original_currency",
+        )
+    }
     event.update({field: decimal_field(item[field]) for field in NUMERIC})
-    event.update(datetime=f"{stamp[1]}.{(stamp[2] or '').ljust(12,'0')}Z", date=session,
-                 transaction_id=uid, classification=classification)
+    event.update(
+        datetime=f"{stamp[1]}.{(stamp[2] or '').ljust(12, '0')}Z",
+        date=session,
+        transaction_id=uid,
+        classification=classification,
+    )
     for field in ("currency", "original_currency"):
-        if (field == "currency" or event[field]) and not re.fullmatch(r"[A-Z]{3}", event[field]):
+        if (field == "currency" or event[field]) and not re.fullmatch(
+            r"[A-Z]{3}", event[field]
+        ):
             raise ValueError("Code devise invalide")
     if event["amount"] is None:
         raise ValueError("Montant déclaré manquant pour ce type d’opération")
@@ -98,17 +142,23 @@ def parse_event(item, validate_isin):
             raise ValueError("ISIN invalide pour une opération sur titres")
         if not item["asset_class"] or not event["shares"] or not event["price"]:
             raise ValueError("Quantité, prix ou classe d’actif manquant")
-        shares, price, amount = (Decimal(event[key]) for key in ("shares", "price", "amount"))
-        if price <= 0 or (kind == "BUY" and not (shares > 0 and amount < 0)) or (
-            kind == "SELL" and not (shares < 0 and amount > 0)
+        shares, price, amount = (
+            Decimal(event[key]) for key in ("shares", "price", "amount")
+        )
+        if (
+            price <= 0
+            or (kind == "BUY" and not (shares > 0 and amount < 0))
+            or (kind == "SELL" and not (shares < 0 and amount > 0))
         ):
-            raise ValueError("Signe ou montant incompatible avec l’opération sur titres")
+            raise ValueError(
+                "Signe ou montant incompatible avec l’opération sur titres"
+            )
         event["isin"] = item["symbol"]
     return event
 
 
 def timestamp(event):
-    return datetime.fromisoformat(event["datetime"][:19]).replace(tzinfo=timezone.utc)
+    return datetime.fromisoformat(event["datetime"][:19]).replace(tzinfo=UTC)
 
 
 def transfers(events):
@@ -130,13 +180,21 @@ def transfers(events):
     for (currency, amount, account, kind), group in groups.items():
         other_account = "PEA" if account == "DEFAULT" else "DEFAULT"
         other_type = "TRANSFER_OUT" if kind == "TRANSFER_IN" else "TRANSFER_IN"
-        times, ids = indexed.get((currency, amount, other_account, other_type), ([], []))
+        times, ids = indexed.get(
+            (currency, amount, other_account, other_type), ([], [])
+        )
         for at, uid in group:
-            left, right = bisect_left(times, at - window), bisect_right(times, at + window)
+            left, right = (
+                bisect_left(times, at - window),
+                bisect_right(times, at + window),
+            )
             if right - left == 1:
                 candidates[uid] = ids[left]
-    return {origin: destination for origin, destination in candidates.items()
-            if candidates.get(destination) == origin}
+    return {
+        origin: destination
+        for origin, destination in candidates.items()
+        if candidates.get(destination) == origin
+    }
 
 
 def trade_cash(event):
@@ -157,17 +215,29 @@ def trade_cash(event):
 def reconstruct(events):
     matched = transfers(events)
     positions = {}
-    cash = defaultdict(lambda: {"declared": ZERO, "identified_deposits": ZERO,
-                                "internal_transfers": ZERO, "unresolved_transfers": ZERO,
-                                "spending": ZERO, "rewards": ZERO})
+    cash = defaultdict(
+        lambda: {
+            "declared": ZERO,
+            "identified_deposits": ZERO,
+            "internal_transfers": ZERO,
+            "unresolved_transfers": ZERO,
+            "spending": ZERO,
+            "rewards": ZERO,
+        }
+    )
     coverage = {}
     with localcontext() as context:
         context.prec = 70
-        for event in sorted(events, key=lambda event: (event["datetime"], event["transaction_id"])):
+        for event in sorted(
+            events, key=lambda event: (event["datetime"], event["transaction_id"])
+        ):
             account, currency = event["account_type"], event["currency"]
             beginning, ending = coverage.get(account, (event["date"], event["date"]))
-            coverage[account] = (min(beginning, event["date"]), max(ending, event["date"]))
-            bucket = cash[(account,currency)]
+            coverage[account] = (
+                min(beginning, event["date"]),
+                max(ending, event["date"]),
+            )
+            bucket = cash[(account, currency)]
             amount = Decimal(event["amount"])
             bucket["declared"] += amount
             kind = event["classification"]
@@ -175,17 +245,30 @@ def reconstruct(events):
                 if kind == "funding":
                     bucket["identified_deposits"] += amount
                 elif kind == "transfer":
-                    category = "internal_transfers" if event["transaction_id"] in matched else "unresolved_transfers"
+                    category = (
+                        "internal_transfers"
+                        if event["transaction_id"] in matched
+                        else "unresolved_transfers"
+                    )
                     bucket[category] += amount
                 elif kind == "spending":
                     bucket["spending"] += amount
                 elif kind == "reward":
                     bucket["rewards"] += amount
                 continue
-            key = (account,event["isin"],currency)
-            position = positions.setdefault(key, {"quantity": ZERO, "cost": ZERO,
-                                                   "realized": ZERO, "incomplete": False,
-                                                   "fees": ZERO, "taxes": ZERO, "uncertain": False})
+            key = (account, event["isin"], currency)
+            position = positions.setdefault(
+                key,
+                {
+                    "quantity": ZERO,
+                    "cost": ZERO,
+                    "realized": ZERO,
+                    "incomplete": False,
+                    "fees": ZERO,
+                    "taxes": ZERO,
+                    "uncertain": False,
+                },
+            )
             shares = Decimal(event["shares"])
             position["fees"] += Decimal(event.get("fee") or "0")
             position["taxes"] += Decimal(event.get("tax") or "0")
@@ -199,7 +282,11 @@ def reconstruct(events):
                     position["cost"] -= execution
                 else:
                     remainder = position["quantity"] + shares
-                    removed = position["cost"] if not remainder else position["cost"] * -shares / position["quantity"]
+                    removed = (
+                        position["cost"]
+                        if not remainder
+                        else position["cost"] * -shares / position["quantity"]
+                    )
                     position["cost"] -= removed
                     position["realized"] += execution - removed
             position["quantity"] += shares
@@ -208,8 +295,13 @@ def reconstruct(events):
                 position["cost"] = position["realized"] = None
     return {
         "coverage": coverage,
-        "matched_pairs": len(matched)//2,
-        "positions": [{"account_type": key[0], "isin": key[1], "currency": key[2], **value}
-                      for key, value in sorted(positions.items())],
-        "cash": [{"account_type": key[0], "currency": key[1], **value} for key,value in sorted(cash.items())],
+        "matched_pairs": len(matched) // 2,
+        "positions": [
+            {"account_type": key[0], "isin": key[1], "currency": key[2], **value}
+            for key, value in sorted(positions.items())
+        ],
+        "cash": [
+            {"account_type": key[0], "currency": key[1], **value}
+            for key, value in sorted(cash.items())
+        ],
     }

@@ -5,6 +5,7 @@ services:
     ports: ["127.0.0.1:${MERIDIAN_PORT:-8090}:8000"]
     volumes: ["data:/data"]
     environment:
+      MERIDIAN_HOST: ${MERIDIAN_HOST:-}
       MERIDIAN_HTTPS: ${MERIDIAN_HTTPS:-0}
     restart: unless-stopped
     read_only: true
