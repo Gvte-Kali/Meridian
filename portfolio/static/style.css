@@ -95,14 +95,23 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
 
 .mobile-tools{display:none}
 @media(max-width:800px){
-  .mobile-tools{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:12px}
-  .mobile-tools details{margin:0;padding:0;border:0;background:transparent}
-  .mobile-tools a,.mobile-tools summary{padding:10px 12px;min-height:44px;border-radius:10px;font-size:14px;font-weight:600}
-  .mobile-tools > a,.mobile-tools summary{display:block;color:var(--blue);background:var(--panel);border:1px solid var(--line);white-space:nowrap}
-  .mobile-tools summary{text-align:center}
-  .mobile-tools summary::before{content:'☰ ';speak:none}
-  .mobile-tools details[open] summary::before{content:'× '}
-  .mobile-tools nav{display:grid;grid-template-columns:1fr;margin-top:6px;gap:4px}
-  .mobile-tools nav a{flex-direction:row;color:var(--ink);background:var(--panel);gap:6px}
-  .mobile-tools nav a[aria-current]{background:var(--accent);color:white}
+  aside > nav{display:none}
+  .mobile-tools{position:relative;display:grid;grid-template-columns:80% 20%}
+  .mobile-tools details{margin:0;padding:0 6px 0 0;border:0;background:transparent}
+  .mobile-tools > a,.mobile-tools summary{
+    display:flex;align-items:center;justify-content:center;gap:10px;
+    min-height:48px;border-radius:10px;background:var(--accent);color:white;
+  }
+  .mobile-tools > a{background:#1e293b;color:#fff;border:1px solid #475569}
+  .mobile-tools summary::-webkit-details-marker{display:none}
+  .mobile-tools summary::before{content:'☰'}
+  .mobile-tools details[open] summary::before{content:'×'}
+  .mobile-tools nav{
+    position:absolute;bottom:calc(100% + 8px);inset-inline:0;
+    display:grid;grid-template-columns:minmax(0,1fr);gap:4px;
+    max-height:65vh;max-height:65dvh;overflow:auto;overscroll-behavior:contain;
+    padding:8px;background:#0f172a;border:1px solid #475569;border-radius:14px;
+    box-shadow:0 -6px 24px #0003;
+  }
+  .mobile-tools nav a{flex-direction:row;justify-content:flex-start;padding:10px 14px;gap:12px;font-size:15px}
 }
