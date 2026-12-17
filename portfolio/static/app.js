@@ -2,7 +2,7 @@
 ;(() => {
   const shell = document.querySelector('body.with-nav');
   if (!shell) return;
-  const mobile = window.matchMedia('(max-width: 800px)');
+  const mobile = window.matchMedia('(max-width:800px), (pointer:coarse) and (max-height:540px) and (max-width:1100px)');
   const view = window.visualViewport;
   let frame = 0;
   function fit() {
@@ -20,7 +20,20 @@
   function schedule() {
     if (!frame) frame = requestAnimationFrame(fit);
   }
+  const menu = shell.querySelector('.mobile-tools details');
+  if (menu) {
+    document.addEventListener('pointerdown', event => {
+      if (menu.open && !menu.contains(event.target)) menu.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (menu.open && event.key === 'Escape') {
+        menu.open = false;
+        menu.querySelector('summary').focus({preventScroll:true});
+      }
+    });
+  }
   fit();
+  mobile.addEventListener?.('change', schedule);
   window.addEventListener('resize', schedule);
   window.addEventListener('pageshow', schedule);
   document.addEventListener('visibilitychange', schedule);
