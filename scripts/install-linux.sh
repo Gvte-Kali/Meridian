@@ -138,19 +138,49 @@ section "06 — Construction et démarrage du conteneur"
 sudo bash "$target/install.sh"
 ok "Conteneur démarré et vérification de santé réussie."
 
-section "07 — Raccourci CLI"
-rcfile=""
-case "${SHELL##*/}" in
-  bash) rcfile="$HOME/.bashrc" ;;
-  zsh) rcfile="${ZDOTDIR:-$HOME}/.zshrc" ;;
-esac
-if [[ -n "$rcfile" ]]; then
-  if [[ ! -f "$rcfile" ]] || ! grep -Fq '# >>> Meridian CLI >>>' "$rcfile"; then
-    printf '\n# >>> Meridian CLI >>>\nmeridian() { bash /opt/meridian-lite/scripts/meridian-cli.sh "$@"; }\n# <<< Meridian CLI <<<\n' >> "$rcfile"
+section "07 — Commande CLI"
+# Un exécutable système est immédiatement disponible, sans recharger le shell.
+# Le fichier installé appartient à root ; pas de lien vers un script modifiable.
+if [[ -e /usr/local/bin/meridian || -L /usr/local/bin/meridian ]]; then
+  sudo grep -qFx '# Meridian CLI managed v1' /usr/local/bin/meridian || fail "La commande /usr/local/bin/meridian appartient à une autre installation."
+fi
+sudo install -m 0755 -o root -g root "$target/scripts/meridian-cli.sh" /usr/local/bin/meridian
+# Retirer seulement l'ancien bloc de fonction, afin de ne pas masquer l'exécutable.
+for rcfile in "$HOME/.bashrc" "${ZDOTDIR:-$HOME}/.zshrc"; do
+  [[ -f "$rcfile" ]] || continue
+  if grep -Fqx '# >>> Meridian CLI >>>' "$rcfile" && grep -Fqx '# <<< Meridian CLI <<<' "$rcfile"; then
+    sed -i '/^# >>> Meridian CLI >>>$/,/^# <<< Meridian CLI <<<$/d' "$rcfile"
   fi
-  printf 'Rechargez votre terminal : source "%s"\n' "$rcfile"
+done
+ok "Commande installée : /usr/local/bin/meridian"
+if ! command -v meridian >/dev/null; then
+  warn "Vérifiez que /usr/local/bin figure dans votre PATH."
+fi
+
+section "08 — Accès HTTPS"
+# Lire uniquement les valeurs attendues, sans exécuter .env.
+https_mode=$(sed -n 's/^MERIDIAN_HTTPS=//p' .env | tail -n 1)
+port=$(sed -n 's/^MERIDIAN_PORT=//p' .env | tail -n 1)
+port=${port:-8090}
+if [[ "$https_mode" == 1 ]]; then
+  [[ "$port" =~ ^[0-9]{1,5}$ ]] || fail "Port non valide dans .env."
+  (( 10#$port >= 1 && 10#$port <= 65535 )) || fail "Port hors limites."
+  command -v tailscale >/dev/null || fail "Installez et connectez Tailscale avant de configurer HTTPS."
+  # Ne jamais écraser une configuration Serve/Funnel existante.
+  serve_status=$(sudo tailscale serve status --json) || fail "Impossible de lire la configuration Serve."
+  funnel_status=$(sudo tailscale funnel status) || fail "Impossible de lire la configuration Funnel."
+  if [[ "$serve_status" =~ ^[[:space:]]*\{[[:space:]]*\}[[:space:]]*$ && "$funnel_status" == *"No serve config"* ]]; then
+    sudo tailscale serve --bg --https=443 "http://127.0.0.1:$port"
+    # Marquer uniquement la route créée par cet installateur.
+    printf '%s\n' "$port" > .meridian-serve-port
+    ok "HTTPS privé configuré sur le port 443."
+  else
+    warn "Configuration Serve/Funnel déjà présente ou non reconnue. Aucune modification automatique."
+    printf '%s\n' "Vérifiez sudo tailscale serve status et sudo tailscale funnel status." "Si le port 443 est libre, configurez manuellement : sudo tailscale serve --bg --https=443 http://127.0.0.1:$port"
+  fi
+  sudo tailscale serve status
 else
-  warn "Shell non reconnu. Utilisez bash /opt/meridian-lite/scripts/meridian-cli.sh status."
+  ok "Mode local : http://127.0.0.1:$port"
 fi
 section "Installation terminée"
-printf '%s\n' "Commandes : meridian start | stop | restart | status" "Pour HTTPS, configurez Tailscale Serve séparément selon la documentation."
+printf '%s\n' "Commandes : meridian start | stop | restart | status" "Si une ancienne fonction meridian est encore chargée dans ce shell, exécutez unset -f meridian (Bash) ou unfunction meridian (Zsh)."

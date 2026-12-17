@@ -267,7 +267,7 @@ Cette procédure correspond au code actuellement présent dans le dépôt. La re
 
 ### Installer
 
-Le dépôt est public : aucun compte GitHub ni jeton n'est nécessaire pour le cloner. L'installateur serveur Linux installe Meridian dans `/opt/meridian-lite`, conserve les volumes et ajoute une commande CLI dans le fichier de configuration du shell utilisateur (Bash ou Zsh).
+Le dépôt est public : aucun compte GitHub ni jeton n'est nécessaire pour le cloner. L'installateur serveur Linux installe Meridian dans `/opt/meridian-lite`, conserve les volumes et installe la commande CLI dans `/usr/local/bin`.
 
 Depuis votre compte habituel (sans sudo). Docker et Git sont installés automatiquement sur Debian/Raspberry Pi OS 64 bits Bookworm ou Trixie si nécessaire. Tailscale reste facultatif et s'installe séparément :
 
@@ -277,7 +277,7 @@ less /tmp/meridian-install-linux.sh
 bash /tmp/meridian-install-linux.sh
 ```
 
-Les invites utilisent Readline : flèches gauche/droite, correction et collage selon le terminal SSH. Chaque question précise le format attendu et redemande une valeur invalide. L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. Aucune reprise automatique n'est prévue : le système doit être à jour avant installation. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
+Les invites utilisent Readline : flèches gauche/droite, correction et collage selon le terminal SSH. Chaque question précise le format attendu et redemande une valeur invalide. L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et configure Serve sur HTTPS 443 uniquement si la configuration existante est vide ; sinon il demande une vérification manuelle. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. Aucune reprise automatique n'est prévue : le système doit être à jour avant installation. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
 
 Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
 
@@ -302,13 +302,7 @@ Ouvrir http://127.0.0.1:8090. Ce mode suppose MERIDIAN_HTTPS=0 et l'absence de r
 
 ## Étape 9 — Administrer Meridian en CLI
 
-Recharger le shell après installation :
-
-```bash
-source ~/.bashrc
-```
-
-Sous Zsh, utiliser `source ~/.zshrc` (ou le fichier dans ZDOTDIR si configuré).
+La commande est installée dans `/usr/local/bin/meridian` et ne nécessite pas de recharger Bash ou Zsh si ce dossier est dans le PATH. Une ancienne fonction déjà chargée peut être retirée avec `unset -f meridian` (Bash) ou `unfunction meridian` (Zsh).
 
 Depuis n'importe quel dossier :
 
@@ -326,3 +320,15 @@ Consulter le [README du dépôt](https://github.com/Gvte-Kali/Meridian/blob/main
 ---
 
 Le futur installateur automatisera les étapes reproductibles, sans modifier inutilement le réseau ni supprimer les données existantes.
+
+## Étape 10 — Désinstaller Meridian
+
+Télécharger et inspecter le désinstallateur depuis le compte habituel :
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/uninstall-linux.sh -o "$HOME/meridian-uninstall-linux.sh"
+less "$HOME/meridian-uninstall-linux.sh"
+bash "$HOME/meridian-uninstall-linux.sh"
+```
+
+Choix 1 (défaut) conserve le volume SQLite et copie .env dans le dossier personnel. Choix 2 efface également les données après confirmation SUPPRIMER. Copier toute sauvegarde hors de /opt/meridian-lite avant de continuer. Docker et Tailscale restent installés ; vérifier et retirer manuellement la route Serve 443 si elle est exclusivement dédiée à Meridian. Pour réinstaller avec les données conservées, recréer les mêmes paramètres HTTPS ou remettre la copie .env dans le dossier cloné avant le déploiement.

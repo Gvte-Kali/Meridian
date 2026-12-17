@@ -1,10 +1,11 @@
 #!/usr/bin/bash
+# Meridian CLI managed v1
 set -euo pipefail
-cd /opt/meridian-lite
 if [[ $# -ne 1 ]]; then
   echo "Usage : meridian {start|stop|restart|status}" >&2
   exit 2
 fi
+cd /opt/meridian-lite
 case "$1" in
   start) sudo docker compose start app ;;
   stop) sudo docker compose stop app ;;

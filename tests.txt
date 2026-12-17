@@ -34,3 +34,10 @@ Recette installateur Linux et CLI — à effectuer
 [ ] Sur une installation Debian 13 ARM64 sans Docker ni Git, vérifier l'installation automatique et la validation du moteur.
 [ ] Sur un hôte avec Docker fonctionnel et un autre conteneur, vérifier qu'aucune réinstallation ni suppression n'a lieu.
 [ ] Vérifier le refus des paquets incompatibles et le traitement de /run/reboot-required (arrêt puis relance manuelle).
+
+Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construction réussie en 92,1 s, conteneur healthy, volume créé, commande status après source .bashrc. Limites mémoire/swap absentes ; correction à valider.
+[ ] Nouvel installateur : invites Readline, couleurs, contrôles mémoire/swap.
+[ ] CLI immédiatement disponible dans un shell standard sans source ; migration ancienne fonction.
+[ ] Serve HTTPS 443 sur tailnet vide ; ne pas écraser une route existante ni Funnel.
+[ ] Désinstallation standard : volume conservé, copie .env, autres conteneurs intacts.
+[ ] Désinstallation complète sur données synthétiques : confirmation SUPPRIMER, volume absent, réinstallation vierge.

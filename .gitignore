@@ -18,3 +18,5 @@ __pycache__/
 /portfolio/instance/
 *.bin
 *service-account*.json
+
+.meridian-serve-port
