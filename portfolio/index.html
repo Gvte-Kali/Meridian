@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-5">
-<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js"></script></head>
+<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-6">
+<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-6"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
@@ -32,7 +32,7 @@
 {% if setup %}<small>3 à 40 caractères : lettres, chiffres, point, tiret ou underscore.</small>{% endif %}
 {{ field('Mot de passe · 12 caractères minimum','password','','password') }}<button>Continuer</button></form>
 {% else %}
-<header><h1>{{ pages[page] }}</h1><form method="post">{{ token('switch') }}<select aria-label="Profil" name="profile">{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button>Changer</button></form></header>
+<header><h1>{{ pages[page] }}</h1><a class="app-refresh" href="">↻ Recharger</a><form method="post">{{ token('switch') }}<select aria-label="Profil" name="profile">{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button>Changer</button></form></header>
 {% if page=='patrimoine' %}
 <div class="tabs">{% for key,label in [('dashboard','Dashboard'),('courant','Compte courant'),('projection','Projection d’épargne')] %}<a href="?tab={{ key }}" {% if tab==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
 {% if tab=='dashboard' %}<div class="tabs portfolio-tabs" aria-label="Portefeuilles"><a href="?tab=dashboard" {% if not selected_group %}aria-current="page"{% endif %}>Épargne</a>{% for g in savings_groups %}<a href="?tab=dashboard&amp;book={{ g.book.id }}" {% if selected_group and selected_group.book.id==g.book.id %}aria-current="page"{% endif %}>{% set kind_label = 'Livret A' if g.book.kind=='LIVRET_A' else g.book.kind %}{{ kind_label }}{% if g.book.name|lower != kind_label|lower %} · {{ g.book.name }}{% endif %}</a>{% endfor %}</div>{% if not selected_group %}
