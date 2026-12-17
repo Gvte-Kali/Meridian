@@ -132,6 +132,12 @@ def apply_identity(db, code, candidates, broker=""):
     if name:
         db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code,name,ticker))
         db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (name,code))
+        if broker:
+            # Replace only a previously generated OpenFIGI label, not an arbitrary manual name.
+            labels = {c["name"] for c in candidates}
+            current = db.execute("SELECT name FROM instrument WHERE isin=?",(code,)).fetchone()
+            if current and current[0] in labels:
+                db.execute("UPDATE instrument SET name=? WHERE isin=?",(broker,code))
         if ticker:
             db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''", (ticker,code))
 
@@ -296,7 +302,13 @@ def enrich_local():
         put(db,"enrichment_pending","")
         cutoff = (datetime.now(UTC)-timedelta(days=30)).isoformat()
         attempts = {r[0] for r in db.execute("SELECT isin FROM enrichment_attempt WHERE updated>=?",(cutoff,))}
-        codes = [c for c in known_codes(db) if force or c not in attempts]
+        logo_attempts = {r[0] for r in db.execute("SELECT isin FROM logo_attempt WHERE updated>=?",(cutoff,))}
+        known = known_codes(db)
+        codes = [c for c in known if force or c not in attempts or c not in logo_attempts]
+        # A new resolver version must revisit previous negative results once.
+        if setting(db,"enrichment_version") != "2":
+            codes = known
+            put(db,"enrichment_version","2")
         put(db,"enrichment_last_attempt",stamp())
         put(db,"enrichment_status",f"Résolution EUR : {len(codes)} instrument(s)")
     resolved_count = logo_count = error_count = 0
@@ -320,24 +332,40 @@ def enrich_local():
                     db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)",(code,name,ticker))
                     db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''",(ticker,code))
                     db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin",(name,code))
-                has_logo = db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone()
+                info = db.execute("SELECT name,logo FROM instrument WHERE isin=?",(code,)).fetchone()
+                has_logo = bool(info and info["logo"]) or bool(db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone())
+                name = info["name"] if info else ""
+                cache = db.execute("SELECT candidates FROM reference_cache WHERE isin=?",(code,)).fetchone()
+                candidates = json.loads(cache[0]) if cache else []
+                fund = any("fund" in c.get("securityType","").lower() or "etp" in c.get("securityType","").lower() or "etf" in c.get("securityType","").lower() for c in candidates)
+                fund = fund or any(e.get("isin")==code and e.get("asset_class")=="FUND" for owner in db.execute("SELECT id FROM profile").fetchall() for _,e in events(db,owner[0]))
             if not has_logo:
+                logo_status = "Aucun logo autorisé trouvé"
                 try:
-                    logo = enrichment.commons_logo(code,request_json)
+                    logo = enrichment.commons_logo(code,request_json,name,fund)
                     if logo:
-                        raw,media,license,source = logo
+                        raw,media,license,source,association = logo
                         with closing(connect()) as db, db:
-                            if not db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone():
+                            current = db.execute("SELECT logo FROM instrument WHERE isin=?",(code,)).fetchone()
+                            if not (current and current[0]) and not db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone():
                                 db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)",(code,code))
                                 db.execute("INSERT INTO instrument_logo VALUES (?,?,?)",(code,raw,media))
                                 db.execute("INSERT OR REPLACE INTO logo_provenance VALUES (?,?,?)",(code,license,source))
                                 db.execute("UPDATE instrument SET logo=? WHERE isin=?",("/logos/"+code,code))
+                                db.execute("INSERT OR REPLACE INTO logo_association VALUES (?,?)",(code,association))
+                                logo_status = "Logo enregistré"
                                 logo_count += 1
                                 LOG.info("Commons: logo enregistré pour %s",code)
                 except Exception as exc:
+                    logo_status = "Erreur temporaire : "+type(exc).__name__
                     LOG.warning("Commons: %s",type(exc).__name__)
+                with closing(connect()) as db, db:
+                    db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),logo_status))
                 if STOP.wait(3.1):
                     return
+            else:
+                with closing(connect()) as db, db:
+                    db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),"Logo conservé"))
             with closing(connect()) as db, db:
                 # Do not mark a failed unresolved reference as fresh for 30 days.
                 if code in resolved or not errors:

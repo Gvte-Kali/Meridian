@@ -25,3 +25,14 @@ class ResolutionTests(unittest.TestCase):
         resolved, errors=resolve_batch(["AA","BB"],"",request,wait=lambda _:False)
         self.assertEqual(set(resolved),{"AA"})
         self.assertIn("429",errors[0])
+
+    def test_issuer_prefix(self):
+        from .enrichment import issuer_name
+        self.assertEqual(issuer_name("AM PEA EXAMPLE ETF"), "Amundi")
+        self.assertEqual(issuer_name("ISH DIV EXAMPLE"), "iShares")
+        self.assertEqual(issuer_name("EXAMPLE AMUNDI"), "")
+
+    def test_exact_entity(self):
+        from .enrichment import exact_entity
+        self.assertTrue(exact_entity("Example Inc",{"labels":{"en":{"value":"Example Inc."}}}))
+        self.assertFalse(exact_entity("Example",{"labels":{"en":{"value":"Example Other"}}}))

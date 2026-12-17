@@ -82,3 +82,5 @@ Recette utilisateur : 10 ISIN avec correspondances en cache ; aucun cours config
 
 Recette utilisateur Pi 3 : 10 ISIN identifiés, 0 erreur OpenFIGI générale ; RSS conteneur 49,3 Mio et CPU 0,59 % au moment de la mesure. Requêtes EUR XETR et XAMS réussies, XPAR retourne warning sans correspondance. Résolution globale précédemment interrompue (ValueError, cause exacte non capturée).
 [ ] Résolution partielle : erreurs individuelles et HTTP 429, logos traités indépendamment, journal détaillé, compteurs GUI.
+
+Recette utilisateur 17/12/2026 : 10/10 ISIN et noms, 8/10 références EUR et tickers, 0/10 logos, 0 erreur de résolution. [ ] Places étendues, recherche émetteur ETF, provenance du logo, maintien des logos manuels et nouveaux compteurs.

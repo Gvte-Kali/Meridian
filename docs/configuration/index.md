@@ -41,3 +41,5 @@ Réimporter le CSV puis valider même si aucune nouvelle transaction n'est déte
 
 ## Résolution EUR et logos automatiques
 Meridian recherche les ISIN exacts sur Xetra, Euronext et d'autres places EUR de référence, sans clé obligatoire. Une référence OpenFIGI n'est pas une cotation de cours vérifiée chez Twelve Data. Les logos sont cherchés par ISIN exact dans Wikidata et mis en cache si Commons fournit un PNG/WebP de domaine public ou CC0. Les logos manuels restent prioritaires. Yahoo Finance n'est pas activé : ses conditions exigent une permission préalable pour la collecte automatisée. Le cours horaire Twelve Data reste facultatif avec clé et le cours manuel reste disponible.
+
+Le moteur EUR explore aussi les places allemandes supplémentaires. Les logos peuvent être associés à l'émetteur d'un ETF reconnu par son préfixe et sa classe d'actif ; cette association est affichée. Pour une action, l'ISIN Wikidata reste obligatoire. La couverture des logos n'est pas garantie. Les résultats négatifs sont mis en cache et une synchronisation complète permet de les retenter. Les cours restent distincts des références EUR.

@@ -83,6 +83,8 @@ def initialize():
         db.execute("CREATE TABLE IF NOT EXISTS eur_reference(isin TEXT PRIMARY KEY, ticker TEXT NOT NULL, mic TEXT NOT NULL, name TEXT NOT NULL, updated TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS logo_provenance(isin TEXT PRIMARY KEY, license TEXT NOT NULL, source TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS enrichment_attempt(isin TEXT PRIMARY KEY, updated TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS logo_association(isin TEXT PRIMARY KEY, label TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS logo_attempt(isin TEXT PRIMARY KEY, updated TEXT NOT NULL, status TEXT NOT NULL)")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
         # Existing installations retain their password and receive a predictable login.
