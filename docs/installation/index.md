@@ -45,6 +45,43 @@ sudo apt install -y ca-certificates curl git
 
 Redémarrer si nécessaire, puis se reconnecter en SSH.
 
+### Prérequis mémoire et swap (cgroups)
+
+Docker doit pouvoir limiter la mémoire et le swap des conteneurs. Un swap actif sur l'hôte ne suffit pas à garantir cette capacité.
+
+```bash
+cat /proc/cmdline
+cat /sys/fs/cgroup/cgroup.controllers
+free -h
+swapon --show
+```
+
+Sous cgroups v2, la liste des contrôleurs doit contenir `memory`. Si Docker est déjà installé :
+
+```bash
+sudo docker info --format 'MemoryLimit={{.MemoryLimit}} SwapLimit={{.SwapLimit}}'
+```
+
+Attendu : les deux valeurs à true. Si la mémoire est désactivée sur Raspberry Pi OS Bookworm/Trixie, sauvegarder puis éditer le fichier de démarrage :
+
+```bash
+sudo cp /boot/firmware/cmdline.txt "/boot/firmware/cmdline.txt.bak.$(date +%Y%m%d-%H%M%S)"
+sudo nano /boot/firmware/cmdline.txt
+```
+
+Retirer le paramètre explicite `cgroup_disable=memory` s'il est présent et ajouter les paramètres suivants s'ils sont absents, sans supprimer les autres paramètres de démarrage :
+
+```text
+cgroup_enable=memory cgroup_memory=1
+```
+
+{: .warning }
+Le fichier cmdline.txt doit rester sur une seule ligne. Ne pas remplacer son contenu. Redémarrer manuellement puis vérifier à nouveau Docker. Si le contrôleur mémoire est présent mais SwapLimit reste false, vérifier la configuration du noyau et de Docker avant d'ajouter d'autres paramètres. Sous cgroups v1, swapaccount=1 peut être nécessaire ; ne pas l'ajouter systématiquement sous v2.
+
+Un swap actif d'environ 512 Mio à 1 Gio est une réserve indicative pour le Pi 3. Conserver le mécanisme existant (zram ou fichier swap) s'il fonctionne. L'installateur affiche les ressources, avertit si aucun swap n'est actif et refuse de poursuivre si Docker ne prend pas en charge les limites mémoire/swap. Il ne modifie pas le démarrage, ne crée pas de swap et ne redémarre jamais automatiquement.
+
+Sources : [Raspberry Pi — configuration](https://www.raspberrypi.com/documentation/computers/configuration.html), [Docker — limites de ressources](https://docs.docker.com/engine/containers/resource_constraints/).
+
 ---
 
 ## Étape 2 — Installer Docker et Compose
@@ -240,7 +277,7 @@ less /tmp/meridian-install-linux.sh
 bash /tmp/meridian-install-linux.sh
 ```
 
-L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. La reprise automatique via systemd reste à développer. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
+Les invites utilisent Readline : flèches gauche/droite, correction et collage selon le terminal SSH. Chaque question précise le format attendu et redemande une valeur invalide. L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. Aucune reprise automatique n'est prévue : le système doit être à jour avant installation. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
 
 Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
 
