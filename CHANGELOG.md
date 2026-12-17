@@ -20,3 +20,5 @@ Nettoyage de main après M00. Retrait de la pile PostgreSQL et n8n, des ancienne
 - Transactions regroupées dans Compte courant avec filtres calendaires inclusifs.
 
 - Correctif : fermeture du bloc conditionnel des pictogrammes SVG ; contrôle Jinja au déploiement et test de syntaxe ; renouvellement sudo avant mise à jour.
+
+- Tableau paginé des imports, projection restructurée, fuseau d’affichage du navigateur, libellés simplifiés.

@@ -134,3 +134,13 @@ if(projectionForm){
     }update();
   });
 }
+
+// Display timestamps in the browser's zone without changing stored UTC values.
+const clockMode=document.querySelector('#clock-mode');
+function refreshClock(){
+  const local=localStorage.getItem('meridian-clock')==='device';
+  const formatter=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',...(local?{}:{timeZone:'Europe/Paris'})});
+  for(const node of document.querySelectorAll('time[data-local-time]')){const date=new Date(node.dateTime);if(!Number.isNaN(date.getTime()))node.textContent=formatter.format(date);}
+  const clock=document.querySelector('#device-clock');if(clock)clock.textContent=formatter.format(new Date());
+}
+if(clockMode){clockMode.value=localStorage.getItem('meridian-clock')==='device'?'device':'paris';clockMode.addEventListener('change',()=>{localStorage.setItem('meridian-clock',clockMode.value);refreshClock();});setInterval(refreshClock,30000);}refreshClock();

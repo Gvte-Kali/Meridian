@@ -119,3 +119,9 @@ Correctif HTTP 500 : trace utilisateur confirmant TemplateSyntaxError (endif man
 [x] Contrôle structurel des blocs Jinja effectué avant commit.
 [ ] Exécuter le test Jinja2 et vérifier le rendu des pages sur le Pi.
 [ ] Vérifier que meridian update exige une nouvelle authentification sudo.
+
+Recette ergonomie — non exécutée
+[ ] Tableau imports, recherche, état, pagination et confirmations.
+[ ] Fuseau du navigateur : imports, journaux et horloge ; UTC et planification inchangés.
+[ ] Projection : mise en page, mobile, saisie et résultats inchangés.
+[ ] Libellés Paramètres et Livret A sans doublon.

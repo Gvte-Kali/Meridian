@@ -37,3 +37,6 @@ M08 — Projection multi-portefeuilles : onglet dédié, intérêts composés, i
 - [x] Code : identité SVG, navigation, paramètres avancés, historique et suppression sélective, compte courant et calendriers.
 - [ ] Recette automatisée et manuelle sur données fictives.
 - [ ] Captures réelles et révision complète de la documentation.
+
+- [ ] Recette ergonomie des imports, projection et heure locale.
+- [ ] Gestion multi-utilisateurs : authentification, révocation, migration et tests de sécurité.

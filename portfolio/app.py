@@ -73,7 +73,7 @@ pages = {
     "simulateur": "Simulateur",
     "revente": "Ordres de revente",
     "activite": "Importations",
-    "parametres": "Profils et paramètres",
+    "parametres": "Paramètres",
 }
 
 

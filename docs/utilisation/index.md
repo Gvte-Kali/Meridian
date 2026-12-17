@@ -17,3 +17,5 @@ Le référentiel Instruments reste accessible dans Paramètres > Paramètres ava
 ## Captures
 
 À ajouter après recette sur une instance isolée avec données fictives. Aucune capture réelle n’a été réalisée dans ce lot.
+
+L’historique des imports est paginé (25 lots par page), filtrable par recherche et état. Dans Paramètres > Compte et affichage, le fuseau du navigateur peut remplacer Europe/Paris pour les horodatages affichés dans les imports et journaux. Ce réglage local ne change pas la planification serveur.
