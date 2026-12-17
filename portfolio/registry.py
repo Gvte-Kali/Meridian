@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 from .admin import connect
 from .ledger import events, valid_isin
-from . import enrichment
+from . import enrichment, logodev
 
 LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
@@ -298,6 +298,7 @@ def sync_quotes():
 def enrich_local():
     with closing(connect()) as db, db:
         key = setting(db,"figi_key")
+        logo_key = setting(db,"logo_key")
         force = setting(db,"enrichment_pending") == "all"
         put(db,"enrichment_pending","")
         cutoff = (datetime.now(UTC)-timedelta(days=30)).isoformat()
@@ -306,9 +307,9 @@ def enrich_local():
         known = known_codes(db)
         codes = [c for c in known if force or c not in attempts or c not in logo_attempts]
         # A new resolver version must revisit previous negative results once.
-        if setting(db,"enrichment_version") != "3":
+        if setting(db,"enrichment_version") != "4":
             codes = known
-            put(db,"enrichment_version","3")
+            put(db,"enrichment_version","4")
         put(db,"enrichment_last_attempt",stamp())
         put(db,"enrichment_status",f"Résolution EUR : {len(codes)} instrument(s)")
     resolved_count = logo_count = error_count = 0
@@ -345,7 +346,25 @@ def enrich_local():
             if not has_logo:
                 logo_status = "Aucun logo autorisé trouvé"
                 try:
-                    logo = enrichment.commons_logo(code,request_json,name,fund)
+                    if fund:
+                        # Generic, local icon; never consume logo credits for funds.
+                        with closing(connect()) as db, db:
+                            db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)",(code,code))
+                            db.execute("UPDATE instrument SET logo=? WHERE isin=? AND logo=''",("/static/logos/etf.svg",code))
+                        logo_status = "Icône ETF générique"
+                        logo = None
+                    elif logo_key:
+                        with closing(connect()) as db, db:
+                            month = datetime.now(UTC).strftime("%Y-%m")
+                            counter = setting(db,"logo_counter","")
+                            used = int(counter.split(":")[1]) if counter.startswith(month+":") else 0
+                            if used >= 80:
+                                raise ValueError("Logo.dev : budget mensuel local atteint (80 requêtes).")
+                            put(db,"logo_counter",f"{month}:{used+1}")
+                        logo = logodev.fetch_logo(code,logo_key,request_json)
+                    else:
+                        logo_status = "Clé Logo.dev non configurée"
+                        logo = None
                     if logo:
                         raw,media,license,source,association,author,license_url = logo
                         with closing(connect()) as db, db:
@@ -359,10 +378,10 @@ def enrich_local():
                                 db.execute("INSERT OR REPLACE INTO logo_credit VALUES (?,?,?)",(code,author,license_url))
                                 logo_status = "Logo enregistré"
                                 logo_count += 1
-                                LOG.info("Commons: logo enregistré pour %s",code)
+                                LOG.info("Logo.dev: logo enregistré pour %s",code)
                 except Exception as exc:
-                    logo_status = "Erreur temporaire : "+type(exc).__name__
-                    LOG.warning("Commons %s: %s",code,type(exc).__name__)
+                    logo_status = str(exc) if isinstance(exc,ValueError) and str(exc).startswith("Logo.dev") else "Erreur temporaire : "+type(exc).__name__
+                    LOG.warning("Logo %s: %s",code,logo_status)
                 LOG.info("Logo %s: %s",code,logo_status)
                 with closing(connect()) as db, db:
                     db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),logo_status))

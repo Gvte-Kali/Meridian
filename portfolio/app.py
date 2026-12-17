@@ -175,6 +175,21 @@ def write(db, session, form, owner, context):
         if enabled and not registry.setting(db, "prices_key"):
             raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
         registry.put(db, "prices_enabled", "1" if enabled else "0")
+    elif action == "logo_config":
+        value = form.get("logo_key","").strip()
+        if value and not registry.logodev.valid_key(value):
+            raise ValueError("Utilisez la clé secrète Logo.dev sk_…")
+        if form.get("clear_logo_key") == "yes":
+            registry.put(db,"logo_key","")
+        elif value:
+            registry.put(db,"logo_key",value)
+            db.execute("DELETE FROM logo_attempt")
+            registry.put(db,"enrichment_pending","new")
+            registry.put(db,"enrichment_status","Recherche des logos demandée…")
+    elif action == "logo_sync":
+        db.execute("DELETE FROM logo_attempt")
+        registry.put(db,"enrichment_pending","new")
+        registry.put(db,"enrichment_status","Recherche des logos demandée…")
     elif action == "reference_sync":
         registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
         registry.put(db, "reference_status", "Synchronisation demandée…")
@@ -496,7 +511,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     write(db, session, form, owner, context)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports"):
+                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync"):
                     registry.WAKE.set()
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios")
@@ -583,6 +598,7 @@ async def index(request: Request, page: str = "patrimoine"):
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
+                context["logo_configured"] = bool(registry.setting(db,"logo_key"))
                 context["figi_configured"] = bool(registry.setting(db,"figi_key"))
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))
                 cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}

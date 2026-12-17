@@ -46,3 +46,10 @@ Le moteur EUR explore aussi les places allemandes supplémentaires. Les logos pe
 
 ### Logos — catalogue de marques
 Le moteur essaie des associations de marques connues vers des fichiers Commons avant Wikidata. Les noms de fichier sont des candidats, pas des garanties. Licence et provenance restent vérifiées, avec attribution et lien de licence pour CC BY/CC BY-SA. Les marques restent protégées par leurs règles propres ; usage informatif privé uniquement. Le cache conserve les logos manuels et les références EUR existantes. Aucun fournisseur payant ajouté.
+
+## Logo.dev (offre Community)
+1. Créer un compte gratuit sur https://www.logo.dev/ et conserver l'offre Community, sans achat de crédits ni paiement à l'usage.
+2. Ouvrir https://www.logo.dev/dashboard/api-keys et copier la **Secret key** (`sk_…`), pas la clé publique `pk_…`.
+3. Dans Meridian : Profils et paramètres → Sources de données → Logo.dev → Enregistrer la clé. La clé reste dans SQLite côté serveur ; protéger les sauvegardes. Ne jamais la publier.
+4. Cliquer sur Rechercher les logos manquants si nécessaire. Les ETF utilisent une icône locale ; les actions sont recherchées par ISIN exact via l'API REST de téléchargement autorisée pour l'auto-hébergement. Aucun téléchargement massif depuis le CDN. Plafond local de 80 tentatives par mois, sans garantie du quota restant du compte. Les logos existants sont conservés.
+Documentation : https://www.logo.dev/docs/platform/self-hosting ; https://www.logo.dev/docs/platform/api-keys ; https://www.logo.dev/pricing . Les marques restent la propriété de leurs titulaires.
