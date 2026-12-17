@@ -54,6 +54,11 @@ def url(path,key,**args):
     return "https://eodhd.com/api/"+path+"?"+urlencode({"api_token":key,"fmt":"json",**{("from" if k=="from_" else k):v for k,v in args.items()}})
 
 
-def due(now,last):
+def valid_hour(value):
+    return bool(re.fullmatch(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]",value))
+
+
+def due(now,last,hour="07:00"):
     local = now.astimezone(PARIS)
-    return local.hour>=7 and last!=local.date().isoformat()
+    hour=hour if valid_hour(hour) else "07:00"
+    return local.strftime("%H:%M")>=hour and last!=local.date().isoformat()

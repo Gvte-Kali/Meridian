@@ -191,6 +191,10 @@ def write(db, session, form, owner, context):
         if enabled and not registry.setting(db, "prices_key"):
             raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
         registry.put(db, "prices_enabled", "1" if enabled else "0")
+        hour=form.get("prices_hour",registry.setting(db,"prices_hour","07:00"))
+        if not registry.eod.valid_hour(hour):
+            raise ValueError("Heure Twelve Data invalide.")
+        registry.put(db,"prices_hour",hour)
     elif action == "eod_config":
         value = form.get("eod_key","").strip()
         if value and (len(value)>256 or not value.isascii() or any(c.isspace() for c in value)):
@@ -201,8 +205,10 @@ def write(db, session, form, owner, context):
             registry.put(db,"eod_key",value)
         enabled = form.get("eod_enabled")=="yes" and bool(registry.setting(db,"eod_key"))
         registry.put(db,"eod_enabled","1" if enabled else "0")
-        if enabled:
-            registry.put(db,"eod_pending","yes")
+        hour=form.get("eod_hour",registry.setting(db,"eod_hour","07:00"))
+        if not registry.eod.valid_hour(hour):
+            raise ValueError("Heure EODHD invalide.")
+        registry.put(db,"eod_hour",hour)
     elif action == "eod_sync":
         if registry.setting(db,"eod_enabled")!="1":
             raise ValueError("Activez EODHD.")
@@ -375,6 +381,7 @@ def write(db, session, form, owner, context):
             added=len(events(db, owner, key)) - len(events(db, owner)),
         )
     elif action in ("confirm", "undo"):
+        previous_codes=set(registry.known_codes(db))
         before, after = (
             ("aperçu", "validé") if action == "confirm" else ("validé", "annulé")
         )
@@ -388,6 +395,9 @@ def write(db, session, form, owner, context):
             raise ValueError("Lot indisponible.")
         if action == "confirm":
             registry.repair_cached_identities(db)
+            if set(registry.known_codes(db))-previous_codes:
+                registry.put(db,"reference_pending","new")
+                registry.put(db,"enrichment_pending","new")
         positions(db, owner)
     elif action == "reset_imports":
         if form.get("confirmation") != "SUPPRIMER":
@@ -673,6 +683,9 @@ async def index(request: Request, page: str = "patrimoine"):
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
+                context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}
+                context["eod_hour"]=registry.setting(db,"eod_hour","07:00")
+                context["prices_hour"]=registry.setting(db,"prices_hour","07:00")
                 context["eod_attempts"] = [dict(x) for x in db.execute("SELECT * FROM eod_attempt ORDER BY isin")]
                 context["eod_counter"] = registry.setting(db,"eod_counter")
                 context["eod_configured"] = bool(registry.setting(db,"eod_key"))

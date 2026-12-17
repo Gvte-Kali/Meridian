@@ -102,3 +102,5 @@ Recette utilisateur : EODHD 2/9 avant interruption, dashboard titres 403,16 €,
 Recette utilisateur : dashboard individuel CTO et logos des positions visibles. [ ] Logos dans légendes, sélection ligne/part bidirectionnelle, clavier, reset, plusieurs camemberts indépendants, copie prix/quantité, navigation sans revente et anciens paliers accessibles, simulation libre et position isolées sur mobile, retour liste et recalcul. Tests écrits non exécutés.
 
 [ ] Simulateur : suppression du tableau des rendements alternatifs et de son calcul serveur ; objectif personnalisé, marge, fiscalité, quantités et copie inchangés. Validation navigateur mobile et PC à effectuer.
+
+[ ] Sources : états de clé et santé séparés, dix appels par API, aucune fuite de secrets, horaire Paris configurable, un cycle automatique EODHD par jour, import CSV identique sans nouvel appel Logo.dev, nouvel ISIN et retry explicite, stockage local. Tests synthétiques écrits, non exécutés.

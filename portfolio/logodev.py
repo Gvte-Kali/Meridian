@@ -3,6 +3,7 @@ import re
 from urllib.parse import urlencode, urlsplit, urlunsplit, parse_qsl
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError
+from .api_audit import open_logged
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
@@ -30,7 +31,7 @@ def fetch_logo(code,key,request_json,opener=None):
         # No redirect on the authenticated request; never forward credentials.
         client = opener or build_opener(NoRedirect())
         import json
-        with client.open(Request("https://api.logo.dev/v2/brands/logo?"+urlencode({"isin":code}),
+        with open_logged(client,Request("https://api.logo.dev/v2/brands/logo?"+urlencode({"isin":code}),
             headers={"Authorization":"Bearer "+key,"Accept":"application/json"}),timeout=20) as response:
             if response.status == 202:
                 raise ValueError("Logo.dev : indexation en cours.")
@@ -39,7 +40,7 @@ def fetch_logo(code,key,request_json,opener=None):
                 raise ValueError("Logo.dev : réponse trop volumineuse.")
             data = json.loads(raw).get("data") or {}
         url = asset_url(data.get("url",""))
-        with client.open(Request(url,headers={"Accept":"image/png"}),timeout=20) as response:
+        with open_logged(client,Request(url,headers={"Accept":"image/png"}),timeout=20) as response:
             image = response.read(512*1024+1)
         from .registry import logo_type
         media = logo_type(image)

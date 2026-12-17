@@ -13,7 +13,7 @@ from urllib.request import Request, urlopen
 
 from .admin import connect
 from .ledger import events, valid_isin
-from . import enrichment, logodev, eod
+from . import enrichment, logodev, eod, api_audit
 
 LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
@@ -47,17 +47,27 @@ def request_json(url, payload=None, headers=None):
     if payload is not None:
         data = json.dumps(payload).encode()
         headers["Content-Type"] = "application/json"
+    provider,operation=api_audit.classify(url)
+    started=time.monotonic()
     try:
         with urlopen(Request(url, data=data, headers=headers), timeout=15) as response:
             raw = response.read(8 * 1024 * 1024 + 1)
             if len(raw) > 8 * 1024 * 1024:
                 raise ValueError("Réponse trop volumineuse.")
-            return json.loads(raw, parse_float=Decimal)
+            result=json.loads(raw, parse_float=Decimal)
+            rejected=(isinstance(result,dict) and (result.get("status")=="error" or "error" in result)) or (provider=="OpenFIGI" and isinstance(result,list) and any(isinstance(x,dict) and "error" in x for x in result))
+            api_audit.finish(provider,operation,"error" if rejected else "ok","Réponse fournisseur refusée" if rejected else "HTTP "+str(response.status),started)
+            return result
     except HTTPError as exc:
+        api_audit.finish(provider,operation,"error",api_audit.error_detail(exc),started)
         # Never log a request URL, response body or API key.
         raise ValueError(f"Fournisseur HTTP {exc.code}. Réessayer ultérieurement.") from None
-    except (URLError, TimeoutError, OSError):
+    except (URLError, TimeoutError, OSError) as exc:
+        api_audit.finish(provider,operation,"error",api_audit.error_detail(exc),started)
         raise ValueError("Fournisseur inaccessible.") from None
+    except Exception as exc:
+        api_audit.finish(provider,operation,"error",api_audit.error_detail(exc),started)
+        raise
 
 
 def mapping(codes, key, currency=None):
@@ -319,9 +329,9 @@ def enrich_local():
         put(db,"enrichment_pending","")
         cutoff = (datetime.now(UTC)-timedelta(days=30)).isoformat()
         attempts = {r[0] for r in db.execute("SELECT isin FROM enrichment_attempt WHERE updated>=?",(cutoff,))}
-        logo_attempts = {r[0] for r in db.execute("SELECT isin FROM logo_attempt WHERE updated>=?",(cutoff,))}
+        logo_attempts = {r[0] for r in db.execute("SELECT isin FROM logo_attempt WHERE status!='Clé Logo.dev non configurée'")}
         known = known_codes(db)
-        codes = [c for c in known if force or c not in attempts or c not in logo_attempts]
+        codes = [c for c in known if force or c not in attempts or (logo_key and c not in logo_attempts)]
         # A new resolver version must revisit previous negative results once.
         if setting(db,"enrichment_version") != "4":
             codes = known
@@ -359,7 +369,7 @@ def enrich_local():
                 candidates = json.loads(cache[0]) if cache else []
                 fund = any("fund" in c.get("securityType","").lower() or "etp" in c.get("securityType","").lower() or "etf" in c.get("securityType","").lower() for c in candidates)
                 fund = fund or any(e.get("isin")==code and e.get("asset_class")=="FUND" for owner in db.execute("SELECT id FROM profile").fetchall() for _,e in events(db,owner[0]))
-            if not has_logo:
+            if not has_logo and code not in logo_attempts:
                 logo_status = "Aucun logo autorisé trouvé"
                 try:
                     if fund:
@@ -403,7 +413,7 @@ def enrich_local():
                     db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),logo_status))
                 if STOP.wait(3.1):
                     return
-            else:
+            elif has_logo and code not in logo_attempts:
                 with closing(connect()) as db, db:
                     db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),"Logo conservé"))
             with closing(connect()) as db, db:
@@ -507,10 +517,11 @@ def worker():
                 enrichment_last = setting(db,"enrichment_last_attempt")
                 enrichment_due = not enrichment_last or datetime.fromisoformat(enrichment_last) <= datetime.now(UTC)-timedelta(minutes=30)
                 daily = setting(db,"eod_enabled")=="1" and bool(setting(db,"eod_key"))
-                daily_due = daily and (setting(db,"eod_pending")=="yes" or eod.due(datetime.now(UTC),setting(db,"eod_day")))
+                daily_due = daily and (setting(db,"eod_pending")=="yes" or eod.due(datetime.now(UTC),setting(db,"eod_day"),setting(db,"eod_hour","07:00")))
                 prices = setting(db, "prices_pending")
                 last = setting(db, "prices_last_attempt")
                 enabled = setting(db, "prices_enabled") == "1"
+                prices_due = eod.due(datetime.now(UTC),datetime.fromisoformat(last).astimezone(eod.PARIS).date().isoformat() if last else "",setting(db,"prices_hour","07:00"))
             if reference or (due and retry_ready):
                 try:
                     sync_reference()
@@ -534,7 +545,7 @@ def worker():
                     LOG.warning("EODHD: %s",type(exc).__name__)
                     with closing(connect()) as db, db:
                         put(db,"eod_status","Actualisation interrompue ; dernières clôtures conservées.")
-            if not daily and (prices or (enabled and (not last or datetime.fromisoformat(last) <= datetime.now(UTC) - timedelta(hours=1)))):
+            if not daily and (prices or (enabled and prices_due)):
                 try:
                     sync_quotes()
                 except Exception:

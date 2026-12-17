@@ -70,3 +70,24 @@ Mon patrimoine → Dashboard → Épargne affiche la répartition des portefeuil
 Cliquer sur une ligne de la légende ou sur une part met en évidence la sélection ; cliquer de nouveau, Échap ou Réinitialiser la retire. Les logos proviennent du cache existant. Le simulateur ouvre une page dédiée à la position choisie ou à la simulation libre, avec retour à la liste. Les résultats proposent la copie du prix cible et de la quantité (notation française). Aucun ordre transmis ; anciens paliers conservés à /revente, hors navigation principale.
 
 Le simulateur ne présente que le résultat de l’objectif choisi ; le tableau des objectifs de rendement prédéfinis a été retiré. Modifier le bénéfice souhaité pour comparer un autre scénario.
+
+## Configuration rapide des API
+Dans Meridian, ouvrir Profils et paramètres → Sources de données. Les clés ne sont jamais réaffichées. Un champ vide conserve la clé. Les dix derniers appels sont visibles sous chaque fournisseur, sans clé ni corps de réponse.
+
+### OpenFIGI
+1. Facultatif : créer un compte sur https://www.openfigi.com/ et récupérer la clé dans le compte.
+2. Coller dans OpenFIGI et enregistrer. Sans clé, l’identification fonctionne avec les limites anonymes.
+
+### EODHD
+1. Créer un compte gratuit sur https://eodhd.com/ ; copier le jeton API du tableau de bord.
+2. Coller dans EODHD, cocher Activer, choisir l’heure (07:00 par défaut), enregistrer. Ne souscrire aucun abonnement.
+3. Le bouton Actualiser les clôtures manquantes permet une reprise manuelle dans le quota. Une actualisation automatique par jour, rattrapée après démarrage.
+
+### Logo.dev
+1. Ouvrir https://www.logo.dev/dashboard/api-keys avec un compte gratuit Community.
+2. Copier la clé secrète sk_ et enregistrer dans Meridian. Ne pas activer de paiement.
+3. Les nouveaux actifs déclenchent une recherche lors de la validation du CSV. Les logos conservés et les échecs déjà traités ne sont pas redemandés automatiquement. Réessayer manuellement si nécessaire.
+
+### Twelve Data
+1. Facultatif : créer un compte gratuit sur https://twelvedata.com/ puis copier la clé du tableau de bord.
+2. Coller la clé, activer seulement si les marchés et l’usage sont couverts par l’offre, choisir l’heure et enregistrer. EODHD prioritaire ; les cotations doivent être confirmées dans Instruments.
