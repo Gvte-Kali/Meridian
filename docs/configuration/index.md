@@ -94,3 +94,7 @@ Dans Meridian, ouvrir Profils et paramètres → Sources de données. Les clés 
 
 ## Projection d’épargne
 Mon patrimoine → Projection d’épargne. Saisir la durée, l’inflation (0 % pour neutraliser), puis le capital initial, le versement mensuel et le rendement annuel effectif de chaque portefeuille. Le bouton exemple remplit des données fictives sans modifier le patrimoine. Le graphique compare les apports, le capital nominal et le pouvoir d’achat en euros d’aujourd’hui ; le tableau détaille chaque portefeuille et chaque année. Versements en fin de mois, rendements constants, gains réinvestis, hors fiscalité, frais supplémentaires, plafonds et volatilité. Aucune donnée ni transaction réelle modifiée.
+
+## Accès au référentiel Instruments
+
+Le référentiel se trouve désormais dans **Paramètres > Paramètres avancés**.

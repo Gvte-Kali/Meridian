@@ -12,3 +12,9 @@ Nettoyage de main après M00. Retrait de la pile PostgreSQL et n8n, des ancienne
 - Quatre rubriques en français, thème clair ou sombre, profils, positions, opérations et CSV réversibles.
 - Assistant de revente, paliers manuels et projections d’épargne.
 - Export manuel Sheets et transfert chiffré. Voir tests.txt pour les contrôles exécutés.
+
+## 2026-12-17 — Refonte interface (à valider)
+- Logo SVG Meridian, navigation et palette indigo.
+- Instruments dans les paramètres avancés.
+- Importations dédiées, noms de fichiers pour les nouveaux lots et suppression sélective.
+- Transactions regroupées dans Compte courant avec filtres calendaires inclusifs.

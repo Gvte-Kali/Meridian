@@ -15,7 +15,12 @@ for (const table of document.querySelectorAll('[data-table]')) {
     const query = table.querySelector('[data-filter]').value.toLowerCase();
     const kind = table.querySelector('select[data-kind]').value;
     const direction = table.querySelector('[data-direction]')?.value || '';
-    const matches = rows.filter(r => (!kind || r.dataset.kind === kind) && (!direction || r.dataset.direction === direction) && (r.textContent.toLowerCase().includes(query) || r.dataset.kind.toLowerCase().includes(query)));
+    const start = table.querySelector('[data-date-start]')?.value || '';
+    const end = table.querySelector('[data-date-end]')?.value || '';
+    const invalid = start && end && start > end;
+    const error = table.querySelector('[data-date-error]');
+    if(error) error.textContent = invalid ? 'La date de début doit précéder la date de fin.' : '';
+    const matches = rows.filter(r => !invalid && (!start || r.dataset.date >= start) && (!end || r.dataset.date <= end) && (!kind || r.dataset.kind === kind) && (!direction || r.dataset.direction === direction) && (r.textContent.toLowerCase().includes(query) || r.dataset.kind.toLowerCase().includes(query)));
     page = Math.max(0, Math.min(page, Math.ceil(matches.length / 25) - 1));
     rows.forEach(r => r.hidden = true);
     matches.slice(page * 25, page * 25 + 25).forEach(r => r.hidden = false);
@@ -26,6 +31,8 @@ for (const table of document.querySelectorAll('[data-table]')) {
   table.querySelector('[data-filter]').addEventListener('input',()=>{page=0;refresh()});
   table.querySelector('select[data-kind]').addEventListener('change',()=>{page=0;refresh()});
   table.querySelector('[data-direction]')?.addEventListener('change',()=>{page=0;refresh()});
+  for(const input of table.querySelectorAll('input[type=date]')) input.addEventListener('change',()=>{page=0;refresh()});
+  table.querySelector('[data-date-clear]')?.addEventListener('click',()=>{for(const input of table.querySelectorAll('input[type=date]')) input.value='';page=0;refresh()});
   table.querySelector('[data-prev]').addEventListener('click',()=>{page--;refresh()});
   table.querySelector('[data-next]').addEventListener('click',()=>{page++;refresh()});
   refresh();

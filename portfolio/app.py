@@ -72,7 +72,7 @@ pages = {
     "patrimoine": "Mon patrimoine",
     "simulateur": "Simulateur",
     "revente": "Ordres de revente",
-    "activite": "Transactions et imports",
+    "activite": "Importations",
     "parametres": "Profils et paramètres",
 }
 
@@ -373,6 +373,8 @@ def write(db, session, form, owner, context):
                 mapping.get("DEFAULT"),
             ),
         ).lastrowid
+        filename = str(form["file"].filename or "").replace("\\", "/").rsplit("/", 1)[-1][:255]
+        db.execute("UPDATE batch SET filename=? WHERE id=? AND owner=?", (filename, key, owner))
         db.execute(
             "DELETE FROM batch WHERE state='aperçu' AND owner=? AND id<>?", (owner, key)
         )
@@ -403,6 +405,12 @@ def write(db, session, form, owner, context):
             if set(registry.known_codes(db))-previous_codes:
                 registry.put(db,"reference_pending","new")
                 registry.put(db,"enrichment_pending","new")
+        positions(db, owner)
+    elif action == "delete_import":
+        if form.get("confirmation") != "SUPPRIMER":
+            raise ValueError("Saisissez SUPPRIMER pour confirmer.")
+        if db.execute("DELETE FROM batch WHERE id=? AND owner=?", (int(form["id"]), owner)).rowcount != 1:
+            raise ValueError("Lot indisponible.")
         positions(db, owner)
     elif action == "reset_imports":
         if form.get("confirmation") != "SUPPRIMER":
@@ -561,6 +569,8 @@ async def index(request: Request, page: str = "patrimoine"):
                "pick": request.query_params.get("pick", "")}
     context["simulation_mode"] = request.query_params.get("mode", "")
     context["selected_book"] = request.query_params.get("book", "")
+    if page=="activite" and context["tab"]=="transactions" and request.method=="GET":
+        return RedirectResponse("/patrimoine?tab=courant", 303)
     if page=="patrimoine" and context["tab"]=="epargne":
         context["tab"]="dashboard"
     if context["envelope"] not in ("CTO", "PEA", "LIVRET_A", "OTHER"):
@@ -720,13 +730,12 @@ async def index(request: Request, page: str = "patrimoine"):
                     "SELECT orders.* FROM orders JOIN book ON orders.book=book.id WHERE owner=? ORDER BY orders.id DESC",
                     (owner,),
                 ).fetchall(),
-                batches=db.execute(
-                    "SELECT * FROM batch WHERE owner=? AND state!='aperçu' ORDER BY id DESC",
-                    (owner,),
-                ).fetchall(),
+                batches=[dict(b, count=len(json.loads(b["events"]))) for b in db.execute(
+                    "SELECT * FROM batch WHERE owner=? AND state!='aperçu' ORDER BY id DESC", (owner,)
+                )],
                 movements=db.execute(
                     """SELECT m.*,h.isin,b.name FROM movement m JOIN holding h ON h.id=m.holding
-                                       JOIN book b ON b.id=h.book WHERE b.owner=? ORDER BY m.id DESC LIMIT 100""",
+                                       JOIN book b ON b.id=h.book WHERE b.owner=? ORDER BY m.id DESC""",
                     (owner,),
                 ).fetchall(),
                 entries=events(db, owner)[::-1],

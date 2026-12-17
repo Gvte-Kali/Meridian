@@ -72,6 +72,8 @@ def initialize():
             db.execute("PRAGMA user_version=2")
         if db.execute("PRAGMA user_version").fetchone()[0] != 2:
             raise RuntimeError("Schéma SQLite incompatible")
+        if "filename" not in {r["name"] for r in db.execute("PRAGMA table_info(batch)")}:
+            db.execute("ALTER TABLE batch ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
         db.execute("""CREATE TABLE IF NOT EXISTS cash_balance(
             book INTEGER PRIMARY KEY REFERENCES book(id), amount TEXT NOT NULL, updated TEXT NOT NULL)""")
         db.execute("""CREATE TABLE IF NOT EXISTS instrument(isin TEXT PRIMARY KEY, name TEXT NOT NULL, ticker TEXT NOT NULL DEFAULT '', logo TEXT NOT NULL DEFAULT '')""")

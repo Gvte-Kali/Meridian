@@ -32,3 +32,8 @@ Résolution EUR OpenFIGI et logos Commons exact ISIN/CC0 ou domaine public : imp
 Dashboard épargne et clôtures EODHD quotidiennes : implémentation à valider sur Pi et avec clé gratuite. Marge de sécurité par transaction.
 
 M08 — Projection multi-portefeuilles : onglet dédié, intérêts composés, inflation, graphique annuel et tableaux. Recette humaine et automatisée à effectuer.
+
+### Refonte interface et importations
+- [x] Code : identité SVG, navigation, paramètres avancés, historique et suppression sélective, compte courant et calendriers.
+- [ ] Recette automatisée et manuelle sur données fictives.
+- [ ] Captures réelles et révision complète de la documentation.

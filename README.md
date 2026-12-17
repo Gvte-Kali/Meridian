@@ -84,3 +84,7 @@ Voir le [guide](https://gvte-kali.github.io/Meridian/installation/) pour le scri
 ## Compte de connexion
 
 Choisir un identifiant à l'activation. Les installations déjà activées utilisent initialement `admin` avec leur mot de passe existant. L'identifiant est modifiable dans Profils et paramètres → Compte de connexion. `meridian accounts` liste l'identifiant et les profils via sudo, sans divulguer les secrets.
+
+## Interface et importations
+
+Le guide [d’utilisation](docs/utilisation/index.md) décrit le compte courant fusionné, les filtres par calendrier et la suppression sélective des imports.

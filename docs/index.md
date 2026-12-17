@@ -21,3 +21,5 @@ Meridian est une application auto-hébergée de suivi de patrimoine et de prépa
 | [Installation](installation/) | Guide complet sur une seule page : Raspberry Pi, Docker, Tailscale, HTTPS, recette et déploiement |
 
 La documentation évolue avec le logiciel. Les procédures d'infrastructure ont été essayées sur un Raspberry Pi 3 B+ ARM64 le 17 décembre 2026 ; la recette complète de Meridian sur ce matériel reste à effectuer.
+
+- [Guide d’utilisation : patrimoine, importations et paramètres avancés](utilisation/)
