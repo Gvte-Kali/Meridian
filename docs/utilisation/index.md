@@ -13,9 +13,10 @@ Sur téléphone, touchez **Menu** en bas de l’écran. Sur ordinateur, les rubr
 
 1. Vérifiez le nom du profil en haut de la page. Pour en choisir un autre, sélectionnez-le puis cliquez sur **Changer**.
 2. Ouvrez **Importations** et choisissez votre relevé au format CSV. C’est le fichier qui contient la liste de vos opérations, en français et en euros.
-3. Vérifiez où ranger les opérations du PEA et du compte-titres (CTO). Si un compte manque, [créez son portefeuille](../configuration/).
-4. Cliquez sur **Importer et prévisualiser**. Vérifiez les dates, les montants et le nombre de nouvelles opérations.
-5. Si tout est correct, cliquez sur **Valider l’import**. Retrouvez ensuite vos placements dans **Mon patrimoine → Dashboard**.
+3. Cliquez sur **Importer et prévisualiser**. Vérifiez les dates, les montants et le nombre de nouvelles opérations.
+4. Si tout est correct, cliquez sur **Valider l’import**. Retrouvez ensuite vos placements dans **Mon patrimoine → Dashboard**.
+
+Meridian classe les opérations dans le CTO ou le PEA du profil actif. Après chaque import validé, il sauvegarde les données sur le Raspberry Pi et conserve les deux dernières copies.
 
 ## Estimer un prix de vente
 
