@@ -1,0 +1,85 @@
+"""Private SQLite store and offline recovery commands."""
+from contextlib import closing
+from pathlib import Path
+import getpass
+import os
+import secrets
+import sqlite3
+import sys
+import tempfile
+
+ROOT = Path(os.getenv("MERIDIAN_DATA", Path(__file__).parent / "instance"))
+DB = ROOT / "portfolio.sqlite"
+SCHEMA = """
+CREATE TABLE config(key TEXT PRIMARY KEY,value TEXT NOT NULL);
+CREATE TABLE profile(id INTEGER PRIMARY KEY,name TEXT UNIQUE NOT NULL, archived INTEGER DEFAULT 0);
+CREATE TABLE book(id INTEGER PRIMARY KEY,owner INTEGER REFERENCES profile,name TEXT,kind TEXT,UNIQUE(owner,name));
+CREATE TABLE holding(id INTEGER PRIMARY KEY,book INTEGER REFERENCES book,isin TEXT,name TEXT,units TEXT,cost TEXT,created TEXT,UNIQUE(book,isin));
+CREATE TABLE quote(isin TEXT PRIMARY KEY,price TEXT,at TEXT);
+CREATE TABLE batch(id INTEGER PRIMARY KEY,owner INTEGER REFERENCES profile,created TEXT,state TEXT,events TEXT,pea INTEGER,other INTEGER);
+CREATE TABLE orders(id INTEGER PRIMARY KEY,book INTEGER REFERENCES book,isin TEXT,units TEXT,target TEXT,state TEXT,created TEXT);
+INSERT INTO profile(name) VALUES ('Personnel');
+INSERT INTO book(owner,name,kind) VALUES (1,'Mon PEA','PEA'),(1,'Compte principal','DEFAULT');
+PRAGMA user_version=1;
+"""
+
+
+def connect():
+    db = sqlite3.connect(DB, timeout=10)
+    db.row_factory = sqlite3.Row
+    db.execute("PRAGMA foreign_keys=ON")
+    return db
+
+
+def initialize():
+    ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with closing(connect()) as db, db:
+        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            db.executescript("BEGIN IMMEDIATE;"+SCHEMA)
+            for key in ("setup", "signing"):
+                db.execute("INSERT INTO config VALUES (?,?)", (key, secrets.token_urlsafe(32)))
+        if db.execute("PRAGMA user_version").fetchone()[0] != 1:
+            raise RuntimeError("Schéma SQLite incompatible")
+        return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
+
+
+def archive(mode):
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from hashlib import scrypt
+    path = ROOT / "transfer.bin"
+    password = getpass.getpass("Phrase de sauvegarde (16 caractères minimum) : ")
+    if len(password) < 16:
+        sys.exit("Phrase trop courte")
+    data = path.read_bytes() if mode == "restore" else b""
+    header = data[:32] if data else b"MER1" + secrets.token_bytes(28)
+    if header[:4] != b"MER1":
+        sys.exit("Archive inconnue")
+    key = scrypt(password.encode(), salt=header[4:20], n=32768, r=8, p=1, maxmem=67108864)
+    cipher = AESGCM(key)
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        tmp = Path(folder) / "snapshot"
+        if mode == "backup":
+            if not DB.exists() or password != getpass.getpass("Confirmez : "):
+                sys.exit("Base absente ou confirmation invalide")
+            with closing(connect()) as db, closing(sqlite3.connect(tmp)) as copy:
+                db.backup(copy)
+            blob = Path(folder) / "encrypted"
+            blob.write_bytes(header + cipher.encrypt(header[20:], tmp.read_bytes(), header))
+            blob.replace(path)
+        else:
+            tmp.write_bytes(cipher.decrypt(header[20:], data[32:], header))
+            with closing(sqlite3.connect(tmp)) as db, db:
+                if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok" or db.execute("PRAGMA user_version").fetchone()[0] != 1:
+                    sys.exit("Base incompatible")
+                db.execute("UPDATE config SET value=? WHERE key='signing'", (secrets.token_urlsafe(32),))
+            os.link(tmp, DB)  # Atomic, refuses any existing destination.
+
+
+if __name__ == "__main__":
+    mode = sys.argv[1]
+    if mode == "setup":
+        with closing(connect()) as db:
+            row = db.execute("SELECT value FROM config WHERE key='setup'").fetchone()
+            print("Code initial confidentiel : " + row[0] if row else "Compte déjà configuré.")
+    elif mode in ("backup","restore"):
+        archive(mode)

@@ -1,0 +1,57 @@
+const { chromium } = require('playwright')
+const assert = require('node:assert/strict')
+const url = process.env.TEST_URL || 'http://127.0.0.1:8090'
+const password = process.env.TEST_PASSWORD
+assert(password, 'Base de recette isolée et TEST_PASSWORD requis')
+async function run(){
+  const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH})
+  try {
+    const page = await browser.newPage()
+    page.setDefaultTimeout(5000)
+    const field = name => page.locator('[name='+name+']').first()
+    const click = title => page.getByText(title,{exact:true}).first().click()
+    await page.goto(url)
+    if(await field('code').count()) await field('code').fill(process.env.TEST_CODE)
+    await field('password').fill(password)
+    await click('Continuer')
+    await page.getByRole('heading',{name:'Patrimoine'}).waitFor()
+    if(!await page.locator('[data-search]').count()){
+      for(const [key,value] of Object.entries({name:'Test',isin:'FR0000120271',units:'10',average:'10,10',price:'12'})){
+        await field(key).fill(value)
+      }
+      await click('Enregistrer')
+    }
+    await page.getByText('+19,00 €').first().waitFor()
+    await click('Revente')
+    await field('fee').fill('1')
+    await field('goal').fill('10')
+    await click('Calculer')
+    await page.getByText(/Objectif · 11,?20 €|Objectif · 11\.20 €/).first().waitFor()
+    await click('Enregistrer le palier')
+    await click('Annuler le palier')
+    await click('Activité')
+    await field('file').setInputFiles('tests/fixtures/trade_republic_fr.csv')
+    await click('Prévisualiser')
+    await click('Valider l’import')
+    await field('file').setInputFiles('tests/fixtures/trade_republic_fr.csv')
+    await click('Prévisualiser')
+    await page.getByText(/^0 nouvelles opérations/).waitFor()
+    await click('Annuler l’import')
+    await page.setViewportSize({width:390,height:844})
+    await click('Paramètres')
+    await page.getByLabel('Nouveau profil').fill('Profil '+Date.now())
+    await click('Créer le profil')
+    await click('Patrimoine')
+    await page.getByText('Créer un portefeuille →').waitFor()
+    assert.equal(await page.locator('[data-search]').count(),0)
+    await field('profile').selectOption('1')
+    await click('Changer')
+    await page.getByText('+19,00 €').first().waitFor()
+    assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+    await click('Paramètres')
+    await click('Se déconnecter')
+    await field('password').waitFor()
+    console.log('Parcours Chromium réussi')
+  }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

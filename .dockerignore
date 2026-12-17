@@ -1,0 +1,6 @@
+**
+!requirements.txt
+!portfolio/
+!portfolio/**
+portfolio/instance/
+**/__pycache__/

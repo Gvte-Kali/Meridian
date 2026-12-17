@@ -1,0 +1,20 @@
+name: meridian-lite
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:${MERIDIAN_PORT:-8090}:8000"]
+    volumes: ["data:/data"]
+    environment:
+      MERIDIAN_HTTPS: ${MERIDIAN_HTTPS:-0}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: ["/tmp:size=32m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health',timeout=3)"]
+      interval: 10s
+      start_period: 15s
+      timeout: 5s
+volumes:
+  data:
