@@ -70,3 +70,6 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] Vérifier sauvegarde/restauration du référentiel et des paramètres API.
 
 [ ] Paramètres : cinq onglets, formulaires API séparés visuellement, cases 18px, recherche instruments, conservation des clés et navigation après POST, responsive clair/sombre.
+
+Validation humaine 17/12/2026 : appel OpenFIGI sans clé depuis le Pi et depuis portfolio.registry.mapping dans Docker réussi ; 174 correspondances pour un ISIN. Le déclenchement automatique et la persistance restent à vérifier.
+[ ] Référentiel : lancement automatique, traitement partiel des erreurs, cache sans résultat, progression, journal sans clé et reprise temporisée.

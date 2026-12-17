@@ -1,5 +1,6 @@
 """Local reference cache and conservative, opt-in quote retrieval."""
 import json
+import logging
 import re
 import threading
 import time
@@ -13,6 +14,7 @@ from urllib.request import Request, urlopen
 from .admin import connect
 from .ledger import events, valid_isin
 
+LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
 WAKE = threading.Event()
 STOP = threading.Event()
@@ -66,31 +68,68 @@ def mapping(codes, key):
     return result
 
 
+def display_identity(candidates):
+    """Only choose an unambiguous name and a display ticker, not a quote venue."""
+    names = {c["name"].strip() for c in candidates if c["name"].strip()}
+    if len({n.casefold() for n in names}) != 1:
+        return "", ""
+    name = sorted(names)[0]
+    tickers = {c["ticker"] for c in candidates if c["ticker"]}
+    # A ticker equal to the first word of the instrument name is a display
+    # hint only; never use it to configure a price feed automatically.
+    first = name.split()[0].upper()
+    ticker = next(iter(tickers)) if len(tickers) == 1 else first if first in tickers else ""
+    return name, ticker
+
+
+def due_codes(db, force=False):
+    codes = known_codes(db)
+    cached = {r["isin"]: r for r in db.execute("SELECT * FROM reference_cache")}
+    cutoff = datetime.now(UTC) - timedelta(days=30)
+    pending = []
+    for code in codes:
+        row = cached.get(code)
+        if force or not row:
+            pending.append(code)
+            continue
+        try:
+            if datetime.fromisoformat(row["updated"]) < cutoff:
+                pending.append(code)
+        except (ValueError, TypeError):
+            pending.append(code)
+    return pending
+
+
 def sync_reference():
-    with closing(connect()) as db:
+    with closing(connect()) as db, db:
+        db.execute("BEGIN IMMEDIATE")
         key = setting(db, "figi_key")
-        codes = known_codes(db)
-        cached = {r[0] for r in db.execute("SELECT isin FROM reference_cache")}
         force = setting(db, "reference_pending") == "all"
-        pending = [c for c in codes if force or c not in cached]
-        with db:
-            put(db, "reference_pending", "")
-            put(db, "reference_status", f"Synchronisation : {len(pending)} instrument(s)")
-    size = 10 if not key else 50
-    for start in range(0, len(pending), size):
+        pending = due_codes(db, force)
+        put(db, "reference_pending", "")
+        put(db, "reference_last_attempt", stamp())
+        put(db, "reference_status", f"Synchronisation : 0/{len(pending)}")
+    LOG.info("OpenFIGI: synchronisation de %d instruments", len(pending))
+    done = found = missing = failed = 0
+    # Small batches limit response size, including instruments with many listings.
+    for start in range(0, len(pending), 5):
         if STOP.is_set():
             return
-        batch = pending[start:start + size]
+        batch = pending[start:start + 5]
         response = mapping(batch, key)
         with closing(connect()) as db, db:
             for code, result in zip(batch, response):
-                if not isinstance(result, dict):
-                    raise ValueError("Résultat OpenFIGI invalide.")
-                if "error" in result:
-                    raise ValueError("OpenFIGI a refusé un instrument.")
-                rows = result.get("data") or []
+                if not isinstance(result, dict) or "error" in result:
+                    failed += 1
+                    LOG.warning("OpenFIGI: résultat individuel invalide ou refusé")
+                    continue
+                rows = result.get("data")
+                # v3 represents no match as a warning, not a fatal batch error.
+                if rows is None and "warning" in result:
+                    rows = []
                 if not isinstance(rows, list):
-                    raise ValueError("Correspondances OpenFIGI invalides.")
+                    failed += 1
+                    continue
                 candidates = []
                 for item in rows:
                     if not isinstance(item, dict):
@@ -99,23 +138,30 @@ def sync_reference():
                                  ("figi", "name", "ticker", "exchCode", "securityType", "marketSector", "compositeFIGI", "shareClassFIGI")}
                     if candidate["figi"] and candidate["name"]:
                         candidates.append(candidate)
-                # Retain all returned listings, never guess the trading venue.
-                db.execute("INSERT OR REPLACE INTO reference_cache VALUES (?,?,?)",
-                           (code, json.dumps(candidates, ensure_ascii=False), stamp()))
+                if rows and not candidates:
+                    failed += 1
+                    continue
+                # Preserve the last successful cache if a refresh returns no match.
+                if candidates or not db.execute("SELECT 1 FROM reference_cache WHERE isin=?", (code,)).fetchone():
+                    db.execute("INSERT OR REPLACE INTO reference_cache VALUES (?,?,?)",
+                               (code, json.dumps(candidates, ensure_ascii=False), stamp()))
                 if candidates:
-                    names = {c["name"] for c in candidates}
-                    tickers = {c["ticker"] for c in candidates if c["ticker"]}
-                    if len(names) == 1:
-                        db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)",
-                                   (code, next(iter(names)), next(iter(tickers)) if len(tickers) == 1 else ""))
-                        db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (next(iter(names)), code))
-                    if len(tickers) == 1:
-                        db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''", (next(iter(tickers)), code))
-        # At most 20 requests/minute even without a key.
-        if STOP.wait(3.1):
+                    found += 1
+                    name, ticker = display_identity(candidates)
+                    if name:
+                        db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code,name,ticker))
+                        db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (name,code))
+                        if ticker:
+                            db.execute("UPDATE instrument SET ticker=? WHERE isin=? AND ticker=''", (ticker,code))
+                else:
+                    missing += 1
+                done += 1
+            put(db, "reference_status", f"Synchronisation : {done+failed}/{len(pending)} — {found} identifiés, {missing} sans résultat, {failed} erreurs")
+        if start + 5 < len(pending) and STOP.wait(3.1):
             return
     with closing(connect()) as db, db:
-        put(db, "reference_status", f"Terminé : {len(pending)} instrument(s) interrogé(s) — {stamp()}")
+        put(db, "reference_status", f"Terminé : {found} identifiés, {missing} sans résultat, {failed} erreurs — {stamp()}")
+    LOG.info("OpenFIGI: terminé, %d identifiés, %d sans résultat, %d erreurs",found,missing,failed)
 
 
 def quote_value(data, symbol, mic):
@@ -186,22 +232,28 @@ def worker():
         try:
             with closing(connect()) as db:
                 reference = setting(db, "reference_pending")
+                ref_last = setting(db, "reference_last_attempt")
+                due = bool(due_codes(db))
+                retry_ready = not ref_last or datetime.fromisoformat(ref_last) <= datetime.now(UTC) - timedelta(minutes=15)
                 prices = setting(db, "prices_pending")
                 last = setting(db, "prices_last_attempt")
                 enabled = setting(db, "prices_enabled") == "1"
-            if reference:
+            if reference or (due and retry_ready):
                 try:
                     sync_reference()
-                except Exception:
+                except Exception as exc:
+                    message = str(exc) if isinstance(exc, ValueError) and str(exc).startswith(("Fournisseur HTTP ", "Fournisseur inaccessible", "Réponse OpenFIGI")) else type(exc).__name__
+                    LOG.warning("OpenFIGI: synchronisation interrompue (%s)", message)
                     with closing(connect()) as db, db:
-                        put(db, "reference_status", "Synchronisation interrompue ; vérifier la clé, la connexion ou les quotas.")
+                        put(db, "reference_status", "Synchronisation interrompue : " + message)
+                        put(db, "reference_last_attempt", stamp())
             if prices or (enabled and (not last or datetime.fromisoformat(last) <= datetime.now(UTC) - timedelta(hours=1))):
                 try:
                     sync_quotes()
                 except Exception:
                     with closing(connect()) as db, db:
                         put(db, "prices_status", "Actualisation interrompue ; derniers cours conservés.")
-        except Exception:
-            pass
+        except Exception as exc:
+            LOG.warning("Collecteur Meridian: %s", type(exc).__name__)
         WAKE.wait(30)
         WAKE.clear()

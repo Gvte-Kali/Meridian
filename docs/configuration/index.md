@@ -31,3 +31,5 @@ Les clés restent côté serveur dans la base active, en clair comme les autres 
 ## Logos
 
 OpenFIGI ne fournit pas de logos. Leur récupération automatique et les licences des images restent à traiter.
+
+Le référentiel recherche automatiquement les instruments inconnus au démarrage et après import, puis réactualise les entrées de plus de 30 jours. Les échecs sont espacés d'au moins 15 minutes en mode automatique. Les cotations de prix restent à confirmer ; le ticker affiché n'est pas une validation de place.

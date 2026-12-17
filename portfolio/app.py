@@ -166,6 +166,7 @@ def write(db, session, form, owner, context):
         registry.put(db, "prices_enabled", "1" if enabled else "0")
     elif action == "reference_sync":
         registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
+        registry.put(db, "reference_status", "Synchronisation demandée…")
     elif action == "prices_sync":
         if registry.setting(db, "prices_enabled") != "1":
             raise ValueError("Activez d'abord le fournisseur de cours.")
@@ -454,6 +455,8 @@ async def index(request: Request, page: str = "patrimoine"):
                     write(db, session, form, owner, context)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
+                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing"):
+                    registry.WAKE.set()
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios")
                 ):
@@ -543,6 +546,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))
                 cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}
                 listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
+                context["registry_cached"] = set(cached)
                 context["registry_rows"] = [(code, cached.get(code, []), listings.get(code, {})) for code in registry.known_codes(db)]
             context.update(groups=groups, books=books, metadata=metadata,
                 sheet=sync.get(f"sheet:{owner}", ""),
