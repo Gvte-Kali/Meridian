@@ -3,21 +3,77 @@
 set -euo pipefail
 
 usage() {
-  printf '%s\n' "Usage : meridian {start|stop|restart|status|code|accounts|update|uninstall|users}" "         meridian user {add|passwd|rename|disable|enable|delete} IDENTIFIANT [NOUVEL_IDENTIFIANT]"
+  cat <<'HELP'
+Meridian
+  meridian <commande> [arguments]
+
+Service
+  status       Voir l’état du service
+  start        Démarrer Meridian
+  stop         Arrêter Meridian
+  restart      Redémarrer Meridian
+
+Accès et patrimoines
+  code         Afficher le code de première activation
+  users        Lister les administrateurs et leur état
+  user         Gérer les comptes de connexion
+  accounts     Lister les comptes et les patrimoines
+
+Maintenance
+  update       Mettre à jour sans effacer les données
+  uninstall    Ouvrir le menu de désinstallation
+
+Aide
+  meridian user --help    Voir les actions sur les comptes
+  meridian --help         Afficher cette aide
+HELP
 }
-if [[ ${1:-} == user || ${1:-} == users ]]; then
-  cd /opt/meridian-lite
+
+user_usage() {
+  cat <<'HELP'
+Meridian · Comptes de connexion
+  meridian users
+  meridian user <action> <nom> [nouveau]
+
+Actions
+  add <nom>               Créer un administrateur
+  passwd <nom>            Réinitialiser le mot de passe
+  rename <nom> <nouveau>  Renommer le compte
+  disable <nom>           Désactiver le compte
+  enable <nom>            Réactiver le compte
+  delete <nom>            Supprimer le compte
+
+Exemples
+  meridian user add secours
+  meridian user rename secours admin-secours
+
+Le mot de passe se saisit à l’invite.
+Le dernier administrateur actif est protégé.
+La suppression du compte préserve les patrimoines.
+HELP
+}
+
+if (( $# == 0 )) || [[ $# == 1 && $1 == @(help|-h|--help) ]]; then
+  usage
+  exit 0
+fi
+if [[ $1 == user || $1 == users ]]; then
+  if [[ $# == 2 && $2 == @(help|-h|--help) ]] || [[ $1 == user && $# == 1 ]]; then
+    user_usage
+    exit 0
+  fi
   if [[ $1 == users ]]; then
-    [[ $# -eq 1 ]] || { usage >&2; exit 2; }
+    [[ $# -eq 1 ]] || { user_usage >&2; exit 2; }
     set -- list
   else
     shift
     case "${1:-}" in
-      rename) [[ $# -eq 3 ]] || { usage >&2; exit 2; } ;;
-      add|passwd|disable|enable|delete) [[ $# -eq 2 ]] || { usage >&2; exit 2; } ;;
-      *) usage >&2; exit 2 ;;
+      rename) [[ $# -eq 3 ]] || { user_usage >&2; exit 2; } ;;
+      add|passwd|disable|enable|delete) [[ $# -eq 2 ]] || { user_usage >&2; exit 2; } ;;
+      *) user_usage >&2; exit 2 ;;
     esac
   fi
+  cd /opt/meridian-lite
   sudo -k
   sudo -v
   # A one-shot container can recover accounts even when the web service is stopped.
@@ -81,5 +137,8 @@ case "$1" in
       status) sudo docker compose -p meridian-lite ps -a app ;;
     esac
     ;;
-  *) usage >&2; exit 2 ;;
+  *)
+    printf 'Commande inconnue « %s ». Consultez meridian --help.\n' "$1" >&2
+    exit 2
+    ;;
 esac
