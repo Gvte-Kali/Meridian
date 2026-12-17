@@ -25,4 +25,4 @@ Vous pouvez importer vos opérations sans activer les cours automatiques. Pour o
 
 ## Comment actualiser la page sur téléphone ?
 
-Touchez la flèche circulaire à droite de **Menu**. Elle recharge la page. Elle ne lance pas un nouvel import.
+Touchez la flèche circulaire à gauche de **Menu**. Elle recharge la page. Elle ne lance pas un nouvel import.
