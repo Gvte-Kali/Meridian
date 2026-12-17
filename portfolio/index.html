@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-6">
-<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-6"></script></head>
+<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-7">
+<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-7"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
@@ -17,10 +17,10 @@
 {% if active %}
 <aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>{{ navigation() }}
 <div class="mobile-tools">
-  <details><summary>Menu</summary>{{ navigation() }}</details>
   <a href="" aria-label="Recharger la page" title="Recharger la page">
     <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4v6h-6M21 10a9 9 0 1 0-.5 6"/></svg>
   </a>
+  <details><summary>Menu</summary>{{ navigation() }}</details>
 </div></aside>
 {% endif %}
 <main class="{{ 'login' if not active }}">
