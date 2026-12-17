@@ -1,0 +1,20 @@
+title: Meridian
+description: Documentation officielle — gestion de patrimoine et investissements
+lang: fr
+remote_theme: just-the-docs/just-the-docs@v0.10.0
+plugins:
+  - jekyll-remote-theme
+color_scheme: dark
+search_enabled: true
+heading_anchors: true
+aux_links:
+  Dépôt GitHub: https://github.com/Gvte-Kali/Meridian
+exclude:
+  - adr
+callouts:
+  note:
+    title: Note
+    color: blue
+  warning:
+    title: Attention
+    color: yellow
