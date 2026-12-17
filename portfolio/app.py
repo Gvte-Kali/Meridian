@@ -86,6 +86,11 @@ def money(value):
 
 templates.env.filters["eur"] = money
 
+def plain_decimal(value):
+    return format(value,"f").replace(".",",")
+
+templates.env.filters["plain_decimal"] = plain_decimal
+
 def paris_time(value):
     if not value:
         return "—"
@@ -539,6 +544,7 @@ async def index(request: Request, page: str = "patrimoine"):
                "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "profiles" if page == "parametres" else "import"),
                "envelope": request.query_params.get("kind", "CTO"),
                "pick": request.query_params.get("pick", "")}
+    context["simulation_mode"] = request.query_params.get("mode", "")
     context["selected_book"] = request.query_params.get("book", "")
     if page=="patrimoine" and context["tab"]=="epargne":
         context["tab"]="dashboard"

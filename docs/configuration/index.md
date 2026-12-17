@@ -65,3 +65,6 @@ Le dashboard propose un solde Livret A manuel (prioritaire) ou une estimation de
 
 ### Navigation patrimoine
 Mon patrimoine → Dashboard → Épargne affiche la répartition des portefeuilles d'épargne ; chaque portefeuille possède son onglet propre, son résumé et ses positions dépliables. Les comptes courants sont séparés. Les filtres des transactions affichent des libellés français et un sens entrant/sortant ; les codes CSV restent inchangés.
+
+### Camemberts et simulation
+Cliquer sur une ligne de la légende ou sur une part met en évidence la sélection ; cliquer de nouveau, Échap ou Réinitialiser la retire. Les logos proviennent du cache existant. Le simulateur ouvre une page dédiée à la position choisie ou à la simulation libre, avec retour à la liste. Les résultats proposent la copie du prix cible et de la quantité (notation française). Aucun ordre transmis ; anciens paliers conservés à /revente, hors navigation principale.

@@ -12,7 +12,7 @@ def savings_summary(groups):
 
 
 def allocation(entries):
-    entries=[dict(x,pct=None,path="") for x in entries]
+    entries=[dict(x,pct=None,path="",slice_id=i,dx=0,dy=0) for i,x in enumerate(entries)]
     complete=all(x["value"] is not None and x["value"]>=0 for x in entries)
     known=sum((x["value"] for x in entries if x["value"] is not None and x["value"]>=0),D(0))
     total=known if complete else None
@@ -29,6 +29,9 @@ def allocation(entries):
                 sx,sy=100+90*math.cos(angle),100+90*math.sin(angle)
                 ex,ey=100+90*math.cos(angle+sweep),100+90*math.sin(angle+sweep)
                 x["path"]=f"M 100 100 L {sx:.6f} {sy:.6f} A 90 90 0 {int(sweep>math.pi)} 1 {ex:.6f} {ey:.6f} Z"
+            if 0<sweep<2*math.pi-1e-10:
+                x["dx"]=round(6*math.cos(angle+sweep/2),3)
+                x["dy"]=round(6*math.sin(angle+sweep/2),3)
             angle+=sweep
     return dict(total=total,known=known,entries=entries,complete=complete)
 
@@ -36,7 +39,7 @@ def allocation(entries):
 def asset_summary(rows):
     entries=[]
     for i,p in enumerate(r for r in rows if r["quantity"]!=0):
-        entries.append(dict(label=p["name"],value=p.get("value",p.get("cost")),estimated="value" not in p,idx=i%8))
+        entries.append(dict(label=p["name"],value=p.get("value",p.get("cost")),estimated="value" not in p,idx=i%8,logo=p.get("logo",""),isin=p.get("isin",""),ticker=p.get("ticker","")))
     return allocation(entries)
 
 

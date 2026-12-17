@@ -69,3 +69,45 @@ for(const group of document.querySelectorAll('[data-sale-quantity]')){
   for(const button of group.querySelectorAll('[data-pct]'))button.addEventListener('click',()=>{sold.value=button.dataset.pct;update();});
   update();
 }
+
+for(const pie of document.querySelectorAll('[data-pie]')){
+  const slices=[...pie.querySelectorAll('[data-slice]')],rows=[...pie.querySelectorAll('[data-pie-row]')];
+  const status=pie.querySelector('[data-pie-status]'),reset=pie.querySelector('[data-pie-reset]');
+  if(!slices.length)continue;
+  let active=null;
+  function select(id){
+    active=active===id?null:id;
+    pie.classList.toggle('has-selection',active!==null);
+    for(const slice of slices){
+      const on=slice.dataset.slice===active;
+      slice.classList.toggle('is-selected',on);
+      slice.setAttribute('aria-pressed',String(on));
+      if(on){slice.setAttribute('transform',slice.dataset.offset);slice.parentNode.appendChild(slice);}
+      else slice.removeAttribute('transform');
+    }
+    for(const row of rows){
+      const on=row.dataset.pieRow===active;
+      row.classList.toggle('is-selected',on);
+      row.querySelector('button').setAttribute('aria-pressed',String(on));
+    }
+    const selected=slices.find(s=>s.dataset.slice===active);
+    status.textContent=selected?selected.getAttribute('aria-label'):'Sélectionnez un actif ou une part.';
+    reset.hidden=active===null;
+  }
+  for(const row of rows)row.addEventListener('click',()=>select(row.dataset.pieRow));
+  for(const slice of slices){
+    slice.addEventListener('click',()=>select(slice.dataset.slice));
+    slice.addEventListener('keydown',event=>{
+      if(event.key==='Enter'||event.key===' '){event.preventDefault();select(slice.dataset.slice);}
+    });
+  }
+  reset.addEventListener('click',()=>{if(active!==null)select(active);});
+  pie.addEventListener('keydown',event=>{if(event.key==='Escape'&&active!==null)select(active);});
+}
+for(const button of document.querySelectorAll('[data-copy]')){
+  button.addEventListener('click',async()=>{
+    const status=button.closest('.copy-actions').querySelector('[data-copy-status]');
+    try{await navigator.clipboard.writeText(button.dataset.copy);status.textContent='Copié : '+button.dataset.copy;}
+    catch{status.textContent='Copie indisponible. Valeur à saisir : '+button.dataset.copy;}
+  });
+}
