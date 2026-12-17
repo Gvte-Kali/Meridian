@@ -100,3 +100,5 @@ Recette utilisateur : EODHD 2/9 avant interruption, dashboard titres 403,16 €,
 [ ] Dashboard fusionné : onglet Épargne globale, un onglet par portefeuille réel (y compris plusieurs CTO/PEA), camembert et résumé au-dessus des positions, Livret A, exclusion compte courant, anciens liens, filtres français et entrées/sorties, données conservées. Tests synthétiques écrits, non exécutés.
 
 Recette utilisateur : dashboard individuel CTO et logos des positions visibles. [ ] Logos dans légendes, sélection ligne/part bidirectionnelle, clavier, reset, plusieurs camemberts indépendants, copie prix/quantité, navigation sans revente et anciens paliers accessibles, simulation libre et position isolées sur mobile, retour liste et recalcul. Tests écrits non exécutés.
+
+[ ] Simulateur : suppression du tableau des rendements alternatifs et de son calcul serveur ; objectif personnalisé, marge, fiscalité, quantités et copie inchangés. Validation navigateur mobile et PC à effectuer.

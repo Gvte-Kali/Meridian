@@ -68,3 +68,5 @@ Mon patrimoine → Dashboard → Épargne affiche la répartition des portefeuil
 
 ### Camemberts et simulation
 Cliquer sur une ligne de la légende ou sur une part met en évidence la sélection ; cliquer de nouveau, Échap ou Réinitialiser la retire. Les logos proviennent du cache existant. Le simulateur ouvre une page dédiée à la position choisie ou à la simulation libre, avec retour à la liste. Les résultats proposent la copie du prix cible et de la quantité (notation française). Aucun ordre transmis ; anciens paliers conservés à /revente, hors navigation principale.
+
+Le simulateur ne présente que le résultat de l’objectif choisi ; le tableau des objectifs de rendement prédéfinis a été retiré. Modifier le bénéfice souhaité pour comparer un autre scénario.

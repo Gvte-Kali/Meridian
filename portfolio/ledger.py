@@ -205,10 +205,6 @@ def simulate(row, form):
         raise ValueError("Objectif fiscal invalide.")
     gross_goal = goal/(1-tax_rate) if goal_tax=="after" else goal
     result = prices(gross_goal+margin)
-    targets = [
-        (p, prices((basis * p / 100)/(1-tax_rate if goal_tax=="after" else D(1)) + margin).target)
-        for p in (0, 1, 2, 3, 5, 10, 15, 20, 25, 30, 50, 100)
-    ]
     gross = row["price"] * sold if "price" in row else None
     sale_fee = (min(fee, gross * D(".005")) if envelope == "PEA" else fee + gross * rate) if gross is not None else None
     gain = gross - sale_fee - basis if gross is not None else None
@@ -222,7 +218,6 @@ def simulate(row, form):
         "tax":tax, "tax_rate":tax_rate*100, "net_profit":gross_profit-tax, "envelope":envelope,
         "net_return":(gross_profit-tax)/basis*100 if basis else None,
         "result": result,
-        "targets": targets,
         "gain": gain,
         "sale_fee": sale_fee,
         "target_fee": min(fee, result.target * sold * D(".005")) if envelope == "PEA" else fee + result.target * sold * rate,
