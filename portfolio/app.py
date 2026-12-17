@@ -165,6 +165,20 @@ def authenticate(db, session, form):
 
 
 
+def display_books(db, owner):
+    """Use short broker labels in the UI only, keeping legacy duplicates identifiable."""
+    books = db.execute("SELECT * FROM book WHERE owner=? ORDER BY CASE kind WHEN 'CTO' THEN 0 WHEN 'PEA' THEN 1 WHEN 'LIVRET_A' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END,id", (owner,)).fetchall()
+    duplicates = {kind for kind in ("PEA", "CTO") if sum(b["kind"] == kind for b in books) > 1}
+    result = []
+    for row in books:
+        kind = row["kind"]
+        book = dict(row, duplicate=kind in duplicates)
+        if kind in ("CTO", "PEA"):
+            book["name"] = f"{kind} · {row['name']}" if book["duplicate"] else kind
+        result.append(book)
+    return result
+
+
 def write(db, session, form, owner, context):
     action = form["action"]
     if action == "login":
@@ -325,7 +339,7 @@ def write(db, session, form, owner, context):
     elif action == "project":
         context["scenarios"] = projection(form)
     elif action == "project_plan":
-        books=db.execute("SELECT id,name,kind FROM book WHERE owner=? AND kind!='CURRENT' ORDER BY id",(owner,)).fetchall()
+        books = [b for b in display_books(db, owner) if b["kind"] != "CURRENT"]
         context["plan_result"]=project_plan(books,form)
         context["tab"]="projection"
     elif action == "profile":
@@ -705,9 +719,11 @@ async def index(request: Request, page: str = "patrimoine"):
                     (f"sheet:{owner}", f"sync:{owner}"),
                 )
             )
-            books = db.execute("SELECT * FROM book WHERE owner=? ORDER BY CASE kind WHEN 'CTO' THEN 0 WHEN 'PEA' THEN 1 WHEN 'LIVRET_A' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END,id", (owner,)).fetchall()
-            context["duplicate_kinds"] = {kind for kind in ("PEA","CTO")
-                                          if sum(b["kind"] == kind for b in books) > 1}
+            books = display_books(db, owner)
+            book_names = {b["id"]: b["name"] for b in books}
+            for position in rows:
+                position["label"] = book_names[position["book"]]
+            context["duplicate_kinds"] = {b["kind"] for b in books if b["duplicate"]}
             balances = {r["book"]: r for r in db.execute("SELECT c.* FROM cash_balance c JOIN book b ON b.id=c.book WHERE b.owner=?", (owner,))}
             from decimal import Decimal
             assigned=dict(db.execute("SELECT uid,book FROM savings_transfer WHERE owner=?",(owner,)))
@@ -778,11 +794,11 @@ async def index(request: Request, page: str = "patrimoine"):
                     "SELECT * FROM batch WHERE owner=? AND state!='aperçu' ORDER BY id DESC", (owner,)
                 )],
                 movements=db.execute(
-                    """SELECT m.*,h.isin,b.name FROM movement m JOIN holding h ON h.id=m.holding
+                    """SELECT m.*,h.isin,h.book FROM movement m JOIN holding h ON h.id=m.holding
                                        JOIN book b ON b.id=h.book WHERE b.owner=? ORDER BY m.id DESC""",
                     (owner,),
                 ).fetchall(),
                 entries=events(db, owner)[::-1],
-                book_names={b["id"]: b["name"] for b in books},
+                book_names=book_names,
             )
     return templates.TemplateResponse(request, "index.html", context)
