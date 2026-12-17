@@ -7,7 +7,7 @@ permalink: /installation/
 # Installation sur Raspberry Pi
 {: .no_toc }
 
-Guide complet, de la préparation de Raspberry Pi OS au déploiement de Meridian en HTTPS privé. Toutes les commandes sont à exécuter sur le Raspberry Pi en SSH, sauf indication contraire.
+Guide de déploiement, de la préparation de Raspberry Pi OS à l'accès à Meridian. Docker et Compose sont installés automatiquement si nécessaire. Toutes les commandes sont à exécuter sur le Raspberry Pi en SSH, sauf indication contraire.
 
 ## Sommaire
 {: .no_toc }
@@ -35,7 +35,7 @@ free -h
 df -h
 ```
 
-Attendu : arm64, aarch64 et idéalement multi-user.target. La machine utilisée pour la recette dispose d'environ 905 Mio de RAM utilisable. Sa sortie Fastfetch mentionnait néanmoins labwc : le caractère strictement Lite de cette installation n'est pas confirmé.
+Attendu : arm64, aarch64 et idéalement multi-user.target.
 
 ```bash
 sudo apt update
@@ -92,65 +92,13 @@ Sources : [Raspberry Pi — configuration](https://www.raspberrypi.com/documenta
 
 ---
 
-## Étape 2 — Installer Docker et Compose
+## Étape 2 — Installer Tailscale (facultatif)
 
-{: .note }
-Cette étape manuelle est facultative : l'installateur de l'étape 8 installe désormais Docker Engine, Compose et Git si nécessaire. Pour effectuer la recette Nginx avant le déploiement, installer Docker manuellement ici.
-
-Procédure validée par l'utilisateur sur Debian 13 ARM64. Utiliser le dépôt officiel Docker. Sur une machine déjà utilisée, vérifier les paquets existants avant de supprimer quoi que ce soit.
-
-```bash
-command -v docker
-dpkg -l | grep -E 'docker|containerd|runc'
-```
-
-### Ajouter le dépôt
-
-```bash
-sudo install -m 0755 -d /etc/apt/keyrings
-sudo curl -fsSL https://download.docker.com/linux/debian/gpg \
-  -o /etc/apt/keyrings/docker.asc
-sudo chmod a+r /etc/apt/keyrings/docker.asc
-
-sudo tee /etc/apt/sources.list.d/docker.sources > /dev/null <<EOF
-Types: deb
-URIs: https://download.docker.com/linux/debian
-Suites: trixie
-Components: stable
-Architectures: arm64
-Signed-By: /etc/apt/keyrings/docker.asc
-EOF
-sudo apt update
-```
-
-### Installer et vérifier
-
-```bash
-sudo apt install -y docker-ce docker-ce-cli containerd.io \
-  docker-buildx-plugin docker-compose-plugin
-sudo systemctl enable --now docker
-sudo systemctl enable --now containerd
-sudo docker version
-sudo docker compose version
-sudo docker run --rm hello-world
-```
-
-Attendu : le service Docker fonctionne et hello-world affiche son message de réussite.
-
-{: .warning }
-Conserver sudo pour les commandes Docker. Le groupe docker confère des privilèges équivalents à root. Ne pas utiliser de nettoyage global des volumes.
-
-Source : [Docker Engine pour Debian](https://docs.docker.com/engine/install/debian/).
-
----
-
-## Étape 3 — Installer Tailscale
-
-Tailscale est installé sur l'hôte, pas dans le conteneur. Serve est inclus dans Tailscale.
+Pour un accès HTTPS privé depuis un autre appareil, installer Tailscale sur l'hôte. Serve est inclus dans Tailscale. Pour un usage local uniquement, passer directement à l'étape 4.
 
 ### Installer et connecter le Pi
 
-La méthode courte suivante a été validée par l'utilisateur. Le script provient du fournisseur officiel ; il est possible de le télécharger et de l'inspecter avant exécution.
+Le script provient du fournisseur officiel ; il est possible de le télécharger et de l'inspecter avant exécution.
 
 ```bash
 curl -fsSL https://tailscale.com/install.sh | sh
@@ -160,13 +108,7 @@ sudo tailscale up
 
 Ouvrir sur un ordinateur l'adresse d'authentification affichée, puis autoriser la machine. Aucun navigateur n'est requis sur le Pi.
 
-```bash
-tailscale status
-tailscale ip -4
-tailscale netcheck
-```
-
-## Étape 4 — Configurer MagicDNS et HTTPS
+## Étape 3 — Configurer MagicDNS et HTTPS (facultatif)
 
 Depuis un ordinateur, ouvrir la [console DNS Tailscale](https://console.tailscale.com/admin/dns?refreshed=true).
 
@@ -183,95 +125,14 @@ Le DNS MagicDNS utilise l'adresse 100.100.100.100. Ne pas remplacer le gestionna
 {: .note }
 Les noms DNS des machines certifiées peuvent apparaître dans les journaux publics de transparence TLS. Serve reste privé, selon les permissions du tailnet. Ne pas activer Funnel.
 
-### Vérifier le réseau en cas de problème
-
-```bash
-ip -br addr
-ip route
-ls -l /etc/resolv.conf
-getent hosts google.com
-tailscale netcheck
-```
-
 Sources : [installation Linux](https://tailscale.com/docs/install/linux), [HTTPS](https://tailscale.com/docs/how-to/set-up-https-certificates), [Serve](https://tailscale.com/docs/features/tailscale-serve).
 
 ---
 
-## Étape 5 — Tester Docker et Tailscale Serve
-
-Ce test utilise Nginx temporairement. Il ne contient aucune donnée financière.
-
-```bash
-sudo docker run -d \
-  --name meridian-test \
-  --restart unless-stopped \
-  -p 127.0.0.1:8080:80 \
-  nginx:alpine
-sudo docker ps
-curl -I http://127.0.0.1:8080
-```
-
-Attendu : HTTP 200 OK. Le service écoute uniquement sur la boucle locale.
-
-```bash
-sudo tailscale serve --bg 8080
-sudo tailscale serve status
-sudo tailscale funnel status
-```
-
-Serve affiche une adresse HTTPS de type `https://nom-du-pi.nom-du-tailnet.ts.net/` et un proxy vers http://127.0.0.1:8080. Ne pas activer Funnel.
-
-Depuis un appareil connecté au tailnet, ouvrir l'adresse affichée et vérifier la page Nginx et le certificat. Répéter depuis un téléphone en réseau mobile avec Tailscale.
-
-### Résultats de recette — 17 décembre 2026
-
-| Contrôle | État |
-|:--|:--|
-| Docker et installation Tailscale | Confirmés par l'utilisateur |
-| Téléchargement et démarrage Nginx ARM64 | Confirmé par la sortie terminal |
-| HTTP local | 200 OK |
-| Configuration Serve | Proxy HTTPS créé en arrière-plan |
-| Navigation HTTPS depuis un client | Fonctionnement signalé par l'utilisateur ; détail du test non fourni |
-| Funnel désactivé | À vérifier |
-| Persistance après redémarrage | À vérifier |
-| Mesures de ressources | À effectuer |
-
-## Étape 6 — Vérifier la persistance et les ressources
-
-```bash
-sudo reboot
-```
-
-Après reconnexion :
-
-```bash
-systemctl is-active docker
-systemctl is-active tailscaled
-sudo docker ps
-sudo tailscale serve status
-free -h
-uptime
-sudo docker stats --no-stream
-```
-
-## Étape 7 — Nettoyer le conteneur de test
-
-Si le port HTTPS 443 est toujours exclusivement utilisé par ce test :
-
-```bash
-sudo tailscale serve --https=443 off
-sudo docker rm -f meridian-test
-sudo docker rmi nginx:alpine
-```
-
-Docker et Tailscale restent installés. Ne pas supprimer les volumes d'autres applications.
-
----
-
-## Étape 8 — Déployer Meridian
+## Étape 4 — Déployer Meridian
 
 {: .note }
-Cette procédure correspond au code actuellement présent dans le dépôt. La recette sur Raspberry Pi 3 reste à réaliser.
+Meridian est actuellement en version de recette. L'installateur prend en charge Docker, Compose et les vérifications de démarrage : aucun conteneur de test n'est nécessaire.
 
 ### Installer
 
@@ -291,14 +152,7 @@ Conserver le code initial affiché dans le terminal jusqu'à la création du mot
 
 ### Accès distant
 
-Après nettoyage du conteneur de test et vérification de l'absence de conflit sur le port HTTPS :
-
-```bash
-sudo tailscale serve --bg 8090
-sudo tailscale serve status
-```
-
-Ouvrir l'adresse HTTPS affichée depuis un appareil autorisé. Le port 8090 reste lié à localhost.
+Si HTTPS a été choisi, ouvrir l'adresse HTTPS affichée par Tailscale Serve depuis un appareil autorisé. Le port externe est 443 ; le port 8090 reste lié à localhost. Si l'installateur signale une configuration Serve existante, consulter `sudo tailscale serve status` et `sudo tailscale funnel status` sans supprimer les routes d'autres services. Si le port HTTPS 443 est libre, exécuter `sudo tailscale serve --bg --https=443 http://127.0.0.1:8090`.
 
 Pour la configuration locale sans HTTPS, utiliser un tunnel SSH depuis un ordinateur :
 
@@ -308,7 +162,7 @@ ssh -N -L 8090:127.0.0.1:8090 UTILISATEUR@ADRESSE_DU_PI
 
 Ouvrir http://127.0.0.1:8090. Ce mode suppose MERIDIAN_HTTPS=0 et l'absence de restriction à un nom d'hôte distant.
 
-## Étape 9 — Administrer Meridian en CLI
+## Étape 5 — Administrer Meridian en CLI
 
 La commande est installée dans `/usr/local/bin/meridian` et ne nécessite pas de recharger Bash ou Zsh si ce dossier est dans le PATH. Une ancienne fonction déjà chargée peut être retirée avec `unset -f meridian` (Bash) ou `unfunction meridian` (Zsh).
 
@@ -327,9 +181,7 @@ Consulter le [README du dépôt](https://github.com/Gvte-Kali/Meridian/blob/main
 
 ---
 
-Le futur installateur automatisera les étapes reproductibles, sans modifier inutilement le réseau ni supprimer les données existantes.
-
-## Étape 10 — Désinstaller Meridian
+## Étape 6 — Désinstaller Meridian
 
 Depuis n'importe quel dossier, lancer la commande suivante sans sudo :
 
