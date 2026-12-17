@@ -244,6 +244,9 @@ def reconstruct(events):
             "unresolved_transfers": ZERO,
             "spending": ZERO,
             "rewards": ZERO,
+            "income": ZERO,
+            "tax": ZERO,
+            "other": ZERO,
         }
     )
     coverage = {}
@@ -276,6 +279,8 @@ def reconstruct(events):
                     bucket["spending"] += amount
                 elif kind == "reward":
                     bucket["rewards"] += amount
+                elif kind in ("income", "tax", "other"):
+                    bucket[kind] += amount
                 continue
             key = (account, event["isin"], currency)
             position = positions.setdefault(
