@@ -135,7 +135,7 @@ else
 fi
 
 section "06 — Construction et démarrage du conteneur"
-sudo bash "$target/install.sh"
+sudo bash "$target/install.sh" --no-setup-display
 ok "Conteneur démarré et vérification de santé réussie."
 
 section "07 — Commande CLI"
@@ -182,5 +182,10 @@ if [[ "$https_mode" == 1 ]]; then
 else
   ok "Mode local : http://127.0.0.1:$port"
 fi
+section "09 — Initialisation du compte administrateur"
+printf '%s\n' "Le code est conservé dans le volume SQLite jusqu'à la création du compte." "Pour le consulter ou le retrouver :"
+printf '\n  %smeridian code%s\n\n' "$blue" "$reset"
+warn "Ne communiquez jamais ce code. La commande exige une autorisation sudo."
+printf '%s\n' "Ouvrez Meridian, saisissez ce code puis choisissez votre mot de passe."
 section "Installation terminée"
-printf '%s\n' "Commandes : meridian start | stop | restart | status | uninstall" "Si une ancienne fonction meridian est encore chargée dans ce shell, exécutez unset -f meridian (Bash) ou unfunction meridian (Zsh)."
+printf '%s\n' "Commandes : meridian start | stop | restart | status | code | uninstall" "Si une ancienne fonction meridian est encore chargée dans ce shell, exécutez unset -f meridian (Bash) ou unfunction meridian (Zsh)."

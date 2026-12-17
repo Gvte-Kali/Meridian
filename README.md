@@ -15,7 +15,7 @@ bash /tmp/meridian-install-linux.sh
 
 L'installation serveur utilise `/opt/meridian-lite`. Le script conserve les volumes et la configuration existante, demande les paramètres HTTPS si nécessaire et installe la commande CLI dans /usr/local/bin, sans rechargement du shell standard. Il ne met pas automatiquement à jour un dépôt existant.
 
-Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
+Pour obtenir le code confidentiel avant la création du compte (mot de passe de 12 caractères minimum), lancer `meridian code` dans un terminal interactif. La commande demande une autorisation sudo et lit le code depuis SQLite ; après activation, le code est supprimé de la base active. Le conteneur doit être démarré. Ne jamais partager ce code.
 
 Depuis le terminal, utiliser `meridian start`, `meridian stop`, `meridian restart` ou `meridian status`.
 

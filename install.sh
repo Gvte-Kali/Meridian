@@ -8,4 +8,6 @@ fi
 docker compose config --quiet
 docker compose up --build --wait --wait-timeout 120 -d
 docker compose port app 8000
-docker compose exec -T app python -m portfolio.admin setup
+if [[ "${1:-}" != --no-setup-display ]]; then
+  docker compose exec -T app python -m portfolio.admin setup
+fi

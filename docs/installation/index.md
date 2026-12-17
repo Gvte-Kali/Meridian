@@ -147,7 +147,13 @@ bash /tmp/meridian-install-linux.sh
 
 Les invites utilisent Readline : flèches gauche/droite, correction et collage selon le terminal SSH. Chaque question précise le format attendu et redemande une valeur invalide. L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et configure Serve sur HTTPS 443 uniquement si la configuration existante est vide ; sinon il demande une vérification manuelle. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. Aucune reprise automatique n'est prévue : le système doit être à jour avant installation. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
 
-Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
+Pour créer le compte administrateur, consulter le code confidentiel depuis le terminal du serveur :
+
+```bash
+meridian code
+```
+
+La commande utilise sudo et nécessite un terminal interactif. Le code est conservé dans la base SQLite du volume Docker `meridian-lite_data`, sans fichier secret supplémentaire. Après la création du mot de passe (12 caractères minimum), le code est supprimé de la base active et la commande indique que le compte est déjà configuré. Ne jamais communiquer le code. Le conteneur doit être démarré.
 
 ### Accès distant
 
@@ -172,6 +178,7 @@ meridian start
 meridian stop
 meridian restart
 meridian status
+meridian code
 ```
 
 Ces commandes ciblent uniquement le service app du projet Meridian et utilisent sudo. Elles ne suppriment aucun volume et ne reconstruisent pas l'image. Le démarrage suppose que le conteneur a déjà été créé par l'installation. Tailscale Serve reste configuré lors d'un arrêt de Meridian.
