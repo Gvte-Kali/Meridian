@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-7">
+<title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=csv-report-1">
 <link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=settings-1"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
