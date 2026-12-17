@@ -35,3 +35,6 @@ OpenFIGI ne fournit pas de logos. Leur récupération automatique et les licence
 Le référentiel recherche automatiquement les instruments inconnus au démarrage et après import, puis réactualise les entrées de plus de 30 jours. Les échecs sont espacés d'au moins 15 minutes en mode automatique. Les cotations de prix restent à confirmer ; le ticker affiché n'est pas une validation de place.
 
 Un ISIN peut renvoyer de nombreuses cotations OpenFIGI. Meridian rapproche les libellés lorsque la classe de titre est commune, et ne déduit pas la place de cotation du seul ticker. Le cache est retraité au démarrage sans requête supplémentaire. Les filtres EUR/MIC de l'API peuvent servir à une future sélection de cotation vérifiée.
+
+### Identités Trade Republic et logos
+Réimporter le CSV puis valider même si aucune nouvelle transaction n'est détectée : les noms fournis par le courtier enrichissent le référentiel sans changer les UUID. Dans Instruments, importer un logo PNG ou WebP (512 Kio maximum) dont vous disposez légalement. Il est conservé dans SQLite et servi localement. Aucun téléchargement automatique de logos à ce stade. Dans Transactions et imports, Réinitialiser les imports supprime uniquement les lots du profil actif après confirmation SUPPRIMER ; sauvegarder avant cette opération.

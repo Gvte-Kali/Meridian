@@ -78,6 +78,8 @@ def initialize():
         db.execute("CREATE TABLE IF NOT EXISTS reference_cache(isin TEXT PRIMARY KEY, candidates TEXT NOT NULL, updated TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS quote_listing(isin TEXT PRIMARY KEY, symbol TEXT NOT NULL, mic TEXT NOT NULL)")
         db.execute("CREATE TABLE IF NOT EXISTS quote_source(isin TEXT PRIMARY KEY, at TEXT NOT NULL, provider TEXT NOT NULL)")
+        db.execute("CREATE TABLE IF NOT EXISTS broker_identity(batch INTEGER REFERENCES batch(id) ON DELETE CASCADE, isin TEXT, name TEXT NOT NULL, PRIMARY KEY(batch,isin))")
+        db.execute("CREATE TABLE IF NOT EXISTS instrument_logo(isin TEXT PRIMARY KEY, image BLOB NOT NULL, media TEXT NOT NULL)")
         for profile in db.execute("SELECT id FROM profile").fetchall():
             ensure_books(db, profile["id"])
         # Existing installations retain their password and receive a predictable login.

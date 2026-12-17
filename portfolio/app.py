@@ -100,6 +100,17 @@ async def protect(request, call_next):
     return response
 
 
+@app.get("/logos/{code}")
+def logo(request: Request, code: str):
+    if not request.session.get("auth") or not valid_isin(code):
+        raise HTTPException(404)
+    with closing(connect()) as db:
+        row = db.execute("SELECT image,media FROM instrument_logo WHERE isin=?", (code,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        return Response(content=row["image"], media_type=row["media"])
+
+
 @app.get("/api/v1/health")
 def health():
     with closing(connect()) as db:
@@ -292,8 +303,6 @@ def write(db, session, form, owner, context):
             ).fetchone():
                 raise ValueError("Vérifiez les destinations.")
             mapping[kind] = book
-        for code, label in instrument_names(data, valid_isin).items():
-            db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)", (code, label))
         key = db.execute(
             "INSERT INTO batch(owner,created,state,events,pea,other) VALUES (?,?,'aperçu',?,?,?)",
             (
@@ -307,6 +316,8 @@ def write(db, session, form, owner, context):
         db.execute(
             "DELETE FROM batch WHERE state='aperçu' AND owner=? AND id<>?", (owner, key)
         )
+        for code, label in instrument_names(data, valid_isin).items():
+            db.execute("INSERT INTO broker_identity VALUES (?,?,?)", (key,code,label))
         context.update(
             preview=parsed,
             batch=key,
@@ -324,7 +335,29 @@ def write(db, session, form, owner, context):
             != 1
         ):
             raise ValueError("Lot indisponible.")
+        if action == "confirm":
+            registry.repair_cached_identities(db)
         positions(db, owner)
+    elif action == "reset_imports":
+        if form.get("confirmation") != "SUPPRIMER":
+            raise ValueError("Saisissez SUPPRIMER pour confirmer.")
+        db.execute("DELETE FROM batch WHERE owner=?", (owner,))
+        positions(db, owner)
+    elif action == "logo_upload":
+        code = form.get("isin", "")
+        if code not in registry.known_codes(db):
+            raise ValueError("Instrument inconnu.")
+        image = form["logo_file"].file.read(512*1024+1)
+        media = registry.logo_type(image)
+        db.execute("INSERT OR IGNORE INTO instrument(isin,name) VALUES (?,?)", (code,code))
+        db.execute("INSERT OR REPLACE INTO instrument_logo VALUES (?,?,?)", (code,image,media))
+        db.execute("UPDATE instrument SET logo=? WHERE isin=?", ("/logos/"+code,code))
+    elif action == "logo_remove":
+        code = form.get("isin", "")
+        if code not in registry.known_codes(db):
+            raise ValueError("Instrument inconnu.")
+        db.execute("DELETE FROM instrument_logo WHERE isin=?", (code,))
+        db.execute("UPDATE instrument SET logo='' WHERE isin=?", (code,))
     elif action == "cash_balance":
         book = int(form["book"])
         entry = db.execute("SELECT kind FROM book WHERE id=? AND owner=?", (book, owner)).fetchone()
@@ -455,7 +488,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     write(db, session, form, owner, context)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing"):
+                if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports"):
                     registry.WAKE.set()
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios")

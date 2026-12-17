@@ -59,10 +59,10 @@ def request_json(url, payload=None, headers=None):
         raise ValueError("Fournisseur inaccessible.") from None
 
 
-def mapping(codes, key):
+def mapping(codes, key, currency=None):
     headers = {"X-OPENFIGI-APIKEY": key} if key else {}
     result = request_json("https://api.openfigi.com/v3/mapping",
-                          [{"idType": "ID_ISIN", "idValue": c} for c in codes], headers)
+                          [{"idType": "ID_ISIN", "idValue": c, **({"currency":currency} if currency else {})} for c in codes], headers)
     if not isinstance(result, list) or len(result) != len(codes):
         raise ValueError("Réponse OpenFIGI inattendue.")
     return result
@@ -93,8 +93,41 @@ def display_identity(candidates):
     return name, ticker
 
 
-def apply_identity(db, code, candidates):
+def logo_type(data):
+    # Raster only; reject SVG/HTML and oversized uploads.
+    if len(data) > 512*1024:
+        raise ValueError("Logo : 512 Kio maximum.")
+    if data.startswith(b"\x89PNG\r\n\x1a\n") and len(data) >= 33:
+        return "image/png"
+    if data.startswith(b"RIFF") and data[8:12] == b"WEBP" and len(data) >= 20:
+        return "image/webp"
+    raise ValueError("Logo : format PNG ou WebP requis.")
+
+
+def broker_names(db):
+    result = {}
+    for row in db.execute("""SELECT i.isin,i.name FROM broker_identity i JOIN batch b ON b.id=i.batch
+                             WHERE b.state='validé' ORDER BY b.id"""):
+        result[row["isin"]] = row["name"]
+    return result
+
+
+def normalized_name(name):
+    import unicodedata
+    return set(re.findall(r"[a-z0-9]+", unicodedata.normalize("NFKD",name).encode("ascii","ignore").decode().lower()))
+
+
+def apply_identity(db, code, candidates, broker=""):
     name, ticker = display_identity(candidates)
+    if broker:
+        tokens = normalized_name(broker)
+        if tokens and candidates:
+            scored = [(len(tokens & normalized_name(c["name"])) / max(1,len(tokens | normalized_name(c["name"]))),c) for c in candidates]
+            best = max(s for s,_ in scored)
+            if best >= .5:
+                _, preferred = display_identity([c for s,c in scored if s == best])
+                ticker = preferred or ticker
+        name = broker
     if name:
         db.execute("INSERT OR IGNORE INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code,name,ticker))
         db.execute("UPDATE instrument SET name=? WHERE isin=? AND name=isin", (name,code))
@@ -103,8 +136,10 @@ def apply_identity(db, code, candidates):
 
 
 def repair_cached_identities(db):
-    for row in db.execute("SELECT isin,candidates FROM reference_cache").fetchall():
-        apply_identity(db, row["isin"], json.loads(row["candidates"]))
+    names = broker_names(db)
+    cached = {row["isin"]:json.loads(row["candidates"]) for row in db.execute("SELECT isin,candidates FROM reference_cache")}
+    for code in set(names) | set(cached):
+        apply_identity(db, code, cached.get(code, []), names.get(code,""))
 
 
 def due_codes(db, force=False):
@@ -178,7 +213,7 @@ def sync_reference():
                                (code, json.dumps(candidates, ensure_ascii=False), stamp()))
                 if candidates:
                     found += 1
-                    apply_identity(db, code, candidates)
+                    apply_identity(db, code, candidates, broker_names(db).get(code,""))
                 else:
                     missing += 1
                 done += 1
