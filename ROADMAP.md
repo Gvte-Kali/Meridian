@@ -30,3 +30,5 @@ IR01/IR02 : cache OpenFIGI v3, choix des correspondances et configuration GUI im
 Résolution EUR OpenFIGI et logos Commons exact ISIN/CC0 ou domaine public : implémentation initiale à tester. Yahoo automatique non retenu sans permission préalable ; cours sans clé non résolus.
 
 Dashboard épargne et clôtures EODHD quotidiennes : implémentation à valider sur Pi et avec clé gratuite. Marge de sécurité par transaction.
+
+M08 — Projection multi-portefeuilles : onglet dédié, intérêts composés, inflation, graphique annuel et tableaux. Recette humaine et automatisée à effectuer.

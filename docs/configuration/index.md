@@ -91,3 +91,6 @@ Dans Meridian, ouvrir Profils et paramètres → Sources de données. Les clés 
 ### Twelve Data
 1. Facultatif : créer un compte gratuit sur https://twelvedata.com/ puis copier la clé du tableau de bord.
 2. Coller la clé, activer seulement si les marchés et l’usage sont couverts par l’offre, choisir l’heure et enregistrer. EODHD prioritaire ; les cotations doivent être confirmées dans Instruments.
+
+## Projection d’épargne
+Mon patrimoine → Projection d’épargne. Saisir la durée, l’inflation (0 % pour neutraliser), puis le capital initial, le versement mensuel et le rendement annuel effectif de chaque portefeuille. Le bouton exemple remplit des données fictives sans modifier le patrimoine. Le graphique compare les apports, le capital nominal et le pouvoir d’achat en euros d’aujourd’hui ; le tableau détaille chaque portefeuille et chaque année. Versements en fin de mois, rendements constants, gains réinvestis, hors fiscalité, frais supplémentaires, plafonds et volatilité. Aucune donnée ni transaction réelle modifiée.

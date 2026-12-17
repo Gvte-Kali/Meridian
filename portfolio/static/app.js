@@ -111,3 +111,19 @@ for(const button of document.querySelectorAll('[data-copy]')){
     catch{status.textContent='Copie indisponible. Valeur à saisir : '+button.dataset.copy;}
   });
 }
+
+const projectionForm=document.querySelector('[data-projection]');
+if(projectionForm){
+  const monthly=projectionForm.querySelector('[data-projection-monthly]');
+  const update=()=>{let sum=0;for(const x of projectionForm.querySelectorAll('[name^="monthly_"]'))sum+=Number(x.value)||0;monthly.textContent=sum.toLocaleString('fr-FR',{style:'currency',currency:'EUR'});};
+  projectionForm.addEventListener('input',update);update();
+  document.querySelector('[data-projection-example]')?.addEventListener('click',()=>{
+    if(!window.confirm('Remplacer les champs de simulation par un exemple fictif ? Tes soldes réels ne seront pas modifiés.'))return;
+    projectionForm.elements.years.value='20';projectionForm.elements.inflation.value='2';projectionForm.elements.capital_goal.value='0';
+    const example={CTO:[1000,50,5],PEA:[1000,100,6],LIVRET_A:[1000,50,2]};
+    for(const card of projectionForm.querySelectorAll('[data-plan-book]')){
+      const values=example[card.dataset.kind]||[0,0,0];
+      ['initial_','monthly_','rate_'].forEach((prefix,i)=>card.querySelector('[name^="'+prefix+'"]').value=values[i]);
+    }update();
+  });
+}

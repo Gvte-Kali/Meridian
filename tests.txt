@@ -104,3 +104,5 @@ Recette utilisateur : dashboard individuel CTO et logos des positions visibles. 
 [ ] Simulateur : suppression du tableau des rendements alternatifs et de son calcul serveur ; objectif personnalisé, marge, fiscalité, quantités et copie inchangés. Validation navigateur mobile et PC à effectuer.
 
 [ ] Sources : états de clé et santé séparés, dix appels par API, aucune fuite de secrets, horaire Paris configurable, un cycle automatique EODHD par jour, import CSV identique sans nouvel appel Logo.dev, nouvel ISIN et retry explicite, stockage local. Tests synthétiques écrits, non exécutés.
+
+[ ] Projection multi-portefeuilles : onglet dédié, exemple fictif, initialisation des soldes, valeurs inconnues explicites, rendements négatifs, inflation nulle et positive, versements fin de mois, graphique annuel, tableau par portefeuille, mobile, isolation des profils et absence d’écriture patrimoniale. Tests synthétiques écrits, non exécutés.

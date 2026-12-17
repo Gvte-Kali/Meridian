@@ -35,6 +35,7 @@ from .sheets import synchronize
 from .trade import instrument_names, parse, transfer_hints
 from . import registry
 from .dashboard import savings_summary, asset_summary, portfolio_summary
+from .projection import project_plan
 from .display import transaction_label
 
 BASE = Path(__file__).parent
@@ -311,6 +312,10 @@ def write(db, session, form, owner, context):
         )
     elif action == "project":
         context["scenarios"] = projection(form)
+    elif action == "project_plan":
+        books=db.execute("SELECT id,name,kind FROM book WHERE owner=? AND kind!='CURRENT' ORDER BY id",(owner,)).fetchall()
+        context["plan_result"]=project_plan(books,form)
+        context["tab"]="projection"
     elif action == "profile":
         session["profile"] = db.execute(
             "INSERT INTO profile(name) VALUES (?)", (name,)
@@ -546,7 +551,7 @@ async def index(request: Request, page: str = "patrimoine"):
     session = request.session
     csrf = session.setdefault("csrf", secrets.token_urlsafe())
     form = (
-        await request.form(max_files=1, max_fields=24)
+        await request.form(max_files=1, max_fields=160)
         if request.method == "POST"
         else {}
     )
@@ -579,7 +584,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if form.get("action") in ("reference_sync", "provider_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result")
                 ):
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
