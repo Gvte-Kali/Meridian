@@ -1,6 +1,5 @@
 .env
 .env.*
-!.env.example
 *.pem
 *.key
 /backups/
@@ -10,7 +9,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 
-.env.bootstrap
 *.sqlite
 *.sqlite-*
 *.sqlite3

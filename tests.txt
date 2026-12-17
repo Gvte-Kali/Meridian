@@ -13,3 +13,6 @@ Sous Windows remplacer python3 par py -3.12.
 Résultats attendus en euros par titre : équilibre 10,20, premier bénéfice 10,21, objectif de 10 euros à 11,20.
 Confirmer la distinction entre équilibre et premier bénéfice, ainsi que l’architecture proposée dans ARCHITECTURE.md.
 Aucune qualification de performance Raspberry Pi, Windows, macOS ou de restauration entre systèmes à ce stade.
+
+Après nettoyage de main, python3 -m unittest discover -v a exécuté cinq tests avec succès.
+Contrôle de structure du CSV synthétique Trade Republic pour M04 : 10 opérations, 23 colonnes par ligne.

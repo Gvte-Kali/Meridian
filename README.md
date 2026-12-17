@@ -18,6 +18,6 @@ py -3.12 -m unittest -v portfolio.test_foundations
 
 Les cinq essais doivent afficher OK. Le test SQLite crée une copie temporaire de données synthétiques. Aucune clé et aucun compte cloud ne sont requis.
 
-Le nouveau code réside dans [portfolio](portfolio/). Les fichiers Compose, les scripts opérateur, engine et web à la racine appartiennent à [Investment Intelligence](https://github.com/Gvte-Kali/Meridian/tree/30ecb67). Conserver les volumes et secrets de toute installation existante. Les deux éditions ont des schémas distincts. Aucune migration de données réelles n’est disponible en M00.
+Le nouveau code réside dans [portfolio](portfolio/). Les anciens scripts, services et guides restent accessibles dans [Investment Intelligence](https://github.com/Gvte-Kali/Meridian/tree/30ecb67). Conserver les volumes et secrets de toute installation existante. Les deux éditions ont des schémas distincts. Aucune migration de données réelles n’est disponible en M00.
 
 [Architecture](ARCHITECTURE.md) · [Plan de développement](ROADMAP.md) · [Recette M00](tests.txt) · [Sécurité](SECURITY.md)

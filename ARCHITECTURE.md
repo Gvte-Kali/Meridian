@@ -1,6 +1,6 @@
 # Architecture cible et audit M00
 
-Le dépôt de départ 30ecb67 sépare le rendu FastAPI et un service Engine avec PostgreSQL, workflows n8n et sauvegarde propre à son schéma. Les scripts de démarrage et le dimensionnement de cette pile ne conviennent pas comme base de déploiement Lite. Préserver la branche d’origine pour la maintenance et la reprise.
+Le dépôt de départ 30ecb67 sépare le rendu FastAPI et un service Engine avec PostgreSQL, workflows n8n et sauvegarde propre à son schéma. Les scripts de démarrage et le dimensionnement de cette pile ne conviennent pas comme base de déploiement Lite. Les chemins du tableau renvoient à [l’archive Git](https://github.com/Gvte-Kali/Meridian/tree/30ecb67).
 
 | Existant | Décision |
 |---|---|
