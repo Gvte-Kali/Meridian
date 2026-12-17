@@ -57,7 +57,7 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 <small>{{ p.label }} · {{ p.isin }} · {{ 'Instantané' if p.manual else 'Historique CSV' }}</small>
 {% if p.quantity is none %}<p>Historique incomplet ou coût ambigu</p>{% elif p.quantity %}
 <p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Gain latent {{ delta(p.get('gain')) }}</p>
-<small>Cours manuel partagé · Saisi le {{ p.at or "—" }} · {{ p.get('price')|eur }} {% if p.stale %}· Saisie ancienne, plus d’une heure{% endif %}</small>
+<small>Cours {{ p.get("source","Manuel") }} · Daté du {{ p.at or "—" }} · {{ p.get('price')|eur }} {% if p.stale %}· Saisie ancienne, plus d’une heure{% endif %}</small>
 <form method="post">{{ token('quote') }}{{ identity(p) }}{{ field('Nouveau cours (€)','price') }}<button>Actualiser</button><a href="/simulateur?kind={{ p.kind }}&amp;pick={{ p.book }}-{{ p.isin }}">Simuler une vente →</a></form>
 {% else %}<p>Position clôturée</p>{% endif %}
 <details><summary>Identité du titre</summary><form method="post">{{ token('instrument') }}{{ identity(p) }}{{ field('Nom officiel','name',p.name) }}{{ field('Ticker (place à vérifier)','ticker',p.get('ticker',''),'text',false) }}{{ field('Logo local facultatif','logo',p.get('logo',''),'text',false) }}<button>Enregistrer</button></form></details>
@@ -133,6 +133,24 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <h3>Opérations manuelles</h3><div class="table-wrap"><table><thead><tr><th>Date</th><th>Titre</th><th>Type</th><th>Quantité</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for m in movements %}<tr><td>{{ m.created }}</td><td>{{ metadata.get(m.isin,{}).get('name',m.isin) }}</td><td>{{ m.side }}</td><td>{{ m.units }}</td><td>{{ m.amount }} €</td><td>{{ m.fees }} €</td></tr>{% endfor %}</tbody></table></div>
 {% endif %}
 {% else %}
+<section><h3>Référentiel et cours</h3>
+<p>OpenFIGI : {{ 'clé enregistrée' if figi_configured else 'mode sans clé' }}. Cours : {{ 'clé enregistrée' if prices_configured else 'aucune clé' }}.</p>
+<form method="post">{{ token('provider_config') }}
+{{ field('Clé OpenFIGI facultative','figi_key','','password',false) }}
+<label><input type="checkbox" name="clear_figi_key" value="yes">Supprimer la clé OpenFIGI</label>
+{{ field('Clé Twelve Data facultative','prices_key','','password',false) }}
+<label><input type="checkbox" name="clear_prices_key" value="yes">Supprimer la clé de cours</label>
+<label><input type="checkbox" name="prices_enabled" value="yes" {% if provider.prices_enabled=='1' %}checked{% endif %}>Activer les cours horaires (usage privé autorisé par mon offre)</label>
+<button>Enregistrer</button></form>
+<p>{{ provider.reference_status or 'Référentiel non synchronisé' }}</p>
+<form method="post">{{ token('reference_sync') }}<label><input type="checkbox" name="refresh" value="yes">Actualiser aussi les instruments connus</label><button>Synchroniser OpenFIGI</button></form>
+<p>{{ provider.prices_status or 'Cours automatiques non synchronisés' }}</p>
+<form method="post">{{ token('prices_sync') }}<button>Actualiser les cours maintenant</button></form>
+<p>Les tâches s’exécutent côté serveur. Actualisez cette page pour consulter leur état. OpenFIGI ne fournit ni cours ni logos. Les cours nécessitent une cotation EUR confirmée et une offre autorisée.</p>
+{% for code,candidates,listing in registry_rows %}<details><summary>{{ metadata.get(code,{}).get('name',code) }} · {{ code }} · {{ candidates|length }} correspondance(s)</summary>
+{% if candidates %}<form method="post">{{ token('reference_select') }}<input type="hidden" name="isin" value="{{ code }}"><label>Correspondance OpenFIGI<select name="figi">{% for c in candidates %}<option value="{{ c.figi }}">{{ c.name }} · {{ c.ticker }} · {{ c.exchCode }} · {{ c.figi }}</option>{% endfor %}</select></label><button>Valider l’identité</button></form>{% endif %}
+<form method="post">{{ token('listing') }}<input type="hidden" name="isin" value="{{ code }}">{{ field('Ticker de cotation EUR vérifié','symbol',listing.get('symbol','')) }}{{ field('Code MIC de la place','mic',listing.get('mic','')) }}<button>Enregistrer la cotation</button></form></details>{% endfor %}
+</section>
 <article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
 <form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>
 <article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>

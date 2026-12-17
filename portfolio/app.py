@@ -5,8 +5,9 @@ import os
 import secrets
 import sqlite3
 import time
+import threading
 from collections import deque
-from contextlib import closing
+from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 from decimal import localcontext
 from pathlib import Path
@@ -32,9 +33,23 @@ from .ledger import (
 )
 from .sheets import synchronize
 from .trade import instrument_names, parse
+from . import registry
 
 BASE = Path(__file__).parent
-app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+@asynccontextmanager
+async def lifespan(app):
+    registry.STOP.clear()
+    thread = threading.Thread(target=registry.worker, daemon=True)
+    thread.start()
+    try:
+        yield
+    finally:
+        registry.STOP.set()
+        registry.WAKE.set()
+        thread.join(timeout=2)
+
+
+app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
 app.add_middleware(
     SessionMiddleware,
     secret_key=initialize(),
@@ -136,7 +151,42 @@ def write(db, session, form, owner, context):
     name = form.get("name", "").strip()
     if action in ("profile", "rename", "book", "holding") and not 1 <= len(name) <= 80:
         raise ValueError("Nom obligatoire, 80 caractères maximum.")
-    if action == "account_rename":
+    if action == "provider_config":
+        for key in ("figi_key", "prices_key"):
+            value = form.get(key, "").strip()
+            if value and (len(value) > 256 or not value.isascii() or any(c.isspace() for c in value)):
+                raise ValueError("Clé API invalide.")
+            if form.get("clear_" + key) == "yes":
+                registry.put(db, key, "")
+            elif value:
+                registry.put(db, key, value)
+        enabled = form.get("prices_enabled") == "yes"
+        if enabled and not registry.setting(db, "prices_key"):
+            raise ValueError("Une clé Twelve Data est nécessaire pour les cours automatiques.")
+        registry.put(db, "prices_enabled", "1" if enabled else "0")
+    elif action == "reference_sync":
+        registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
+    elif action == "prices_sync":
+        if registry.setting(db, "prices_enabled") != "1":
+            raise ValueError("Activez d'abord le fournisseur de cours.")
+        registry.put(db, "prices_pending", "yes")
+    elif action == "listing":
+        code = form.get("isin", "").strip().upper()
+        symbol = form.get("symbol", "").strip().upper()
+        mic = form.get("mic", "").strip().upper()
+        if code not in registry.known_codes(db) or not __import__("re").fullmatch(r"[A-Z0-9. /_-]{1,24}", symbol) or not __import__("re").fullmatch(r"[A-Z0-9]{4}", mic):
+            raise ValueError("ISIN, ticker ou code MIC invalide.")
+        db.execute("INSERT OR REPLACE INTO quote_listing VALUES (?,?,?)", (code, symbol, mic))
+    elif action == "reference_select":
+        code = form.get("isin", "")
+        row = db.execute("SELECT candidates FROM reference_cache WHERE isin=?", (code,)).fetchone()
+        if not row:
+            raise ValueError("Référentiel indisponible.")
+        selected = next((c for c in json.loads(row[0]) if c["figi"] == form.get("figi")), None)
+        if not selected:
+            raise ValueError("Correspondance inconnue.")
+        db.execute("INSERT INTO instrument(isin,name,ticker) VALUES (?,?,?) ON CONFLICT(isin) DO UPDATE SET name=excluded.name,ticker=excluded.ticker", (code, selected["name"], selected["ticker"]))
+    elif action == "account_rename":
         username = account_name(form.get("username", ""))
         password = form.get("current_password", "")
         if not 12 <= len(password) <= 128:
@@ -487,6 +537,13 @@ async def index(request: Request, page: str = "patrimoine"):
                     value = Decimal(balance["amount"]) if balance else None
                 groups.append(dict(book=book, rows=holdings, value=value, balance=balance, cash=book["kind"] in CASH_KINDS))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
+            if page == "parametres":
+                context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled")}
+                context["figi_configured"] = bool(registry.setting(db,"figi_key"))
+                context["prices_configured"] = bool(registry.setting(db,"prices_key"))
+                cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}
+                listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
+                context["registry_rows"] = [(code, cached.get(code, []), listings.get(code, {})) for code in registry.known_codes(db)]
             context.update(groups=groups, books=books, metadata=metadata,
                 sheet=sync.get(f"sheet:{owner}", ""),
                 last_sync=sync.get(f"sync:{owner}"),

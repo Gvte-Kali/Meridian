@@ -95,6 +95,7 @@ def positions(db, owner):
             }
     metadata = {r["isin"]: r for r in db.execute("SELECT * FROM instrument")}
     quotes = {q["isin"]: q for q in db.execute("SELECT * FROM quote")}
+    sources = {q["isin"]: q for q in db.execute("SELECT * FROM quote_source")}
     for row in rows.values():
         row["kind"] = books[row["book"]]["kind"]
         info = metadata.get(row["isin"])
@@ -114,6 +115,7 @@ def positions(db, owner):
                 row.update(
                     price=D(quote["price"]),
                     at=quote["at"],
+                    source=sources[row["isin"]]["provider"] if row["isin"] in sources and sources[row["isin"]]["at"] == quote["at"] else "Manuel",
                     value=value,
                     gain=value - row["cost"],
                 )

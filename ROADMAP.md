@@ -24,3 +24,5 @@ Les phases sont regroupées pour la recette demandée. La validation humaine et 
 GUI : navigation secondaire, tableaux filtrables, simulation par enveloppe, métadonnées locales. À faire : fournisseur fiable de noms/tickers/logos par ISIN et place ; backfill automatique des anciens imports ; test navigateur et Pi. Frais PEA à confirmer sur grille spécifique au courtier.
 
 Référentiel instruments : étudier OpenFIGI pour la correspondance ISIN/place/ticker, sources émetteurs pour les noms et logos autorisés, cache SQLite local et synchronisation explicite. Aucun fournisseur retenu ni quota validé à ce stade.
+
+IR01/IR02 : cache OpenFIGI v3, choix des correspondances et configuration GUI implémentés. Cours horaires : connecteur Twelve Data expérimental sur cotation EUR confirmée, clé distincte ; couverture/licence et recette à valider. Logos automatiques non implémentés.

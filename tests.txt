@@ -64,3 +64,7 @@ Recette Pi 3 ARM64 rapportée par l'utilisateur (ancien installateur) : construc
 [ ] Migration d'un compte existant vers admin, conservation du mot de passe et des profils.
 [ ] Modification de l'identifiant avec mot de passe actuel, reconnexion et refus de l'ancien identifiant.
 [ ] meridian accounts : identifiant et profils uniquement, aucune divulgation des secrets.
+
+[ ] OpenFIGI sans clé puis avec clé : correspondances, cache, ambiguïtés, absence de secrets dans la GUI.
+[ ] Cours Twelve Data : EUR et MIC exacts, timestamp, quota, erreur et conservation du dernier cours ; collecte horaire sans navigateur.
+[ ] Vérifier sauvegarde/restauration du référentiel et des paramètres API.
