@@ -49,6 +49,9 @@ Redémarrer si nécessaire, puis se reconnecter en SSH.
 
 ## Étape 2 — Installer Docker et Compose
 
+{: .note }
+Cette étape manuelle est facultative : l'installateur de l'étape 8 installe désormais Docker Engine, Compose et Git si nécessaire. Pour effectuer la recette Nginx avant le déploiement, installer Docker manuellement ici.
+
 Procédure validée par l'utilisateur sur Debian 13 ARM64. Utiliser le dépôt officiel Docker. Sur une machine déjà utilisée, vérifier les paquets existants avant de supprimer quoi que ce soit.
 
 ```bash
@@ -229,7 +232,7 @@ Cette procédure correspond au code actuellement présent dans le dépôt. La re
 
 Le dépôt est public : aucun compte GitHub ni jeton n'est nécessaire pour le cloner. L'installateur serveur Linux installe Meridian dans `/opt/meridian-lite`, conserve les volumes et ajoute une commande CLI dans le fichier de configuration du shell utilisateur (Bash ou Zsh).
 
-Depuis votre compte habituel (sans sudo), après installation de Docker et Tailscale :
+Depuis votre compte habituel (sans sudo). Docker et Git sont installés automatiquement sur Debian/Raspberry Pi OS 64 bits Bookworm ou Trixie si nécessaire. Tailscale reste facultatif et s'installe séparément :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/install-linux.sh -o /tmp/meridian-install-linux.sh
@@ -237,7 +240,7 @@ less /tmp/meridian-install-linux.sh
 bash /tmp/meridian-install-linux.sh
 ```
 
-L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
+L'installateur demande si HTTPS doit être configuré et, le cas échéant, le nom DNS Tailscale complet. Il conserve un fichier .env existant et ne configure pas automatiquement Serve. Si le système signale un redémarrage nécessaire via /run/reboot-required, le script s'arrête : redémarrer puis relancer la même commande. La reprise automatique via systemd reste à développer. Si une ancienne installation existe ailleurs, ne pas lancer deux instances concurrentes : le nom Compose et le volume sont identiques.
 
 Conserver le code initial affiché dans le terminal jusqu'à la création du mot de passe (12 caractères minimum).
 

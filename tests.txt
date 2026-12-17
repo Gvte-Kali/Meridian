@@ -30,3 +30,7 @@ Recette installateur Linux et CLI — à effectuer
 [ ] Recharger Bash ou Zsh et tester meridian status, stop, start et restart depuis un autre dossier.
 [ ] Relancer l’installateur : vérifier l’absence de doublon dans le fichier shell, la conservation de .env et des données.
 [ ] Vérifier le refus d’un dossier /opt/meridian-lite étranger et d’un lancement root.
+
+[ ] Sur une installation Debian 13 ARM64 sans Docker ni Git, vérifier l'installation automatique et la validation du moteur.
+[ ] Sur un hôte avec Docker fonctionnel et un autre conteneur, vérifier qu'aucune réinstallation ni suppression n'a lieu.
+[ ] Vérifier le refus des paquets incompatibles et le traitement de /run/reboot-required (arrêt puis relance manuelle).

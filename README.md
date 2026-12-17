@@ -4,7 +4,7 @@ Version de recette en français. Un seul conteneur Linux exécute l’applicatio
 
 ## Installer sur Raspberry Pi OS 64 bits
 
-Installer Docker Engine, Compose v2 et Git en suivant le [guide d'installation](https://gvte-kali.github.io/Meridian/installation/).
+L’installateur installe Docker Engine, Compose v2 et Git si nécessaire sur Debian/Raspberry Pi OS 64 bits Bookworm ou Trixie. Les installations Docker fonctionnelles sont conservées. Voir le [guide d'installation](https://gvte-kali.github.io/Meridian/installation/) pour Tailscale et les étapes manuelles. Si un redémarrage est signalé, redémarrer puis relancer l’installateur ; la reprise automatique reste à développer.
 
 Le dépôt est public. Depuis le compte utilisateur habituel, sans sudo :
 
