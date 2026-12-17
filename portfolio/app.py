@@ -188,10 +188,19 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
-    if action == "display":
-        if form["theme"] not in ("light","dark") or form["clock"] not in ("device","paris"):
-            raise ValueError("Affichage invalide.")
-        persistence.put(db, actor["id"], "display", {"theme":form["theme"], "clock":form["clock"]})
+    if action in ("display", "theme_toggle", "mobile_hand"):
+        prefs = persistence.get(db, actor["id"], "display", {})
+        if action == "theme_toggle":
+            prefs["theme"] = "light" if prefs.get("theme") == "dark" else "dark"
+        elif action == "mobile_hand":
+            prefs["left_handed"] = form.get("left_handed") == "yes"
+        else:
+            if form.get("clock") not in ("device", "paris"):
+                raise ValueError("Affichage invalide.")
+            prefs["clock"] = form["clock"]
+        prefs.setdefault("theme", "light")
+        prefs.setdefault("clock", "paris")
+        persistence.put(db, actor["id"], "display", prefs)
         return
     if action == "logout":
         session.clear()
