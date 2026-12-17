@@ -76,4 +76,6 @@ Pour l’export facultatif, activer Google Sheets API, partager uniquement le cl
 
 ## Désinstallation Linux
 
+Lancer `meridian uninstall` depuis le compte utilisateur habituel, sans sudo. Le menu interactif conserve les données par défaut.
+
 Voir le [guide](https://gvte-kali.github.io/Meridian/installation/) pour le script de désinstallation standard (volume conservé) ou complète (confirmation explicite et effacement des données). Les autres conteneurs, Docker et Tailscale sont conservés.

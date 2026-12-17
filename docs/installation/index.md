@@ -78,6 +78,14 @@ cgroup_enable=memory cgroup_memory=1
 {: .warning }
 Le fichier cmdline.txt doit rester sur une seule ligne. Ne pas remplacer son contenu. Redémarrer manuellement puis vérifier à nouveau Docker. Si le contrôleur mémoire est présent mais SwapLimit reste false, vérifier la configuration du noyau et de Docker avant d'ajouter d'autres paramètres. Sous cgroups v1, swapaccount=1 peut être nécessaire ; ne pas l'ajouter systématiquement sous v2.
 
+**Validation sur Raspberry Pi 3 B+ ARM64 — 17 décembre 2026 :** l'ajout de ces deux paramètres dans `/boot/firmware/cmdline.txt`, suivi de la vérification Docker, a permis de résoudre les avertissements « No memory limit support » et « No swap limit support ». Résultat communiqué par l'utilisateur :
+
+```text
+MemoryLimit=true SwapLimit=true
+```
+
+Si le fichier a été modifié, enregistrer puis exécuter `sudo reboot` avant la vérification. Il n'est pas nécessaire de modifier un système qui retourne déjà les deux valeurs à true.
+
 Un swap actif d'environ 512 Mio à 1 Gio est une réserve indicative pour le Pi 3. Conserver le mécanisme existant (zram ou fichier swap) s'il fonctionne. L'installateur affiche les ressources, avertit si aucun swap n'est actif et refuse de poursuivre si Docker ne prend pas en charge les limites mémoire/swap. Il ne modifie pas le démarrage, ne crée pas de swap et ne redémarre jamais automatiquement.
 
 Sources : [Raspberry Pi — configuration](https://www.raspberrypi.com/documentation/computers/configuration.html), [Docker — limites de ressources](https://docs.docker.com/engine/containers/resource_constraints/).
@@ -323,7 +331,15 @@ Le futur installateur automatisera les étapes reproductibles, sans modifier inu
 
 ## Étape 10 — Désinstaller Meridian
 
-Télécharger et inspecter le désinstallateur depuis le compte habituel :
+Depuis n'importe quel dossier, lancer la commande suivante sans sudo :
+
+```bash
+meridian uninstall
+```
+
+Elle ouvre le menu interactif de désinstallation avec les mêmes confirmations que le script autonome. Aucun effacement n'est effectué sans confirmation.
+
+Si la commande est absente (ancienne installation), télécharger et inspecter le désinstallateur depuis le compte habituel :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/Gvte-Kali/Meridian/main/scripts/uninstall-linux.sh -o "$HOME/meridian-uninstall-linux.sh"

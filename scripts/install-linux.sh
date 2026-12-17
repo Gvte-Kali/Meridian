@@ -183,4 +183,4 @@ else
   ok "Mode local : http://127.0.0.1:$port"
 fi
 section "Installation terminée"
-printf '%s\n' "Commandes : meridian start | stop | restart | status" "Si une ancienne fonction meridian est encore chargée dans ce shell, exécutez unset -f meridian (Bash) ou unfunction meridian (Zsh)."
+printf '%s\n' "Commandes : meridian start | stop | restart | status | uninstall" "Si une ancienne fonction meridian est encore chargée dans ce shell, exécutez unset -f meridian (Bash) ou unfunction meridian (Zsh)."
