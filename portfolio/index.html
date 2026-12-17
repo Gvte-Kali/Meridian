@@ -1,6 +1,6 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
 <title>{{ pages[page] }} · Meridian</title><link rel="stylesheet" href="/static/style.css?v=mobile-7">
-<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=mobile-7"></script></head>
+<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=settings-1"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
@@ -27,7 +27,7 @@
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% if not active %}
 <strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong><h1>{{ 'Créer mon accès' if setup else 'Connexion' }}</h1>
-<form method="post">{{ token('login') }}{% if setup %}{{ field('Code initial (commande meridian code)','code','','password') }}{% endif %}
+<form method="post">{{ token('login') }}<input type="hidden" name="old_theme"><input type="hidden" name="old_clock">{% if setup %}{{ field('Code initial (commande meridian code)','code','','password') }}{% endif %}
 <label>Identifiant de connexion<input name="username" autocomplete="username" minlength="3" maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]{2,39}" required></label>
 {% if setup %}<small>3 à 40 caractères : lettres, chiffres, point, tiret ou underscore.</small>{% endif %}
 {{ field('Mot de passe · 12 caractères minimum','password','','password') }}<button>Continuer</button></form>
@@ -35,7 +35,7 @@
 <header><h1>{{ pages[page] }}</h1><a class="app-refresh" href="">↻ Recharger</a><form method="post">{{ token('switch') }}<select aria-label="Profil" name="profile">{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select><button>Changer</button></form></header>
 {% if page=='patrimoine' %}
 <div class="tabs">{% for key,label in [('dashboard','Dashboard'),('courant','Compte courant'),('projection','Projection d’épargne')] %}<a href="?tab={{ key }}" {% if tab==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
-{% if tab=='dashboard' %}<div class="tabs portfolio-tabs" aria-label="Portefeuilles"><a href="?tab=dashboard" {% if not selected_group %}aria-current="page"{% endif %}>Épargne</a>{% for g in savings_groups %}<a href="?tab=dashboard&amp;book={{ g.book.id }}" {% if selected_group and selected_group.book.id==g.book.id %}aria-current="page"{% endif %}>{% set kind_label = 'Livret A' if g.book.kind=='LIVRET_A' else g.book.kind %}{{ kind_label }}{% if g.book.name|lower != kind_label|lower %} · {{ g.book.name }}{% endif %}</a>{% endfor %}</div>{% if not selected_group %}
+{% if tab=='dashboard' %}<div class="tabs portfolio-tabs" aria-label="Portefeuilles"><a href="?tab=dashboard" {% if not selected_group %}aria-current="page"{% endif %}>Épargne</a>{% for g in savings_groups %}<a href="?tab=dashboard&amp;book={{ g.book.id }}" {% if selected_group and selected_group.book.id==g.book.id %}aria-current="page"{% endif %}>{% set kind_label = 'Livret A' if g.book.kind=='LIVRET_A' else g.book.kind %}{{ kind_label }}{% if (kind_label not in ("CTO","PEA") or kind_label in duplicate_kinds) and g.book.name|lower != kind_label|lower %} · {{ g.book.name }}{% endif %}</a>{% endfor %}</div>{% if not selected_group %}
 {% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
 {% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
 <a href="/patrimoine">Fermer le récapitulatif</a></section>
@@ -86,7 +86,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <section class="projection-intro"><h2>Projection d’épargne</h2><p>Construis ton plan de versements et visualise l’effet des intérêts composés, portefeuille par portefeuille.</p><div class="projection-explain"><div><b>1. Capital de départ</b><small>Ce que tu possèdes aujourd’hui.</small></div><span aria-hidden="true">→</span><div><b>2. Versements mensuels</b><small>Ajoutés en fin de mois.</small></div><span aria-hidden="true">→</span><div><b>3. Rendement composé</b><small>Les gains futurs produisent eux aussi des gains.</small></div><span aria-hidden="true">→</span><div><b>4. Capital futur</b><small>En euros futurs et en pouvoir d’achat d’aujourd’hui.</small></div></div></section>
 {% if savings_groups %}<section class="projection-plan"><div class="bar"><h3>Mon plan d’épargne</h3><button type="button" data-projection-example>Charger un exemple fictif</button></div><p>Les capitaux connus sont préremplis, mais restent modifiables. Un solde inconnu doit être renseigné explicitement. Les rendements sont des hypothèses, pas des prévisions.</p>
 <form method="post" action="?tab=projection" class="projection-form" data-projection>{{ token("project_plan") }}
-<h4 class="projection-step">01 · Hypothèses générales</h4><div class="projection-settings"><label>Durée (années)<input type="number" min="1" max="60" step="1" name="years" value="{{ form.get('years','20') }}" required><small>Ex. 20 = 240 versements mensuels.</small></label><label>Inflation moyenne annuelle (%)<input type="number" min="-10" max="30" step="0.01" name="inflation" value="{{ form.get('inflation','2') }}" required><small>Ex. 2 % ; 0 % désactive son effet. Les deux valeurs sont toujours comparées.</small></label><label>Objectif global facultatif (€)<input type="number" min="0" max="1000000000000" step="0.01" name="capital_goal" value="{{ form.get('capital_goal','0') }}" required><small>Ex. 100 000 € ; 0 = aucun objectif. En euros futurs.</small></label></div>
+{% if not plan_result and form.get("years") %}<p>Dernières hypothèses enregistrées. Vérifiez les capitaux de départ avant de recalculer.</p>{% endif %}<h4 class="projection-step">01 · Hypothèses générales</h4><div class="projection-settings"><label>Durée (années)<input type="number" min="1" max="60" step="1" name="years" value="{{ form.get('years','20') }}" required><small>Ex. 20 = 240 versements mensuels.</small></label><label>Inflation moyenne annuelle (%)<input type="number" min="-10" max="30" step="0.01" name="inflation" value="{{ form.get('inflation','2') }}" required><small>Ex. 2 % ; 0 % désactive son effet. Les deux valeurs sont toujours comparées.</small></label><label>Objectif global facultatif (€)<input type="number" min="0" max="1000000000000" step="0.01" name="capital_goal" value="{{ form.get('capital_goal','0') }}" required><small>Ex. 100 000 € ; 0 = aucun objectif. En euros futurs.</small></label></div>
 <h4 class="projection-step">02 · Mes portefeuilles</h4><div class="projection-books">{% for g in savings_groups %}{% set id=g.book.id|string %}<article data-plan-book data-kind="{{ g.book.kind }}"><h3>{{ g.book.name }} <small>· {{ g.book.kind }}</small></h3><div class="projection-fields"><label>Capital initial (€)<input name="initial_{{ id }}" type="number" min="0" max="1000000000000" step="0.01" value="{{ form.get('initial_'~id, ('%.2f'|format(g.value)) if g.value is not none else '') }}" required><small>{% if g.value is none %}Solde inconnu : renseigner le montant ou 0.{% elif g.estimated %}Estimation Meridian, à vérifier.{% else %}Ex. 1 000 € déjà placés.{% endif %}</small></label><label>Versement mensuel (€)<input name="monthly_{{ id }}" type="number" min="0" max="1000000000" step="0.01" value="{{ form.get('monthly_'~id,'0') }}" required><small>Ex. 50 € investis chaque mois.</small></label><label>Rendement annuel (%)<input name="rate_{{ id }}" type="number" min="-99" max="100" step="0.01" value="{{ form.get('rate_'~id,'0') }}" required><small>Ex. 5 % par an, dividendes réinvestis si applicable. -5 % simule une baisse.</small></label></div></article>{% endfor %}</div>
 <div class="projection-submit"><p class="projection-monthly" aria-live="polite">Versements mensuels totaux <b data-projection-monthly>—</b></p><button>Calculer la projection →</button></div></form></section>{% else %}<section><p>Aucun portefeuille d’épargne.</p><a href="/parametres">Créer un portefeuille →</a></section>{% endif %}
 {% if plan_result %}{% set p=plan_result %}<section class="hero projection-result" id="projection-result"><h3>Résultat après {{ p.years }} ans</h3><div class="grid result-kpis"><article><small>Capital futur sans correction de l’inflation</small><h3>{{ p.final.nominal|eur }}</h3></article><article><small>Pouvoir d’achat actuel (inflation {{ p.inflation|round(2) }} %)</small><h3>{{ p.final.real|eur }}</h3></article><article><small>Capital initial + versements</small><h3>{{ p.final.invested|eur }}</h3></article><article><small>Gains cumulés simulés</small><h3>{{ delta(p.final.gain) }}</h3></article></div><p>Capital de départ {{ p.initial|eur }} · Versements {{ p.monthly|eur }}/mois{% if p.goal %} · Objectif {{ p.goal|eur }} : {{ (p.reached|string ~ ' mois') if p.reached is not none else 'non atteint' }}{% endif %}.</p>
@@ -102,11 +102,11 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <div class="bar sim-back"><a href="/simulateur?kind={{ envelope }}">← Toutes les simulations</a><small>{{ envelope }}</small></div>
 {% if target.p %}{% set p=target.p %}<section class="sim-focus"><h3>{{ asset(p.isin,p.name,p.get("ticker"),p.get("logo")) }}</h3><p>{{ p.quantity }} titres · PRU {{ p.average|eur }} · Cours {{ p.get('price')|eur }}</p>
 <form method="post">{{ token() }}{{ identity(p) }}
-{% set v=form if form.get("action")=="simulate" else {} %}
+{% set v=form if form.get("action")=="simulate" else saved_sim|default({}) %}
 {{ quantity_field(v,p.quantity) }}<input type="hidden" name="fee" value="1"><input type="hidden" name="rate" value="0"><details class="simulation-advanced"><summary>Paramètres avancés</summary><label>Arrondi indicatif (€/titre)<input name="tick" value="{{ v.get('tick','0.01') }}" required><small>Le centime est une convention de calcul, pas un pas de marché vérifié.</small></label><label>Marge de sécurité par transaction (€)<input name="margin" value="{{ v.get('margin','0.50') }}" required><small>Montant ajouté au bénéfice total avant impôts, pas au prix par titre.</small></label></details>{{ goal_field(v) }}
 <button name="action" value="simulate">Calculer</button></form></section>{% else %}<section><h3>Simulation libre — sans position enregistrée</h3>
 <form method="post">{{ token('simulate_free') }}<input type="hidden" name="envelope" value="{{ envelope }}">
-{% set v=form if form.get('action')=='simulate_free' else {} %}
+{% set v=form if form.get('action')=='simulate_free' else saved_sim|default({}) %}
 {{ field('Quantité achetée (titres)','hyp_units',v.get('hyp_units','')) }}
 {{ field('Prix unitaire d’achat (€)','hyp_price',v.get('hyp_price','')) }}
 {{ field('Frais d’achat totaux (€)','hyp_fee',v.get('hyp_fee','0')) }}
@@ -139,8 +139,16 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <section><h3>Trade Republic · CSV français en euros</h3>
 <form method="post" enctype="multipart/form-data">{{ token('preview') }}
 {{ field('Fichier CSV · 4 Mio maximum','file','','file') }}
-{% for kind in ('PEA','DEFAULT') %}<label>{{ 'CTO (DEFAULT Trade Republic)' if kind=='DEFAULT' else kind }}<select name="{{ kind }}">
-{% for b in books if b.kind==('CTO' if kind=='DEFAULT' else kind) %}<option value="{{ b.id }}">{{ b.name }}</option>{% else %}<option value="">À créer dans Paramètres</option>{% endfor %}</select></label>{% endfor %}<button>Importer et prévisualiser</button></form></section>
+<p>Les opérations sont classées automatiquement dans le CTO ou le PEA du profil actif.</p>
+{% for kind in ('PEA','CTO') %}
+{% set key='DEFAULT' if kind=='CTO' else kind %}
+{% if kind in duplicate_kinds %}
+<label>Destination {{ kind }}<select name="{{ key }}">{% for b in books if b.kind==kind %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
+{% else %}
+{% for b in books if b.kind==kind %}<input type="hidden" name="{{ key }}" value="{{ b.id }}">{% endfor %}
+{% endif %}
+{% endfor %}
+<button>Importer et prévisualiser</button></form></section>
 {% if preview %}<article><b>{{ added }} nouvelles opérations · {{ preview|length-added }} déjà connues · {{ active.name }}</b>
 <p>{{ preview[0].date }} – {{ preview[-1].date }}</p>
 {% for e in preview[:20] %}<p>{{ e.date }} · {{ e.account_type }} · {{ e.type }} · {{ e.amount }} €</p>{% endfor %}
@@ -198,14 +206,17 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <article><h3>Compte de connexion</h3><p>Administrateur : <b>{{ username }}</b></p><p>Ce compte donne accès à tous les profils patrimoniaux. Modifier son identifiant ne modifie aucun portefeuille.</p>
 <form method="post">{{ token('account_rename') }}{{ field('Nouvel identifiant','username',username) }}{{ field('Mot de passe actuel','current_password','','password') }}<button>Modifier et se reconnecter</button></form></article>
 
-<section class="settings-panel"><h3>Affichage et session</h3><div class="inline-actions"><button type="button" id="theme">Changer de thème</button><label class="clock-setting">Fuseau horaire affiché<select id="clock-mode"><option value="paris">Europe/Paris</option><option value="device">Heure du PC / appareil</option></select><small>Affichage local uniquement ; ne modifie pas l’horloge du serveur ni la planification.</small></label><p>Heure affichée : <time id="device-clock"></time></p><form method="post">{{ token('logout') }}<button>Se déconnecter</button></form></div></section>
+<section class="settings-panel"><h3>Affichage et session</h3><div class="inline-actions"><form method="post">{{ token('display') }}
+<label>Thème<select name="theme"><option value="light">Clair</option><option value="dark" {% if display and display.theme=='dark' %}selected{% endif %}>Sombre</option></select></label>
+<label>Heure affichée<select name="clock" id="clock-mode"><option value="paris">Europe/Paris</option><option value="device" {% if display and display.clock=='device' %}selected{% endif %}>Heure de l’appareil</option></select></label>
+<button>Enregistrer l’affichage</button></form><p>Heure affichée : <time id="device-clock"></time></p><form method="post">{{ token('logout') }}<button>Se déconnecter</button></form></div></section>
 {% else %}
 <article><h3>Profils</h3>{% for profile in profiles if not profile.archived %}<form method="post">{{ token("switch") }}<button name="profile" value="{{ profile.id }}">{{ profile.name }}{{ " · sélectionné" if profile.id==active.id else " · configurer" }}</button></form>{% endfor %}<form method="post">{{ token('rename') }}{{ field('Nom','name',active.name) }}<button>Renommer</button></form>
 {% if active.id!=1 %}<form method="post">{{ token('archive') }}<button>Archiver le profil</button></form>{% endif %}
 <form method="post">{{ token('profile') }}{{ field('Nouveau profil','name') }}<button>Créer le profil</button></form>
 {% for p in profiles if p.archived %}<form method="post">{{ token('restore') }}<button name="profile" value="{{ p.id }}">Restaurer {{ p.name }}</button></form>{% endfor %}</article>
-<article><h3>Portefeuilles · {{ active.name }}</h3>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
-<form method="post">{{ token('book') }}{{ field('Nom','name') }}<label>Type<select name="kind">{% for kind in ('PEA','CTO','LIVRET_A','CURRENT','AV','CRYPTO','BOND','Autre') %}<option>{{ kind }}</option>{% endfor %}</select></label><button>Créer le portefeuille</button></form></article>
+<article><h3>Portefeuilles · {{ active.name }}</h3><p>Un CTO et un PEA sont créés automatiquement par profil.</p>{% for b in books %}<p>{{ b.name }} · {{ b.kind }}</p>{% endfor %}
+<form method="post">{{ token('book') }}{{ field('Nom','name') }}<label>Type<select name="kind">{% for kind in ('LIVRET_A','CURRENT','AV','CRYPTO','BOND','Autre') %}<option>{{ kind }}</option>{% endfor %}</select></label><button>Créer le portefeuille</button></form></article>
 
 {% endif %}
 {% endif %}{% endif %}</main></body></html>

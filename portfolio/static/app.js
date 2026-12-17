@@ -41,10 +41,14 @@
   view?.addEventListener('scroll', schedule);
 })();
 
-document.documentElement.classList.toggle('dark',localStorage.theme==='dark')
-document.querySelector('#theme')?.addEventListener('click',()=>{
-  localStorage.theme=document.documentElement.classList.toggle('dark')?'dark':'light'
-})
+// Offer legacy browser settings only on the first sign-in without saved preferences.
+const oldTheme = document.querySelector('input[name="old_theme"]');
+if (oldTheme) {
+  try {
+    oldTheme.value = localStorage.getItem('theme') || '';
+    document.querySelector('input[name="old_clock"]').value = localStorage.getItem('meridian-clock') || '';
+  } catch { /* Storage may be disabled. */ }
+}
 document.querySelector('[data-position-filter]')?.addEventListener('input',event=>{
   for(const item of document.querySelectorAll('[data-search]')){
     item.hidden=!item.textContent.toLowerCase().includes(event.target.value.toLowerCase())
@@ -181,9 +185,10 @@ if(projectionForm){
 // Display timestamps in the browser's zone without changing stored UTC values.
 const clockMode=document.querySelector('#clock-mode');
 function refreshClock(){
-  const local=localStorage.getItem('meridian-clock')==='device';
+  const local=document.documentElement.dataset.clock==='device';
   const formatter=new Intl.DateTimeFormat('fr-FR',{dateStyle:'short',timeStyle:'short',...(local?{}:{timeZone:'Europe/Paris'})});
   for(const node of document.querySelectorAll('time[data-local-time]')){const date=new Date(node.dateTime);if(!Number.isNaN(date.getTime()))node.textContent=formatter.format(date);}
   const clock=document.querySelector('#device-clock');if(clock)clock.textContent=formatter.format(new Date());
 }
-if(clockMode){clockMode.value=localStorage.getItem('meridian-clock')==='device'?'device':'paris';clockMode.addEventListener('change',()=>{localStorage.setItem('meridian-clock',clockMode.value);refreshClock();});setInterval(refreshClock,30000);}refreshClock();
+if(clockMode) setInterval(refreshClock,30000);
+refreshClock();

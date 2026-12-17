@@ -32,7 +32,7 @@ from .ledger import (
 )
 from .sheets import synchronize
 from .trade import instrument_names, parse, transfer_hints
-from . import registry, users
+from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
 from .display import transaction_label
@@ -152,8 +152,16 @@ def authenticate(db, session, form):
     if not row:
         raise ValueError("Connexion refusée.")
     failures.clear()
+    preferred = persistence.get(db, row["id"], "profile", 1)
+    if not db.execute("SELECT 1 FROM profile WHERE id=? AND archived=0", (preferred,)).fetchone():
+        preferred = 1
+    if persistence.get(db, row["id"], "display") is None:
+        persistence.put(db, row["id"], "display", {
+            "theme": "dark" if form.get("old_theme") == "dark" else "light",
+            "clock": "device" if form.get("old_clock") == "device" else "paris",
+        })
     session.clear()
-    session.update(auth=True, uid=row["id"], revision=row["revision"], csrf=secrets.token_urlsafe(), profile=1)
+    session.update(auth=True, uid=row["id"], revision=row["revision"], csrf=secrets.token_urlsafe(), profile=preferred)
 
 
 
@@ -166,6 +174,11 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action == "display":
+        if form["theme"] not in ("light","dark") or form["clock"] not in ("device","paris"):
+            raise ValueError("Affichage invalide.")
+        persistence.put(db, actor["id"], "display", {"theme":form["theme"], "clock":form["clock"]})
+        return
     if action == "logout":
         session.clear()
         return
@@ -321,6 +334,8 @@ def write(db, session, form, owner, context):
         ).lastrowid
         ensure_books(db, session["profile"])
     elif action == "switch":
+        if not db.execute("SELECT 1 FROM profile WHERE id=? AND archived=0", (int(form["profile"]),)).fetchone():
+            raise ValueError("Profil indisponible.")
         session["profile"] = int(form["profile"])
     elif action == "rename":
         db.execute("UPDATE profile SET name=? WHERE id=?", (name, owner))
@@ -330,7 +345,9 @@ def write(db, session, form, owner, context):
     elif action == "restore":
         db.execute("UPDATE profile SET archived=0 WHERE id=?", (int(form["profile"]),))
     elif action == "book":
-        if form["kind"] not in ("PEA", "CTO", "LIVRET_A", "CURRENT", "AV", "CRYPTO", "BOND", "Autre"):
+        if form["kind"] in ("PEA", "CTO", "DEFAULT"):
+            raise ValueError("Chaque profil possède déjà un CTO et un PEA.")
+        if form["kind"] not in ("LIVRET_A", "CURRENT", "AV", "CRYPTO", "BOND", "Autre"):
             raise ValueError("Type inconnu.")
         db.execute(
             "INSERT INTO book(owner,name,kind) VALUES (?,?,?)",
@@ -592,8 +609,18 @@ async def index(request: Request, page: str = "patrimoine"):
                     ).fetchone():
                         raise ValueError("Profil archivé.")
                     write(db, session, form, owner, context)
+                    action = form["action"]
+                    if action in ("switch", "profile", "archive"):
+                        persistence.put(db, session["uid"], "profile", session["profile"])
+                    if action in ("simulate", "simulate_free", "project_plan"):
+                        persistence.remember(db, session["uid"], owner, form)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
+                if action == "confirm":
+                    try:
+                        persistence.snapshot(db)
+                    except (OSError, sqlite3.Error):
+                        session["backup_warning"] = True
                 if form.get("action") in ("reference_sync", "provider_config", "figi_config", "prices_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
                 if not any(
@@ -611,7 +638,10 @@ async def index(request: Request, page: str = "patrimoine"):
                 db.execute("SELECT 1 FROM config WHERE key='setup'").fetchone()
             )
         else:
+            if session.pop("backup_warning", False):
+                context["error"] = "Import validé. Sauvegarde locale incomplète. Vérifiez le dossier backups/auto et l’espace disque."
             context["username"] = actor["username"]
+            context["display"] = persistence.get(db, actor["id"], "display", {})
             if page == "parametres" and context["tab"] == "users":
                 context["login_users"] = users.list_users(db)
             profiles = db.execute("SELECT * FROM profile").fetchall()
@@ -620,6 +650,12 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            if page == "simulateur":
+                scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
+                         else f"sale:{owner}:{context['pick']}")
+                context["saved_sim"] = persistence.get(db, actor["id"], scope, {})
+            if page == "patrimoine" and context["tab"] == "projection" and not form:
+                context["form"] = persistence.get(db, actor["id"], f"projection:{owner}", {})
             rows = list(positions(db, owner).values())
             for position in rows:
                 if position.get("at"):
@@ -670,6 +706,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 )
             )
             books = db.execute("SELECT * FROM book WHERE owner=? ORDER BY CASE kind WHEN 'CTO' THEN 0 WHEN 'PEA' THEN 1 WHEN 'LIVRET_A' THEN 2 WHEN 'CURRENT' THEN 3 ELSE 4 END,id", (owner,)).fetchall()
+            context["duplicate_kinds"] = {kind for kind in ("PEA","CTO")
+                                          if sum(b["kind"] == kind for b in books) > 1}
             balances = {r["book"]: r for r in db.execute("SELECT c.* FROM cash_balance c JOIN book b ON b.id=c.book WHERE b.owner=?", (owner,))}
             from decimal import Decimal
             assigned=dict(db.execute("SELECT uid,book FROM savings_transfer WHERE owner=?",(owner,)))

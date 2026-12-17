@@ -100,6 +100,8 @@ def initialize():
         # Migrate the existing administrator without changing the password or profiles.
         from .users import migrate
         migrate(db)
+        from . import persistence
+        persistence.migrate(db)
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 

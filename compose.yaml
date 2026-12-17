@@ -3,8 +3,9 @@ services:
   app:
     build: .
     ports: ["127.0.0.1:${MERIDIAN_PORT:-8090}:8000"]
-    volumes: ["data:/data"]
+    volumes: ["data:/data", "./backups/auto:/backups"]
     environment:
+      MERIDIAN_BACKUPS: /backups
       MERIDIAN_HOST: ${MERIDIAN_HOST:-}
       MERIDIAN_HTTPS: ${MERIDIAN_HTTPS:-0}
     restart: unless-stopped
