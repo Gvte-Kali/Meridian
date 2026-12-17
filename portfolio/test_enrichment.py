@@ -36,3 +36,14 @@ class ResolutionTests(unittest.TestCase):
         from .enrichment import exact_entity
         self.assertTrue(exact_entity("Example Inc",{"labels":{"en":{"value":"Example Inc."}}}))
         self.assertFalse(exact_entity("Example",{"labels":{"en":{"value":"Example Other"}}}))
+
+    def test_brand_file_candidates(self):
+        from .enrichment import brand_files
+        self.assertTrue(brand_files("EXAMPLE UNKNOWN",False)==((),""))
+        self.assertTrue(brand_files("AM PEA EXAMPLE ETF",True)[0])
+
+    def test_license_metadata(self):
+        from .enrichment import license_details
+        self.assertIsNone(license_details({"LicenseShortName":{"value":"CC BY 4.0"}}))
+        self.assertEqual(license_details({"LicenseShortName":{"value":"Public domain"}})[0],"Public domain")
+        self.assertIsNotNone(license_details({"LicenseShortName":{"value":"CC BY-SA 4.0"},"Artist":{"value":"Example"},"LicenseUrl":{"value":"https://creativecommons.org/licenses/by-sa/4.0/"}}))

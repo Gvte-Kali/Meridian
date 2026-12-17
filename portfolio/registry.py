@@ -306,9 +306,9 @@ def enrich_local():
         known = known_codes(db)
         codes = [c for c in known if force or c not in attempts or c not in logo_attempts]
         # A new resolver version must revisit previous negative results once.
-        if setting(db,"enrichment_version") != "2":
+        if setting(db,"enrichment_version") != "3":
             codes = known
-            put(db,"enrichment_version","2")
+            put(db,"enrichment_version","3")
         put(db,"enrichment_last_attempt",stamp())
         put(db,"enrichment_status",f"Résolution EUR : {len(codes)} instrument(s)")
     resolved_count = logo_count = error_count = 0
@@ -316,8 +316,11 @@ def enrich_local():
         if STOP.is_set():
             return
         batch = codes[start:start+5]
-        resolved, errors = enrichment.resolve_batch(batch,key,request_json)
-        resolved_count += len(resolved)
+        with closing(connect()) as db:
+            existing_refs = {row[0] for row in db.execute("SELECT isin FROM eur_reference")}
+        missing_refs = [code for code in batch if code not in existing_refs or force]
+        resolved, errors = enrichment.resolve_batch(missing_refs,key,request_json) if missing_refs else ({},[])
+        resolved_count += len(set(resolved) | (set(batch) & existing_refs))
         error_count += len(errors)
         for error in errors:
             LOG.warning("Résolution EUR: %s", error)
@@ -344,7 +347,7 @@ def enrich_local():
                 try:
                     logo = enrichment.commons_logo(code,request_json,name,fund)
                     if logo:
-                        raw,media,license,source,association = logo
+                        raw,media,license,source,association,author,license_url = logo
                         with closing(connect()) as db, db:
                             current = db.execute("SELECT logo FROM instrument WHERE isin=?",(code,)).fetchone()
                             if not (current and current[0]) and not db.execute("SELECT 1 FROM instrument_logo WHERE isin=?",(code,)).fetchone():
@@ -353,12 +356,14 @@ def enrich_local():
                                 db.execute("INSERT OR REPLACE INTO logo_provenance VALUES (?,?,?)",(code,license,source))
                                 db.execute("UPDATE instrument SET logo=? WHERE isin=?",("/logos/"+code,code))
                                 db.execute("INSERT OR REPLACE INTO logo_association VALUES (?,?)",(code,association))
+                                db.execute("INSERT OR REPLACE INTO logo_credit VALUES (?,?,?)",(code,author,license_url))
                                 logo_status = "Logo enregistré"
                                 logo_count += 1
                                 LOG.info("Commons: logo enregistré pour %s",code)
                 except Exception as exc:
                     logo_status = "Erreur temporaire : "+type(exc).__name__
-                    LOG.warning("Commons: %s",type(exc).__name__)
+                    LOG.warning("Commons %s: %s",code,type(exc).__name__)
+                LOG.info("Logo %s: %s",code,logo_status)
                 with closing(connect()) as db, db:
                     db.execute("INSERT OR REPLACE INTO logo_attempt VALUES (?,?,?)",(code,stamp(),logo_status))
                 if STOP.wait(3.1):

@@ -355,6 +355,7 @@ def write(db, session, form, owner, context):
         db.execute("INSERT OR REPLACE INTO instrument_logo VALUES (?,?,?)", (code,image,media))
         db.execute("DELETE FROM logo_provenance WHERE isin=?", (code,))
         db.execute("DELETE FROM logo_association WHERE isin=?", (code,))
+        db.execute("DELETE FROM logo_credit WHERE isin=?", (code,))
         db.execute("UPDATE instrument SET logo=? WHERE isin=?", ("/logos/"+code,code))
     elif action == "logo_remove":
         code = form.get("isin", "")
@@ -363,6 +364,7 @@ def write(db, session, form, owner, context):
         db.execute("DELETE FROM instrument_logo WHERE isin=?", (code,))
         db.execute("DELETE FROM logo_provenance WHERE isin=?", (code,))
         db.execute("DELETE FROM logo_association WHERE isin=?", (code,))
+        db.execute("DELETE FROM logo_credit WHERE isin=?", (code,))
         db.execute("UPDATE instrument SET logo='' WHERE isin=?", (code,))
     elif action == "cash_balance":
         book = int(form["book"])
@@ -587,6 +589,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
                 context["eur_refs"] = {r["isin"]:dict(r) for r in db.execute("SELECT * FROM eur_reference")}
                 context["logo_sources"] = {r["isin"]:dict(r) for r in db.execute("SELECT * FROM logo_provenance")}
+                context["logo_credits"] = {r["isin"]:dict(r) for r in db.execute("SELECT * FROM logo_credit")}
                 context["logo_associations"] = dict(db.execute("SELECT isin,label FROM logo_association"))
                 context["logo_attempts"] = dict(db.execute("SELECT isin,status FROM logo_attempt"))
                 context["registry_cached"] = set(cached)

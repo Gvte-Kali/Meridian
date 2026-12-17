@@ -84,3 +84,5 @@ Recette utilisateur Pi 3 : 10 ISIN identifiés, 0 erreur OpenFIGI générale ; R
 [ ] Résolution partielle : erreurs individuelles et HTTP 429, logos traités indépendamment, journal détaillé, compteurs GUI.
 
 Recette utilisateur 17/12/2026 : 10/10 ISIN et noms, 8/10 références EUR et tickers, 0/10 logos, 0 erreur de résolution. [ ] Places étendues, recherche émetteur ETF, provenance du logo, maintien des logos manuels et nouveaux compteurs.
+
+Recette utilisateur : deux synchronisations successives 10/10 références EUR, 0 erreur, 0 logo. [ ] Catalogue de marques Commons, licence/attribution, persistance, logs par ISIN et conservation des références EUR.

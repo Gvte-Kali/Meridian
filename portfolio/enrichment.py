@@ -133,27 +133,62 @@ def logo_filename(code, name, request_json, fund=False):
     return next(iter(files)), "Émetteur : "+issuer if issuer else "ISIN"
 
 
-def commons_logo(code, request_json, name="", fund=False):
-    if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]",code):
-        return None
-    selected = logo_filename(code,name,request_json,fund)
-    if not selected:
-        return None
-    filename, association = selected
+# Curated brand-to-file associations, independent of ticker and search rank.
+# File names are candidates only: Commons must return usable license metadata.
+BRAND_FILES = {
+    "asml": ("ASML logo.svg",),
+    "amazon": ("Amazon logo.svg", "Amazon_icon.svg"),
+    "netflix": ("Netflix 2015 logo.svg", "Netflix logo.svg"),
+    "visa": ("Visa Inc. logo.svg", "Visa logo.svg"),
+    "equinor": ("Equinor.svg", "Equinor logo.svg"),
+    "taiwan semiconductor": ("TSMC logo.svg",),
+    "ishares": ("IShares logo.svg", "iShares logo.svg"),
+    "amundi": ("Amundi logo.svg",),
+    "bnp paribas": ("BNP Paribas.svg", "BNP Paribas logo.svg"),
+    "vanguard": ("Vanguard logo.svg",),
+    "invesco": ("Invesco logo.svg",),
+}
+
+
+def brand_files(name, fund):
+    target = normalized(issuer_name(name)) if fund else normalized(name)
+    for brand, files in BRAND_FILES.items():
+        if target == brand or (not fund and target.startswith(brand+" ")):
+            return files, ("Émetteur : "+issuer_name(name) if fund else "Marque : "+brand)
+    return (), ""
+
+
+def plain(value):
+    from html import unescape
+    return unescape(re.sub(r"<[^>]*>", "", str(value))).strip()[:1000]
+
+
+def license_details(meta):
+    license = plain(meta.get("LicenseShortName",{}).get("value",""))
+    author = plain(meta.get("Attribution",{}).get("value","") or meta.get("Artist",{}).get("value",""))
+    url = meta.get("LicenseUrl",{}).get("value","")
+    if license in ("Public domain","CC0","CC0 1.0"):
+        return license,author,""
+    if re.fullmatch(r"CC BY(?:-SA)? [1-4]\\.[05]",license) and author:
+        parsed = urlparse(url)
+        if parsed.scheme == "https" and parsed.hostname == "creativecommons.org":
+            return license,author,url
+    return None
+
+
+def commons_file(filename, association, request_json):
     headers = {"User-Agent": AGENT}
     info = request_json("https://commons.wikimedia.org/w/api.php?"+urlencode({
-        "action":"query","format":"json","prop":"imageinfo","titles":"File:"+filename,
-        "iiprop":"url|mime|extmetadata","iiurlwidth":128}),headers=headers)
+        "action":"query","format":"json","redirects":1,"prop":"imageinfo","titles":"File:"+filename,
+        "iiprop":"url|mime|thumbmime|extmetadata","iiurlwidth":120}),headers=headers)
     pages = list(info.get("query",{}).get("pages",{}).values())
     if len(pages)!=1 or not pages[0].get("imageinfo"):
         return None
     image = pages[0]["imageinfo"][0]
-    meta = image.get("extmetadata",{})
-    license = meta.get("LicenseShortName",{}).get("value","")
-    # Attribution-required licenses are not used automatically until we
-    # have a complete attribution and redistribution workflow.
-    if license not in ("Public domain","CC0","CC0 1.0"):
+    details = license_details(image.get("extmetadata",{}))
+    if not details:
         return None
+    license,author,license_url = details
     url = image.get("thumburl") or image.get("url","")
     parsed = urlparse(url)
     if parsed.scheme!="https" or parsed.hostname!="upload.wikimedia.org":
@@ -164,6 +199,26 @@ def commons_logo(code, request_json, name="", fund=False):
             return None
         raw = response.read(512*1024+1)
     from .registry import logo_type
-    media = logo_type(raw)
+    try:
+        media = logo_type(raw)
+    except ValueError:
+        return None
     from urllib.parse import quote
-    return raw,media,license,"https://commons.wikimedia.org/wiki/File:"+quote(filename.replace(" ","_"),safe=""),association
+    title = pages[0].get("title","File:"+filename)
+    source = "https://commons.wikimedia.org/wiki/"+quote(title.replace(" ","_"),safe=":")
+    return raw,media,license,source,association,author,license_url
+
+
+def commons_logo(code, request_json, name="", fund=False):
+    if not re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]",code):
+        return None
+    # Known brand aliases avoid dependence on sparse Wikidata ISIN claims.
+    files, association = brand_files(name,fund)
+    for filename in files:
+        result = commons_file(filename,association,request_json)
+        if result:
+            return result
+    selected = logo_filename(code,name,request_json,fund)
+    if selected:
+        return commons_file(*selected,request_json)
+    return None
