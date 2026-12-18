@@ -26,8 +26,8 @@ Calculez le prix de vente nécessaire pour atteindre votre objectif de bénéfic
 <fieldset><legend>Position achetée</legend>
 <div class="free-sim-grid">
 <label>Type de compte<select name="envelope"><option>CTO</option><option>PEA</option></select></label>
-<label>Quantité achetée<input name="held" data-label="Quantité achetée" inputmode="decimal" required placeholder="0,5"></label>
-<label>Prix unitaire d’achat (€)<input name="buy" data-label="Prix d’achat" inputmode="decimal" required placeholder="100"></label>
+<label>Nombre de titres<input name="held" data-label="Nombre de titres" inputmode="decimal" required placeholder="0,5"></label>
+<label>Prix d’acquisition moyen (€)<input name="buy" data-label="Prix d’acquisition moyen" inputmode="decimal" required placeholder="100"></label>
 <label>Frais d’achat totaux (€)<input name="entry" data-label="Frais d’achat" inputmode="decimal" required value="0"></label>
 <label>Cours de référence (€)<input name="quote" data-label="Cours" inputmode="decimal" placeholder="Facultatif"></label>
 </div></fieldset>
