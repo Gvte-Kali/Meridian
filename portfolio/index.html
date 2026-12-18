@@ -115,8 +115,8 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <button name="action" value="simulate">Calculer</button></form></section>{% else %}<section><h3>Simulation libre — sans position enregistrée</h3>
 <form method="post">{{ token('simulate_free') }}<input type="hidden" name="envelope" value="{{ envelope }}">
 {% set v=form if form.get('action')=='simulate_free' else saved_sim|default({}) %}
-{{ field('Quantité achetée (titres)','hyp_units',v.get('hyp_units','')) }}
-{{ field('Prix unitaire d’achat (€)','hyp_price',v.get('hyp_price','')) }}
+{{ field('Nombre de titres','hyp_units',v.get('hyp_units','')) }}
+{{ field('Prix d’acquisition moyen (€)','hyp_price',v.get('hyp_price','')) }}
 {{ field('Frais d’achat totaux (€)','hyp_fee',v.get('hyp_fee','0')) }}
 {{ field('Cours de référence facultatif (€)','hyp_quote',v.get('hyp_quote',''),'text',false) }}
 {{ quantity_field(v) }}
