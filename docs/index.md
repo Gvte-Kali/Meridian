@@ -15,7 +15,9 @@ Meridian vous aide à suivre vos placements, à estimer un prix de vente et à v
 
 [Je veux me connecter ou installer Meridian](installation/){: .btn .mb-2 }
 
-Vous pouvez essayer le **Simulateur** dès votre première connexion, même sans importer de relevé.
+[Essayer le simulateur libre en ligne](simulateur/){: .btn .btn-primary .mb-2 }
+
+Aucun compte ni installation nécessaire pour la simulation libre.
 
 ## Besoin d’aide ?
 
