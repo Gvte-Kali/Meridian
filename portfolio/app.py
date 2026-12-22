@@ -376,6 +376,8 @@ def write(db, session, form, owner, context):
             "INSERT INTO book(owner,name,kind) VALUES (?,?,?)",
             (owner, name, form["kind"]),
         )
+    elif action == "instrument_add":
+        registry.add_instrument(db, form.get("isin", ""), name, form.get("ticker", ""))
     elif action == "instrument":
         code = form["isin"].strip().upper()
         ticker = form.get("ticker", "").strip().upper()
