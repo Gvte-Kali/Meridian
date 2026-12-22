@@ -9,11 +9,14 @@ Meridian permet de suivre ses finances et de calculer ses objectifs de revente, 
 ## Fonctionnalités
 
 - Suivi du compte courant, du CTO, du PEA et du Livret A.
-- Import des relevés CSV français de Trade Republic.
+- Import des relevés CSV français de Trade Republic (aperçu, dédoublonnage, validation).
+- Référentiel local : ajout manuel d'un ISIN même sans position détenue.
 - Simulateur de revente avec frais, fiscalité estimée et objectifs de bénéfice.
 - Projection d’épargne avec intérêts composés et inflation.
 - Actualisation facultative des cours, profils multiples et interface mobile.
 - Hébergement privé avec Docker et SQLite.
+
+Le [guide CSV, pytr et ISIN](docs/configuration/pytr-et-csv.md) explique les formats pris en charge et l'ajout d'instruments.
 
 ## Installation rapide
 
