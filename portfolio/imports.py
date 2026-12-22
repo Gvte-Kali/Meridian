@@ -49,7 +49,10 @@ def preview(db, owner, actor, form, context):
     file = form["file"]
     if not hasattr(file, "file"):
         raise ValueError("Choisissez un fichier CSV.")
-    raw = file.file.read()
+    # Bound upload memory before decoding or constructing the CSV preview.
+    raw = file.file.read(12 * 1024 * 1024 + 1)
+    if len(raw) > 12 * 1024 * 1024:
+        raise ValueError("Fichier CSV trop volumineux (12 Mio maximum).")
     audit = []
     current = rules(db, owner)
     if any(v not in trade.CASH_CLASSES and k not in trade.TYPES for k,v in current.items()):
