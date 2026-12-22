@@ -34,8 +34,26 @@ def put(db, key, value):
     db.execute("INSERT OR REPLACE INTO config VALUES (?,?)", (key, value))
 
 
+def add_instrument(db, isin, name, ticker=""):
+    """Register a user-provided ISIN, independent of any holding or paid API."""
+    code = isin.strip().upper()
+    label = " ".join(name.split())
+    symbol = ticker.strip().upper()
+    if not valid_isin(code):
+        raise ValueError("ISIN invalide (contrôle de la clé inclus).")
+    if not 1 <= len(label) <= 160 or any(ord(char) < 32 for char in label):
+        raise ValueError("Nom de l’instrument obligatoire (160 caractères maximum).")
+    if symbol and not re.fullmatch(r"[A-Z0-9. /_-]{1,24}", symbol):
+        raise ValueError("Ticker invalide (24 caractères maximum).")
+    if db.execute("SELECT 1 FROM instrument WHERE isin=?", (code,)).fetchone():
+        raise ValueError("Cet ISIN est déjà présent dans le référentiel.")
+    db.execute("INSERT INTO instrument(isin,name,ticker) VALUES (?,?,?)", (code, label, symbol))
+    return code
+
+
 def known_codes(db):
-    codes = {r[0] for r in db.execute("SELECT isin FROM holding")}
+    codes = {r[0] for r in db.execute("SELECT isin FROM instrument")}
+    codes.update(r[0] for r in db.execute("SELECT isin FROM holding"))
     for owner in db.execute("SELECT id FROM profile").fetchall():
         codes.update(e["isin"] for _, e in events(db, owner[0]) if e.get("isin"))
     return sorted(c for c in codes if valid_isin(c))
