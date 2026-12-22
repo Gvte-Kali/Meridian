@@ -149,6 +149,13 @@ class CSVTests(unittest.TestCase):
         self.assertEqual(len(imports.benefits(self.db,1)),3)
         self.assertIn('import_issues',self.preview(buy(description='Saveback')))
 
+    def test_oversized_csv_rejected_before_storing_batch(self):
+        file = SimpleNamespace(filename='large.csv', file=io.BytesIO(b'x' * (12 * 1024 * 1024 + 1)))
+        with self.assertRaisesRegex(ValueError, "12 Mio"):
+            with self.db:
+                imports.preview(self.db, 1, 1, dict(file=file), {})
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM batch").fetchone()[0], 0)
+
     def test_no_partial_import(self):
         c=self.preview(line(),line(2,currency='USD'),buy(3,type='UNKNOWN'),line(4,amount='NaN'),
                        line(5,type='X',shares='2'),line(6,transaction_id='bad'))
