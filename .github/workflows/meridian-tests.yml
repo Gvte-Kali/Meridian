@@ -1,0 +1,24 @@
+name: Meridian - tests CSV et ISIN
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  csv-isin:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Recuperer le depot
+        uses: actions/checkout@v4
+      - name: Configurer Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installer les dependances
+        run: python -m pip install -r requirements.txt
+      - name: Verifier les imports et le registre ISIN
+        run: python -m unittest portfolio.test_registry_manual tests.test_csv_pipeline -v
