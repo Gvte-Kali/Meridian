@@ -759,7 +759,8 @@ async def index(request: Request, page: str = "patrimoine"):
                         context["error"] = str(exc)
             if page == "patrimoine" and context["tab"] == "courant":
                 context["benefits"] = imports.benefits(db, owner)
-            rows = list(positions(db, owner).values())
+            broker_entries = events(db,owner)
+            rows = list(positions(db, owner, entries=broker_entries).values())
             if page=="patrimoine" and context["tab"]=="projection":
                 from . import goals
                 context["goals"] = goals.view(db,owner,rows,datetime.now(UTC).date())
@@ -823,7 +824,7 @@ async def index(request: Request, page: str = "patrimoine"):
             from decimal import Decimal
             assigned=dict(db.execute("SELECT uid,book FROM savings_transfer WHERE owner=?",(owner,)))
             hints=dict(db.execute("SELECT h.uid,h.hint FROM transfer_hint h JOIN batch b ON b.id=h.batch WHERE b.owner=? AND b.state='validé'",(owner,)))
-            transfers=[dict(e, hint=hints.get(e["transaction_id"],""), assigned=assigned.get(e["transaction_id"])) for _,e in events(db,owner) if e["classification"]=="transfer" and e["account_type"]=="DEFAULT"]
+            transfers=[dict(e, hint=hints.get(e["transaction_id"],""), assigned=assigned.get(e["transaction_id"])) for _,e in broker_entries if e["classification"]=="transfer" and e["account_type"]=="DEFAULT"]
             context["savings_candidates"]=transfers[::-1]
             groups = []
             for book in books:
@@ -907,13 +908,13 @@ async def index(request: Request, page: str = "patrimoine"):
                 ).fetchall(),
                 batches=[dict(b, count=len(json.loads(b["events"]))) for b in db.execute(
                     "SELECT * FROM batch WHERE owner=? AND state!='aperçu' ORDER BY id DESC", (owner,)
-                )],
+                )] if page=="activite" else [],
                 movements=db.execute(
                     """SELECT m.*,h.isin,h.book FROM movement m JOIN holding h ON h.id=m.holding
                                        JOIN book b ON b.id=h.book WHERE b.owner=? ORDER BY m.id DESC""",
                     (owner,),
-                ).fetchall(),
-                entries=events(db, owner)[::-1],
+                ).fetchall() if selected_group or context["tab"]=="courant" else [],
+                entries=broker_entries[::-1],
                 book_names=book_names,
             )
             if selected_group and not selected_group["cash"]:

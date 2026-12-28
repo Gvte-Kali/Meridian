@@ -57,10 +57,11 @@ def xirr(flows):
     if sum((a[1] > 0) != (b[1] > 0) for a, b in zip(points, points[1:])) != 1:
         return None
     start = points[0][0]
-    terms = [(D((d - start).days) / 365, v) for d, v in points]
+    terms = [((d - start).days, v) for d, v in points]
 
     def npv(base):
-        return sum(v / base**years for years, v in terms)
+        daily = base ** (D(1) / 365)
+        return sum(v / daily**days for days, v in terms)
 
     lo, hi = D("0.000001"), D("1001")
     if npv(lo) < 0 or npv(hi) > 0:

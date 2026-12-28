@@ -51,11 +51,12 @@ def events(db, owner, incoming=None):
     return sorted(mapped.values(), key=lambda pair: pair[1]["datetime"])
 
 
-def positions(db, owner):
+def positions(db, owner, *, entries=None):
     books = {
         b["id"]: b for b in db.execute("SELECT * FROM book WHERE owner=?", (owner,))
     }
-    entries = events(db, owner)
+    if entries is None:
+        entries = events(db, owner)
     rows = {}
     totals = defaultdict(lambda: [D(0), D(0), D(0)])
     for movement in db.execute(
