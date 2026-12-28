@@ -7,8 +7,6 @@ from . import bank_csv
 
 
 def migrate(db):
-    from . import merchant_rules
-    merchant_rules.migrate(db)
     db.execute(
         """CREATE TABLE IF NOT EXISTS bank_batch(
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account,
@@ -30,6 +28,9 @@ def migrate(db):
         db.execute("ALTER TABLE bank_entry ADD COLUMN expense_category INTEGER REFERENCES expense_category(id)")
     if "label" not in {r[1] for r in db.execute("PRAGMA table_info(bank_entry)")}:
         db.execute("ALTER TABLE bank_entry ADD COLUMN label TEXT NOT NULL DEFAULT ''")
+    from . import merchant_rules
+    merchant_rules.migrate(db)
+    db.execute("CREATE INDEX IF NOT EXISTS bank_match ON bank_entry(amount,booked,batch)")
     db.execute("CREATE INDEX IF NOT EXISTS bank_scope ON bank_batch(account,state)")
 
 

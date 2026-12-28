@@ -1,3 +1,4 @@
+{% from "duration.html" import duration %}
 <section><h2>Plans d’épargne · {{ active.name }}</h2>
 <p>Prévisions en euros, sans passage d’ordre. Deux fois par mois signifie les 1er et 15. Saveback et Round-up utilisent votre estimation.</p>
 {% macro plan(action,id='') %}{{ token(action) }}
@@ -10,17 +11,19 @@
 <label>Portefeuille<select required name="book">{% for b in books if b.kind in ['PEA','CTO'] %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
 <label>Nature<select name="kind">{% for k in saving.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
 <label>Fréquence<select name="frequency">{% for k in saving.frequencies %}<option>{{ k }}</option>{% endfor %}</select></label>
-{{ terms() }}{{ field('Début','starts',saving.today,'date') }}{{ field('Fin','ends','','date',false) }}
+{{ terms() }}{{ field('Début','starts',saving.today,'date') }}{{ duration() }}
 <button>Créer le plan</button></form></details>
 {% else %}<a href="/parametres?tab=registry">Ajouter un instrument pour créer un plan</a>{% endif %}
 {% for p in saving.plans %}
 <details><summary>{{ p.name }} · {{ p.isin }} · {{ p.kind }} · {{ p.frequency }} · {{ p.current.amount }} € · {{ 'Actif' if p.current.enabled else 'Suspendu' }}</summary>
-<p>Du {{ p.starts }} au {{ p.ends or 'terme non fixé' }} · prochaine échéance {{ (p.next_due or '—')|fr_date }}</p>
-<p>Reste prévu ce mois {{ p.month }} € · du {{ saving.today }} au {{ saving.until }} inclus {{ p.year }} €</p>
+<p>Du {{ (p.starts)|fr_date }} au {{ (p.ends or 'terme non fixé')|fr_date }} · prochaine échéance {{ (p.next_due or '—')|fr_date }}</p>
+{% if p.migration and p.migration.extra_dates %}<p role="status">Ancienne fin {{ p.migration.previous|fr_date }} · échéances supplémentaires à vérifier lors de la migration {{ p.migration.extra_dates }}</p>{% endif %}
+<form method="post">{{ plan('saving_duration',p.id) }}{{ duration(p) }}<button>Modifier la durée</button></form>
+<p>Reste prévu ce mois {{ p.month }} € · du {{ (saving.today)|fr_date }} au {{ (saving.until)|fr_date }} inclus {{ p.year }} €</p>
 <form method="post">{{ plan('saving_change',p.id) }}{{ terms(p.current) }}<button>Actualiser</button></form>
 <h3>Achats importés</h3>
 {% for d,e in p.fills %}<form method="post">{{ plan('saving_unlink',p.id) }}<input type="hidden" name="due" value="{{ d }}">
-{{ d }} · {% if e %}{{ (e.date)|fr_date }} · {{ e.shares }} titres · {{ e.amount }} €{% else %}Import indisponible{% endif %}<button>Dissocier</button></form>{% endfor %}
+{{ d|fr_date }} · {% if e %}{{ (e.date)|fr_date }} · {{ e.shares }} titres · {{ e.amount }} €{% else %}Import indisponible{% endif %}<button>Dissocier</button></form>{% endfor %}
 {% for o in p.options %}<form method="post">{{ plan('saving_link',p.id) }}
 <input type="hidden" name="due" value="{{ o.due }}"><input type="hidden" name="uid" value="{{ o.uid }}">
 Échéance {{ (o.due)|fr_date }} · achat {{ (o.order.date)|fr_date }} · {{ o.order.amount }} €<button>Rapprocher</button></form>{% endfor %}

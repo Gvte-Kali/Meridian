@@ -173,29 +173,40 @@ def page(db,owner,index,classified=False,filters=None):
     filters=filters or {}
     index=int(index) if index.isascii() and index.isdigit() and len(index)<=6 else 0
     tracked=filters.get("history")!="1"
-    rows=[dict(r,source="bank") for r in entries(db,owner,tracked=tracked)]
-    rows.extend(dict(r,source="declared") for r in db.execute("""SELECT d.id,d.label,d.booked,'-'||d.amount amount,
-        'Dépense variable' category,x.category expense_category,NULL batch,a.id account,a.name,a.currency
+    db.create_function("fold",1,str.casefold,deterministic=True)
+    def compare_amount(a,b):
+        x,y=Decimal(a),Decimal(b)
+        return (x>y)-(x<y)
+    db.create_collation("money_order",compare_amount)
+    sql = "WITH journal AS (SELECT bank.*, 'bank' source FROM ("+QUERY+(TRACKING if tracked else "")+""") bank
+        UNION ALL SELECT d.id,d.label,d.booked,'-'||d.amount,
+        'Dépense variable',x.category,NULL,a.id,a.name,a.currency,'declared'
         FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
         JOIN manual_account a ON a.id=x.account WHERE x.owner=? AND a.owner=? AND d.entry IS NULL
-        AND (?=0 OR a.tracking_start='' OR d.booked>=a.tracking_start)""",(owner,owner,int(tracked))))
-    state=filters.get("state","all")
+        AND (?=0 OR a.tracking_start='' OR d.booked>=a.tracking_start))
+        SELECT * FROM journal WHERE 1"""
+    args=[owner,owner,owner,int(tracked)]
+    sql+=dict(pending=" AND category='À classer'",classified=" AND category!='À classer' AND source='bank'",
+              declared=" AND source='declared'").get(filters.get("state"),"")
+    for key,col in (("account","account"),("nature","category"),("expense","expense_category"),("source","source")):
+        if filters.get(key):
+            sql+=f" AND {col}=?"
+            args.append(filters[key])
+    for key,op in (("from",">="),("to","<=")):
+        if filters.get(key):
+            sql+=f" AND booked{op}?"
+            args.append(day(filters[key]))
     q=filters.get("q","").strip().casefold()[:150]
-    lower=day(filters["from"]) if filters.get("from") else ""
-    upper=day(filters["to"]) if filters.get("to") else "9999-12-31"
-    def matches(r):
-        if state=="pending" and r["category"]!="À classer": return False
-        if state=="classified" and (r["category"]=="À classer" or r["source"]=="declared"): return False
-        if state=="declared" and r["source"]!="declared": return False
-        for key,col in (("account","account"),("nature","category"),("expense","expense_category"),("source","source")):
-            if filters.get(key) and str(r[col])!=filters[key]: return False
-        return lower<=r["booked"]<=upper and (not q or q in " ".join(str(r[k]) for k in ("label","name","amount","booked")).casefold())
-    rows=[r for r in rows if matches(r)]
-    key={"date":"booked","label":"label","account":"name","amount":"amount","nature":"category"}.get(filters.get("sort"),"booked")
-    rows.sort(key=lambda r:(Decimal(r[key]) if key=="amount" else str(r[key]).casefold(),r["source"],r["id"]),reverse=filters.get("dir")!="asc")
-    total=len(rows)
+    if q:
+        sql+=" AND instr(fold(label||' '||name||' '||amount||' '||booked),?)>0"
+        args.append(q)
+    key={"label":"fold(label)","account":"fold(name)","amount":"amount COLLATE money_order",
+         "nature":"fold(category)"}.get(filters.get("sort"),"booked")
+    direction=" ASC" if filters.get("dir")=="asc" else " DESC"
+    order=", ".join(k+direction for k in (key,"source","id"))
+    total=db.execute("SELECT count(*) FROM ("+sql+")",args).fetchone()[0]
     items=[]
-    for r in rows[index*50:(index+1)*50]:
+    for r in db.execute(sql+" ORDER BY "+order+" LIMIT 50 OFFSET ?",(*args,index*50)):
         if r["source"]=="declared":
             items.append(dict(r,bulk=False,linked=False,declared=True,choices=[]))
             continue

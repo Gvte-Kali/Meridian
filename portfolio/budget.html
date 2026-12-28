@@ -15,6 +15,7 @@
 <button type="submit" data-budget-submit>Afficher</button></form>{% endif %}
 {% if budget_view=='monthly' %}
 {% include 'schedule.html' %}
+{% for g in budget.groups %}<p>{{ g.currency }} · {{ g.before.start|fr_date }} — {{ g.before.end|fr_date }} · {{ g.before.count }} opération(s) au cycle précédent</p>{% if g.now.missing %}<p role="alert">Résultats partiels · {{ g.now.missing }} opération(s) à vérifier ce cycle.</p>{% endif %}{% endfor %}
 {% else %}
 <div class="current-budget">
 <div class="accounts-heading"><div><h2>Jusqu’au prochain salaire</h2><small>{{ calendar.cycle_start|fr_date }} — {{ calendar.cycle_end|fr_date }}</small></div><a href="?tab=budget&amp;view=monthly">Budget prévisionnel →</a></div>

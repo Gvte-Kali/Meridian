@@ -3,7 +3,7 @@
 from datetime import date, timedelta
 import calendar
 from decimal import Decimal
-from . import ledger, imports, schedule
+from . import ledger, imports, schedule, terms
 from .bank_csv import money
 
 FREQUENCIES = ("Hebdomadaire", "Deux fois par mois", "Mensuel", "Trimestriel")
@@ -24,6 +24,10 @@ def migrate(db):
     db.execute("""CREATE TABLE IF NOT EXISTS plan_fill(
         plan INTEGER NOT NULL REFERENCES saving_plan, due TEXT NOT NULL,
         uid TEXT NOT NULL, PRIMARY KEY(plan,due), UNIQUE(plan,uid))""")
+
+    def additional(row, old, end):
+        return list(dates(dict(row,ends=end.isoformat()),old+timedelta(days=1),end))
+    terms.migrate(db,"saving_plan",additional)
 
 
 def dates(plan, first, last):
@@ -82,7 +86,7 @@ def save(db, owner, form):
     action = form["action"]
     if action == "saving_create":
         start = date.fromisoformat(form["starts"])
-        end = date.fromisoformat(form["ends"]) if form.get("ends") else None
+        end = terms.parse(form)
         if (
             form["frequency"] not in FREQUENCIES
             or form["kind"] not in KINDS
@@ -118,6 +122,14 @@ def save(db, owner, form):
         if not plan:
             raise ValueError("Plan inconnu.")
         ident = plan["id"]
+        if action == "saving_duration":
+            end = terms.parse(form)
+            terms.validate(plan,end,form)
+            if end and db.execute("SELECT 1 FROM plan_fill WHERE plan=? AND due>?",
+                                  (ident,end.isoformat())).fetchone():
+                raise ValueError("Un achat ultérieur est déjà rapproché.")
+            db.execute("UPDATE saving_plan SET ends=? WHERE id=?",(end.isoformat() if end else None,ident))
+            return
         if action == "saving_unlink":
             db.execute(
                 "DELETE FROM plan_fill WHERE plan=? AND due=?", (ident, form["due"])
@@ -205,6 +217,7 @@ def view(db, owner, today):
         plans.append(
             dict(
                 p,
+                migration=db.execute("SELECT * FROM saving_plan_end_migration WHERE item=?",(p["id"],)).fetchone(),
                 history=history,
                 current=current,
                 next_due=next_due,

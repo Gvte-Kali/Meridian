@@ -248,7 +248,7 @@ def write(db, session, form, owner, context):
         from . import performance
         return performance.save(db,owner,form)
 
-    if action in ("saving_create","saving_change","saving_link","saving_unlink"):
+    if action in ("saving_create","saving_duration","saving_change","saving_link","saving_unlink"):
         from . import plans
         return plans.save(db,owner,form)
 
@@ -264,7 +264,7 @@ def write(db, session, form, owner, context):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,datetime.now(UTC))
 
-    if action in ("plan_new","plan_version","plan_pay","plan_confirm","plan_unpay","plan_delete","cycle_save"):
+    if action in ("plan_new","plan_duration","plan_version","plan_pay","plan_confirm","plan_unpay","plan_delete","cycle_save"):
         from . import schedule
         return schedule.handle(db,owner,form)
 
@@ -752,7 +752,7 @@ async def index(request: Request, page: str = "patrimoine"):
                         persistence.remember(db, session["uid"], owner, form)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if action == "confirm":
+                if action in ("confirm","bank_confirm"):
                     try:
                         persistence.snapshot(db)
                     except (OSError, sqlite3.Error):
@@ -827,7 +827,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     context["calendar"] = schedule.calendar_view(db,owner,schedule.cycle_month(today,schedule.cycle_settings(db,owner)),use_cycle=True)
                 if view == "expenses":
                     from . import envelopes, accounts, journal
-                    period = request.query_params.get("month") or schedule.cycle_month(datetime.now(UTC).date(),schedule.cycle_settings(db,owner))
+                    period = context["budget"]["month"]
                     context["envelopes"] = envelopes.view(db,owner,budget.period(period))
                     context["expense_comparison"] = envelopes.comparison(db,owner,budget.period(period))
                     context["declared_expenses"] = envelopes.declarations(db,owner,budget.period(period))
@@ -841,7 +841,11 @@ async def index(request: Request, page: str = "patrimoine"):
                 if context["tab"] == "courant":
                     context["bank_history"] = banking.history(db,owner)
                 else:
-                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"),request.query_params.get("classified")=="1",dict(request.query_params))
+                    try:
+                        context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"),filters=dict(request.query_params))
+                    except ValueError:
+                        context["error"] = "Filtre de journal invalide."
+                        context["journal"] = journal.page(db,owner,"0")
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")

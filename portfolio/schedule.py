@@ -3,7 +3,7 @@
 import calendar
 from datetime import date, timedelta
 from decimal import Decimal
-from . import journal, budget
+from . import journal, budget, terms
 from .bank_csv import money
 
 KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salaire", "Contribution")
@@ -38,9 +38,53 @@ def migrate(db):
     db.execute("""CREATE TABLE IF NOT EXISTS confirmed_occurrence(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, PRIMARY KEY(item,period))""")
     db.execute("""CREATE TABLE IF NOT EXISTS partial_payment(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry)""")
 
+    def additional(row, old, end):
+        month = old.isoformat()[:7]
+        rule = rule_at(db,row["id"],month)
+        if rule and rule["enabled"]:
+            when = due(month,rule["due"])
+            if old < when and when.isoformat() >= row["starts"]:
+                return [when.isoformat()]
+        return []
+    terms.migrate(db,"recurring",additional)
+
+
+def rule_at(db,item,month):
+    return db.execute("""SELECT due,enabled FROM recurrence_override WHERE item=? AND period=?""",
+                      (item,month)).fetchone() or db.execute(
+        "SELECT due,enabled FROM recurrence_version WHERE item=? AND period<=? ORDER BY period DESC LIMIT 1",
+        (item,month)).fetchone()
+
+
+def duration(db,owner,form):
+    row = db.execute("SELECT * FROM recurring WHERE owner=? AND id=?",(owner,form["item"])).fetchone()
+    if not row:
+        raise ValueError("Échéance inconnue.")
+    end = terms.parse(form)
+    terms.validate(row,end,form)
+    if end:
+        month = end.isoformat()[:7]
+        rule = rule_at(db,row["id"],month)
+        if not rule or due(month,rule["due"]).isoformat() < row["starts"]:
+            raise ValueError("Aucun prélèvement sur cette période.")
+        if db.execute("""SELECT 1 FROM paid WHERE item=:item AND period>:month
+                UNION ALL SELECT 1 FROM partial_payment WHERE item=:item AND period>:month
+                UNION ALL SELECT 1 FROM confirmed_occurrence WHERE item=:item AND period>:month""",
+                dict(item=row["id"],month=month)).fetchone():
+            raise ValueError("Une échéance ultérieure est déjà confirmée ou rapprochée.")
+    db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?",
+               (end.isoformat() if end else None,row["id"],owner))
+
+
+def timing(db,item):
+    return [dict(r) for r in db.execute("""SELECT period,due,enabled,0 once_only FROM recurrence_version WHERE item=?
+          UNION ALL SELECT period,due,enabled,1 FROM recurrence_override WHERE item=?
+          ORDER BY period DESC,once_only DESC""",(item,item))]
+
+
 
 def payments(db, item, period):
-    return db.execute("""SELECT e.id,e.booked,e.amount FROM bank_entry e
+    return db.execute("""SELECT e.id,e.booked,e.amount,e.category FROM bank_entry e
         JOIN bank_batch b ON b.id=e.batch WHERE b.state='active' AND e.id IN
         (SELECT entry FROM paid WHERE item=? AND period=? UNION
          SELECT entry FROM partial_payment WHERE item=? AND period=?) ORDER BY e.booked,e.id""",
@@ -109,7 +153,10 @@ def occurrences(db, owner, month):
         LEFT JOIN recurrence_override o ON o.item=r.id AND o.period=?
         LEFT JOIN paid p ON p.item=r.id AND p.period=?
         LEFT JOIN bank_entry e ON e.id=p.entry
-        WHERE r.owner=? AND v.period=(SELECT max(period) FROM recurrence_version
+        WHERE r.owner=? AND a.owner=r.owner AND a.archived=0
+        AND (r.destination IS NULL OR EXISTS (SELECT 1 FROM manual_account d
+          WHERE d.id=r.destination AND d.owner=r.owner AND d.archived=0 AND d.currency=a.currency))
+        AND v.period=(SELECT max(period) FROM recurrence_version
         WHERE item=r.id AND period<=?) AND (r.ends IS NULL OR r.ends>=?)""",
         (month, month, owner, month, month + "-01"),
     ).fetchall()
@@ -119,6 +166,8 @@ def handle(db, owner, form):
     if str(owner) != form["scope_profile"]:
         raise ValueError("Profil modifié.")
     action = form["action"]
+    if action == "plan_duration":
+        return duration(db,owner,form)
     month = budget.period(form["period"])
     if action == "cycle_save":
         mode = form.get("mode")
@@ -147,7 +196,7 @@ def handle(db, owner, form):
     if action == "plan_new":
         try:
             start = date.fromisoformat(form["starts"])
-            end = date.fromisoformat(form["ends"]) if form.get("ends") else None
+            end = terms.parse(form)
         except ValueError:
             raise ValueError("Dates invalides.") from None
         month = start.isoformat()[:7]
@@ -210,22 +259,18 @@ def handle(db, owner, form):
         when = due(month, row["due"]).isoformat()
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             raise ValueError("Échéance hors période.")
+        if action == "plan_delete" and when <= date.today().isoformat():
+            raise ValueError("Impossible de supprimer une échéance passée.")
+        if action == "plan_delete" or (action == "plan_version" and form.get("edit_scope") != "once"):
+            if db.execute("""SELECT 1 FROM paid WHERE item=? AND period>=?
+                    UNION ALL SELECT 1 FROM partial_payment WHERE item=? AND period>=?
+                    UNION ALL SELECT 1 FROM confirmed_occurrence WHERE item=? AND period>=?""",
+                    (item,month,item,month,item,month)).fetchone():
+                raise ValueError("Dissociez les paiements concernés avant modification.")
         if action == "plan_delete":
-            if db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=?",(item,)).fetchone():
-                raise ValueError("Annulez les confirmations avant suppression.")
-            if db.execute("SELECT 1 FROM partial_payment WHERE item=?", (item,)).fetchone():
-                raise ValueError("Dissociez les paiements partiels avant suppression.")
-            if db.execute("SELECT 1 FROM paid WHERE item=?", (item,)).fetchone():
-                if db.execute("SELECT 1 FROM paid WHERE item=? AND period>=?", (item,month)).fetchone():
-                    raise ValueError("Dissociez les paiements de ce mois et des mois suivants avant de supprimer.")
-                end = date.fromisoformat(month+"-01") - timedelta(days=1)
-                db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
-            else:
-                db.execute("DELETE FROM recurrence_override WHERE item=?", (item,))
-                db.execute("DELETE FROM reminder WHERE item=?", (item,))
-                db.execute("DELETE FROM reminder_rule WHERE item=?", (item,))
-                db.execute("DELETE FROM recurrence_version WHERE item=?", (item,))
-                db.execute("DELETE FROM recurring WHERE id=? AND owner=?", (item,owner))
+            # Keep all previous versions, exceptions and reconciliations.
+            end = date.fromisoformat(month+"-01") - timedelta(days=1)
+            db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
             return
         if action == "plan_confirm":
             if not row["enabled"] or when > date.today().isoformat() or payments(db,item,month) or row["variable"]:
@@ -244,13 +289,10 @@ def handle(db, owner, form):
                 str(e["id"]) == form["entry"] for e in choices(db, owner, row, month)
             ):
                 raise ValueError("Paiement indisponible.")
+            db.execute("DELETE FROM confirmed_occurrence WHERE item=? AND period=?",(item,month))
             table = "partial_payment" if row["variable"] and row["kind"]=="Dépense" else "paid"
             db.execute(f"INSERT INTO {table} VALUES(?,?,?)", (item, month, form["entry"]))
             return
-        if action == "plan_version" and form.get("edit_scope") != "once" and db.execute(
-            "SELECT 1 FROM paid WHERE item=? AND period>=? UNION SELECT 1 FROM partial_payment WHERE item=? AND period>=? UNION SELECT 1 FROM confirmed_occurrence WHERE item=? AND period>=?", (item, month,item,month,item,month)
-        ).fetchone():
-            raise ValueError("Dissociez les paiements futurs avant modification.")
         if month < date.today().isoformat()[:7] or payments(db,item,month) or db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(item,month)).fetchone():
             raise ValueError("Mois passé ou déjà rapproché.")
     amount = money(form["amount"])
@@ -263,6 +305,8 @@ def handle(db, owner, form):
         or not 1 <= int(day) <= 31
     ):
         raise ValueError("Montant positif et jour de 1 à 31 requis.")
+    if action=="plan_new" and end and due(end.isoformat()[:7],int(day)) < start:
+        raise ValueError("Aucun prélèvement sur cette période.")
     once = action == "plan_version" and form.get("edit_scope") == "once"
     table = "recurrence_override" if once else "recurrence_version"
     if action == "plan_version" and not once:
@@ -276,6 +320,8 @@ def handle(db, owner, form):
 
 
 def choices(db, owner, row, month):
+    if row["entry"] is not None:
+        return []
     settings = cycle_settings(db,owner)
     start,end = cycle_bounds(cycle_month(due(month,row["due"]),settings),settings)
     return [
@@ -284,17 +330,30 @@ def choices(db, owner, row, month):
             db,
             owner,
             """ AND a.id=? AND e.booked >= ? AND e.booked < ?
+            AND NOT EXISTS(SELECT 1 FROM declared_expense WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id) ORDER BY e.booked""",
             (row["account"], start.isoformat(), end.isoformat()),
         )
         if (Decimal(e["amount"]) > 0) == (row["kind"] in ("Salaire","Contribution"))
+        and (not e["category"].startswith("Interne #") or (
+            row["kind"]=="Virement interne" and journal.entries(
+                db, owner, " AND e.id=? AND a.id=? AND e.category=?",
+                (e["category"].split("#")[1], row["destination"], f"Interne #{e['id']}"))))
         and (row["kind"] != "Plan d’épargne" or e["category"] in ("Plan", "Achat de titres", "À classer"))
         and (
             row["kind"] in ("Virement interne", "Épargne", "Plan d’épargne")
             or not e["category"].startswith(("Interne #", "Virement"))
         )
     ]
+
+
+def settlement(row, linked):
+    variable = row["variable"] and row["kind"] == "Dépense"
+    actual = sum((abs(Decimal(e["amount"])) for e in linked), Decimal(0))
+    amount = Decimal(row["amount"])
+    remaining = max(Decimal(0), amount-actual) if variable else Decimal(0) if linked else amount
+    return variable, actual, remaining
 
 
 def calendar_view(db, owner, month, use_cycle=False):
@@ -313,16 +372,17 @@ def calendar_view(db, owner, month, use_cycle=False):
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             continue
         linked = payments(db,row["id"],period)
-        variable = row["variable"] and row["kind"]=="Dépense"
-        actual = sum((abs(Decimal(e["amount"])) for e in linked),Decimal(0))
+        variable, actual, remaining = settlement(row, linked)
         confirmed = bool(db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(row["id"],period)).fetchone())
-        paid = confirmed or bool(linked) and (not variable or actual >= Decimal(row["amount"]))
-        remaining = max(Decimal(0),Decimal(row["amount"])-actual) if variable else Decimal(0) if paid else Decimal(row["amount"])
+        if confirmed:
+            remaining = Decimal(0)
+        paid = confirmed or bool(linked) and not remaining
         lines.append(
             dict(
                 row,
                 when=when,
-                destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, confirmed=confirmed, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
+                timing=timing(db,row["id"]),
+                overrun=max(Decimal(0),actual-Decimal(row["amount"])), destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, confirmed=confirmed, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
                 options=(
                     choices(db, owner, row, period)
                     if row["enabled"] and not confirmed and (not paid or variable)
@@ -385,6 +445,8 @@ def calendar_view(db, owner, month, use_cycle=False):
         cycle=settings, cycle_start=start.isoformat(), cycle_end=(end-timedelta(days=1)).isoformat(),
         totals=totals,
         treasury=treasury(db,owner,lines,start.isoformat(),end.isoformat()) if use_cycle else [],
+        migrated=db.execute("""SELECT r.name,m.* FROM recurring_end_migration m JOIN recurring r ON r.id=m.item
+            WHERE r.owner=? AND m.extra_dates!=''""",(owner,)).fetchall(),
         kinds=KINDS,
         accounts=db.execute(
             """SELECT id,name,currency FROM manual_account
@@ -410,19 +472,33 @@ def treasury(db, owner, lines, start, end, today=None):
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
             balance=a["estimated_balance"],bank_balance=a["balance"],pending_expenses=a["pending_expenses"],envelope_provision=provisions.get(a["id"],Decimal(0)),reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
-            fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
+            saving=Decimal(0),plans=Decimal(0),fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
     for r in lines:
-        if not r["enabled"] or not r["remaining"] or r["account"] not in result:
+        if not r["enabled"] or r["account"] not in result:
             continue
         a=result[r["account"]]
         amount=r["remaining"]
         when=max(today,r["when"])
+        if not amount:
+            # Only a confirmed journal pair proves receipt on the destination.
+            if r["kind"] == "Virement interne" and r["destination"] in result and r["linked"]:
+                debit = r["linked"][0]
+                if not debit["category"].startswith("Interne #"):
+                    target = result[r["destination"]]
+                    transit = abs(Decimal(debit["amount"]))
+                    target["events"].append(dict(when=when,name=r["name"]+" · en transit",
+                                                 kind=r["kind"],amount=transit,overdue=r["when"]<today))
+                    target["income"] += transit
+                    target["incoming_transfers"] += transit
+            continue
         incoming=r["kind"] in ("Salaire","Contribution")
         a["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount if incoming else -amount,overdue=r["when"]<today))
         key="income" if incoming else "transfers" if r["kind"]=="Virement interne" else "investments" if r["kind"] in ("Épargne","Plan d’épargne") else "variable" if r["variable"] else "fixed"
         a[key]+=amount
         if r["kind"]=="Contribution":
             a["contributions"]+=amount
+        if key=="investments":
+            a["plans" if r["kind"]=="Plan d’épargne" else "saving"] += amount
         if r["kind"]=="Virement interne" and r["destination"] in result:
             target=result[r["destination"]]
             if target["currency"]==a["currency"]:

@@ -14,6 +14,9 @@ def migrate(db):
         id INTEGER PRIMARY KEY, envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
         booked TEXT NOT NULL, amount TEXT NOT NULL, label TEXT NOT NULL,
         entry INTEGER UNIQUE REFERENCES bank_entry(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    if "after_mark" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}:
+        db.execute("ALTER TABLE declared_expense ADD COLUMN after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL")
+    db.execute("CREATE INDEX IF NOT EXISTS expense_date ON declared_expense(envelope,booked)")
     for table in ("envelope_version","envelope_override"):
         db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
             envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
@@ -90,10 +93,18 @@ def declare(db,owner,form):
         raise ValueError("Enveloppe indisponible à cette date.")
     if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND archived=0",(env["category"],)).fetchone():
         raise ValueError("Catégorie archivée.")
+    mark=None
+    if form.get("after_mark")=="yes":
+        latest=db.execute("SELECT id,valued FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",
+                          (env["account"],)).fetchone()
+        if latest["valued"]!=booked.isoformat():
+            raise ValueError("Cette option nécessite la date du dernier solde.")
+        mark=latest["id"]
+    values=(env["id"],booked.isoformat(),str(amount),label,mark)
     if ident:
-        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=? WHERE id=?",(env["id"],booked.isoformat(),str(amount),label,ident))
+        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=?,after_mark=? WHERE id=?",(*values,ident))
     else:
-        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label) VALUES(?,?,?,?)",(env["id"],booked.isoformat(),str(amount),label))
+        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label,after_mark) VALUES(?,?,?,?,?)",values)
 
 def view(db,owner,period):
     settings=schedule.cycle_settings(db,owner)

@@ -316,3 +316,50 @@ for(const form of document.querySelectorAll('[data-quick-expense]')){
   }
   account.addEventListener('change',filter);form.addEventListener('input',update);filter();
 }
+
+// Civil dates only. The server independently validates and saves the term.
+for (const box of document.querySelectorAll('[data-duration]')) {
+  const form = box.closest('form');
+  const {end_month: month, unlimited} = form.elements;
+  const rules = JSON.parse(box.dataset.timing);
+  const output = box.querySelector('output');
+  const iso = date => date.toISOString().slice(0, 10);
+  const preview = () => {
+    const start = box.dataset.start || form.elements.starts.value;
+    month.required = !unlimited.checked;
+    if (unlimited.checked) month.value = "";
+    month.min = start.slice(0, 7) || '0001-01';
+    if (unlimited.checked) return 'Sans date de fin';
+    if (!month.value || !start || !month.validity.valid) return 'Vérifiez les mois de début et de fin.';
+    const frequency = box.dataset.frequency || form.elements.frequency?.value;
+    const first = new Date(start+'T00:00:00Z');
+    const last = new Date(month.value+'-01T00:00:00Z');
+    last.setUTCMonth(last.getUTCMonth()+1, 0);
+    const display = d => 'Dernier prélèvement prévu le '+iso(d).split('-').reverse().join('/');
+    if (frequency === 'Hebdomadaire') {
+      last.setUTCDate(last.getUTCDate()-((last-first)/86400000)%7);
+      return display(last);
+    }
+    while (last >= first) {
+      const key = iso(last).slice(0, 7);
+      const rule = rules.find(r => r.once_only ? r.period===key : r.period<=key);
+      const delta = (last.getUTCFullYear()-first.getUTCFullYear())*12+last.getUTCMonth()-first.getUTCMonth();
+      const day = frequency ? (frequency==='Deux fois par mois' ? 15 : first.getUTCDate())
+                            : (rule?.due ?? Number(form.elements.due?.value));
+      if (!Number.isInteger(day) || day<1 || day>31) return 'Vérifiez le jour de prélèvement.';
+      if (rule?.enabled !== 0 && (frequency!=='Trimestriel' || delta%3===0)) {
+        last.setUTCDate(Math.min(day,last.getUTCDate()));
+        if (last>=first) return display(last);
+      }
+      last.setUTCDate(0);
+    }
+    return 'Aucun prélèvement sur cette période.';
+  };
+  function update(event) {
+    if (event?.target===month && month.value) unlimited.checked=false;
+    output.textContent=preview();
+  }
+  form.addEventListener('input',update);
+  form.addEventListener('change',update);
+  update();
+}

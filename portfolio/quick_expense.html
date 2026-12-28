@@ -4,6 +4,6 @@
 <label>Montant<input name="amount" inputmode="decimal" placeholder="0,00" required autofocus></label>
 <label>Compte<select data-expense-account>{% for e in available|unique(attribute="account") %}<option value="{{ e.account }}" {% if e.account==expense_favorite %}selected{% endif %}>{{ e.account_name }} · {{ e.currency }}</option>{% endfor %}</select></label>
 <label>Enveloppe<select name="envelope" required>{% for e in available %}<option value="{{ e.id }}" data-account="{{ e.account }}" data-remaining="{{ e.remaining }}" data-currency="{{ e.currency }}">{{ e.category_name }} · {{ e.account_name }}</option>{% endfor %}</select></label>
-{{ field("Libellé (facultatif)","label","",required=false) }}{{ field("Date","booked",expense_today,"date") }}
+{{ field("Libellé (facultatif)","label","",required=false) }}{{ field("Date","booked",expense_today,"date") }}<label><input type="checkbox" name="after_mark" value="yes" > Même jour que le dernier solde et dépense non incluse dans ce solde</label>
 <p data-expense-preview role="status" aria-live="polite"></p><button>Enregistrer la dépense</button></form>
 {% else %}<p>Créez une enveloppe avant de déclarer une dépense.</p><a href="/patrimoine?tab=budget&amp;view=expenses">Gérer les enveloppes →</a>{% endif %}</dialog>

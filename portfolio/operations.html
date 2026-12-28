@@ -5,9 +5,9 @@
 <label><input name="whole" type="checkbox" value="yes" {% if p.whole %}checked{% endif %}>Titres entiers uniquement</label>
 <button>Enregistrer</button></form></details>
 {% if p.conversions %}<details><summary>Conversions en euros</summary>
-{% for n in p.conversions %}<p>{{ n.effective }} · {{ n.original }} {{ n.currency }} × {{ n.rate }} = {{ n.euros }} EUR · {{ n.source }}</p>{% endfor %}
+{% for n in p.conversions %}<p>{{ (n.effective)|fr_date }} · {{ n.original }} {{ n.currency }} × {{ n.rate }} = {{ n.euros }} EUR · {{ n.source }}</p>{% endfor %}
 </details>{% endif %}
-{% for h in p.splits %}<p>{{ h.effective }} · {{ h.ratio_new }} pour {{ h.ratio_old }} · {{ h.original }} → {{ h.result }} titres · {{ h.source }}</p>{% endfor %}
+{% for h in p.splits %}<p>{{ (h.effective)|fr_date }} · {{ h.ratio_new }} pour {{ h.ratio_old }} · {{ h.original }} → {{ h.result }} titres · {{ h.source }}</p>{% endfor %}
 {% if p.quantity %}
 <details><summary>Division ou regroupement de titres</summary>
 <p>Applique le ratio à la quantité actuelle sans modifier le capital investi. N’utiliser que si elle représente les titres immédiatement avant l’opération. Ne pas utiliser en cas de soulte, de changement d’ISIN ou d’opérations postérieures déjà enregistrées.</p>
