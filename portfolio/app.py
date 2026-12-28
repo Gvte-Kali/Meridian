@@ -557,8 +557,26 @@ def write(db, session, form, owner, context):
     elif action == "reset_imports":
         if form.get("confirmation") != "SUPPRIMER":
             raise ValueError("Saisissez SUPPRIMER pour confirmer.")
-        db.execute("DELETE FROM batch WHERE owner=?", (owner,))
-        positions(db, owner)
+        if str(owner) != form.get("scope_profile"):
+            raise ValueError("Profil modifié.")
+        try:
+            persistence.before_reset()
+        except (OSError, sqlite3.Error) as exc:
+            raise ValueError("Sauvegarde préalable impossible : aucune importation supprimée.") from exc
+        scope = form.get("reset_scope", "broker")
+        if scope not in ("broker", "bank", "all"):
+            raise ValueError("Périmètre invalide.")
+        if scope in ("bank", "all"):
+            from . import banking
+            batches = db.execute("""SELECT b.id FROM bank_batch b JOIN manual_account a
+                ON a.id=b.account WHERE a.owner=? AND b.state='active' AND b.source<>'Manuel'""",
+                (owner,)).fetchall()
+            for batch in batches:
+                banking.handle(db,owner,actor["id"],dict(action="bank_void",
+                    scope_profile=str(owner),batch=batch[0],agree="yes"),context)
+        if scope in ("broker", "all"):
+            db.execute("DELETE FROM batch WHERE owner=?", (owner,))
+            positions(db, owner)
     elif action == "logo_upload":
         code = form.get("isin", "")
         if code not in registry.known_codes(db):
