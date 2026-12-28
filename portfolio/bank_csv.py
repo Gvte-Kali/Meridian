@@ -126,8 +126,6 @@ def _read_excel(raw):
             for index, cells in enumerate(sheet.iter_rows(values_only=True),1):
                 if index > 20000 or len(cells)>100:
                     raise ValueError("Dimensions Excel excessives.")
-                if any(isinstance(v,str) and v.startswith("=") for v in cells):
-                    raise ValueError("Formule Excel non prise en charge.")
                 if header is None:
                     keys = [str(x or "").strip().casefold() for x in cells]
                     keys = ["dev" if k=="devise" else k for k in keys]
@@ -139,6 +137,10 @@ def _read_excel(raw):
                         if found > 1:
                             raise ValueError("Plusieurs comptes dans ce classeur : importez un compte à la fois.")
                     continue
+                for key, column in header.items():
+                    value = cells[column]
+                    if isinstance(value, str) and value.startswith("="):
+                        raise ValueError(f"Formule Excel non prise en charge : ligne {index}, colonne {key}.")
                 stamp = cells[header["date"]]
                 if stamp is None and any(cells[header[k]] is not None for k in ("débit","crédit")):
                     raise ValueError("Montant Excel sans date.")
