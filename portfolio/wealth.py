@@ -98,9 +98,11 @@ def chart_start(today, months):
 
 def view(db, owner, rows, period="all"):
     groups = totals(db, owner, rows)
-    month = date.today().isoformat()[:7]
+    from .schedule import cycle_month, cycle_settings
+    settings = cycle_settings(db,owner)
+    month = cycle_month(date.today(),settings)
     for code, g in groups.items():
-        g["budget"] = budget.summary(db, owner, month, code)
+        g["budget"] = budget.summary(db, owner, month, code, settings)
     history = db.execute(
         """SELECT * FROM wealth_mark WHERE owner=? ORDER BY id DESC LIMIT 50""",
         (owner,),

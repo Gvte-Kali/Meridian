@@ -56,7 +56,7 @@ r = post(
     valued="2024-01-01",
     share="50",
 )
-assert "60.25" in r.text and "Test &lt;em&gt;" in r.text
+assert "60,25 €" in r.text and "120,50 €" in r.text and "Test &lt;em&gt;" in r.text
 print("account OK")
 url = "/patrimoine?tab=courant"
 # The shared entry point must not commit during the preview.
@@ -71,7 +71,7 @@ def statement(raw, **options):
 sample = b"Date,Montant,Devise\n2025-01-01,-10.00,EUR"
 assert "Profil modifié" in statement(sample, scope_profile="2").text
 assert "Choisissez le compte" in statement(sample, account="").text
-assert "format binaire" in statement(b"PK\x03\x04").text
+assert "XLSX illisible" in statement(b"PK\x03\x04").text
 assert "Confirmer 1" in statement(sample).text
 with closing(connect()) as db:
     assert not db.execute("SELECT 1 FROM bank_entry").fetchone()
@@ -99,7 +99,7 @@ r = post("bank_confirm", account="1", scope_profile="1", review=hidden("review")
 assert "1 ajoutées" in r.text
 print("bank OK")
 r = c.get("/patrimoine?tab=budget&month=2025-01")
-assert "Résultats partiels" in r.text and "2024-12" in r.text
+assert "Résultats partiels" in r.text and "01/12/2024" in r.text and "31/12/2024" in r.text
 print("budget OK")
 r = c.get("/patrimoine?tab=notifications")
 assert "Préférences personnelles" in r.text
@@ -192,6 +192,9 @@ post(
     monthly="10",
     source=["a1", "a1", "b1"],
 )
+# Joint ownership applies after the imported debit: (120.50 - 10) / 2 + 18.
+assert "73.25 %" in c.get("/patrimoine?tab=projection").text
+post("account_mark",scope_profile="1",account="1",name="Test <em>",balance="120,50",valued="2025-01-02",share="50")
 assert "78.25 %" in c.get("/patrimoine?tab=projection").text
 post("weight", scope_profile="1", isin=code, weight="100")
 assert "Allocation cible · 100 / 100" in c.get("/patrimoine?tab=analysis").text

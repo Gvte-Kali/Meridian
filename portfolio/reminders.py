@@ -100,6 +100,9 @@ def tick(db, now):
                     or r["kind"] == "Salaire"
                 ):
                     continue
+                _, _, remaining = schedule.settlement(r, schedule.payments(db,r["id"],month))
+                if not remaining:
+                    continue
                 due = schedule.due(month, r["due"])
                 if due.isoformat() < r["starts"] or (
                     r["ends"] and due.isoformat() > r["ends"]
@@ -117,9 +120,7 @@ def tick(db, now):
                     or (d == left and local.time() >= time.fromisoformat(rule["clock"]))
                 ]
                 if eligible:
-                    active[(actor, r["id"], due.isoformat(), min(eligible))] = r[
-                        "amount"
-                    ]
+                    active[(actor, r["id"], due.isoformat(), min(eligible))] = str(remaining)
     for row in db.execute(
         "SELECT actor,item,due,delay FROM reminder WHERE visible=1"
     ).fetchall():
