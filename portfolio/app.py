@@ -287,7 +287,7 @@ def write(db, session, form, owner, context):
     if action in ("expense_category_save","expense_category_toggle"):
         from . import journal
         return journal.category_handle(db,owner,form)
-    if action in ("entry_manual","entry_classify","entry_unlink"):
+    if action in ("entry_manual","entry_classify","entry_unlink","entry_bulk"):
         from . import journal
         return journal.handle(db,owner,actor["id"],form)
 
