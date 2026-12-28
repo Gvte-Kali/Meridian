@@ -262,3 +262,30 @@ main .table-wrap {max-width:100%;overflow-x:auto}
 .periods {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-bottom:0;border:0}
 .periods a {display:grid;place-items:center;min-height:44px;font-size:14px;padding:4px}
 .hero article>svg {color:var(--blue)}
+
+/* Accounts: responsive cards, independent of the legacy full-width panels. */
+.accounts-page{max-width:1280px;margin:0 auto}
+.accounts-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0 12px}
+.accounts-heading h2,.accounts-heading h3,.accounts-heading p{margin:0}
+.accounts-heading h2{font-size:26px;letter-spacing:-.6px}
+.accounts-totals,.account-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.accounts-page .accounts-totals article,.accounts-page .account-card{margin:0;padding:20px;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
+.accounts-totals h3{font-size:25px;margin:6px 0 0;font-variant-numeric:tabular-nums}
+.account-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.account-card{display:flex;flex-direction:column;gap:8px;min-width:0}
+.account-card-top{display:flex;align-items:center;gap:12px}
+.account-card-top h4{margin:0;font-size:16px;overflow-wrap:anywhere}
+.account-symbol{display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:var(--bg);color:var(--blue);font-size:23px;flex:none}
+.account-balance{font-size:28px;font-weight:700;letter-spacing:-.7px;font-variant-numeric:tabular-nums;margin:10px 0 0}
+.accounts-page .account-secondary{background:transparent;color:var(--blue);border:1px solid var(--line)}
+.account-card .account-secondary{align-self:flex-start;margin-top:8px}
+.account-empty{grid-column:1/-1;margin:0;padding:12px 0}
+.account-dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(620px,calc(100% - 24px));max-height:85dvh;overflow:auto;padding:24px}
+.account-dialog::backdrop{background:rgba(0,0,0,.55)}
+.account-dialog .accounts-heading{margin-top:0}
+.account-dialog [data-account-close]{background:transparent;color:var(--ink);min-width:44px}
+.account-dialog form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.account-dialog form small,.account-dialog form button{grid-column:1/-1}
+.account-history{display:grid;grid-template-columns:1fr auto 1fr;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.account-history span:last-child{text-align:right}
+@media(max-width:600px){.accounts-totals{grid-template-columns:repeat(2,minmax(0,1fr))}.accounts-totals article:first-child{grid-column:1/-1}.account-grid{grid-template-columns:1fr}.account-dialog{padding:16px}.account-dialog form{grid-template-columns:1fr}.account-balance{font-size:25px}}
