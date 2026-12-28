@@ -800,6 +800,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
                 view = request.query_params.get("view")
                 context["budget_view"] = view if view in ("monthly", "journal") else "actual"
+                if context["budget_view"] == "actual":
+                    today = datetime.now(UTC).date()
+                    context["calendar"] = schedule.calendar_view(db,owner,schedule.cycle_month(today,schedule.cycle_settings(db,owner)),use_cycle=True)
                 if view == "monthly":
                     context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"],use_cycle=True)
             if page == "patrimoine" and (context["tab"] == "courant" or context.get("budget_view") == "journal"):
