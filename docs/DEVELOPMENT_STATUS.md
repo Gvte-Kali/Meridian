@@ -53,3 +53,5 @@ M22 TESTED — 103 tests et contrôles hors ligne verify_sheets et verify_wealth
 M23 TESTED — 103 tests, syntaxe JavaScript et contrôle ASGI de la demande sans identifiant Sheets ni nom de compte. Presse-papiers physique non vérifié.
 
 M24 TESTED — 104 tests et rendu ASGI de scénarios négatif, nul et positif. Simulateur public inchangé.
+
+M25 TESTED — 104 tests en conteneur et contrôles archive et Sheets hors réseau. Test ASGI supplémentaire avec httpx temporaire.
