@@ -4,7 +4,7 @@
 <details><summary>Saisir une opération</summary>
 <form method="post">{{ scope('entry_manual') }}
 <label>Compte<select required name="account">
-{% for a in manual.rows if not a.archived and a.kind!='Dette' %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
+{% for a in manual.rows if not a.archived and a.kind not in ('Dette','Crédit','Dette personnelle') %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
 </select></label>
 {{ field('Date','booked',manual.today,'date') }}{{ field('Montant signé','amount') }}
 <button>Ajouter au journal</button></form></details>
