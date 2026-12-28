@@ -35,13 +35,13 @@
 <dialog class="account-dialog" id="plan-{{ r.id }}-{{ r.period }}"><div class="accounts-heading"><h3>{{ r.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ r.kind }} · {{ r.category }} · {{ 'Variable' if r.variable else 'Fixe' }} · {{ r.note }}</p><p>Du {{ r.starts|fr_date }} au {{ r.ends|fr_date if r.ends else 'sans date de fin' }}</p>
 {% if r.kind!="Salaire" %}{% from "rule.html" import rule %}<details><summary>Rappels personnalisés</summary>{{ rule(r.id,inbox.prefs.get(r.id,inbox.default),active.id,csrf) }}</details>{% endif %}
-{% if r.linked %}<form method="post">{{ plan('plan_unpay',r.id,r.period) }}
+{% if r.confirmed %}<p>Déjà inclus dans le solde bancaire.</p><form method="post">{{ plan('plan_unpay',r.id,r.period) }}<button>Annuler la confirmation</button></form>{% elif not r.linked and not r.variable and r.enabled %}<form method="post">{{ plan('plan_confirm',r.id,r.period) }}<button>Confirmer : déjà inclus dans le solde</button></form>{% endif %}{% if r.linked %}<form method="post">{{ plan('plan_unpay',r.id,r.period) }}
 {% for e in r.linked %}<p>{{ e.booked|fr_date }} · {{ e.amount }}</p>{% endfor %}<button>Dissocier les paiements</button></form>{% endif %}
 {% if not r.settled or r.variable %}
 {% if r.options %}<form method="post">{{ plan('plan_pay',r.id,r.period) }}
 <label>Opération réelle<select name="entry">{% for e in r.options %}<option value="{{ e.id }}">#{{ e.id }} · {{ (e.booked)|fr_date }} · {{ e.amount }} · {{ e.category }}</option>{% endfor %}</select></label>
 <button>Rapprocher</button></form>{% endif %}
-{% if not r.linked %}<form method="post">{{ plan('plan_version',r.id,r.period) }}{{ terms(r) }}<label>Appliquer la modification<select name="edit_scope"><option value="once">Uniquement cette échéance ({{ r.when|fr_date }})</option><option value="future">À partir de cette échéance</option></select></label><button>Enregistrer la modification</button></form>{% endif %}
+{% if not r.linked and not r.confirmed %}<form method="post">{{ plan('plan_version',r.id,r.period) }}{{ terms(r) }}<label>Appliquer la modification<select name="edit_scope"><option value="once">Uniquement cette échéance ({{ r.when|fr_date }})</option><option value="future">À partir de cette échéance</option></select></label><button>Enregistrer la modification</button></form>{% endif %}
 {% endif %}<form method="post">{{ plan('plan_delete',r.id,r.period) }}<button class="danger" type="button" data-account-open="delete-plan-{{ r.id }}-{{ r.period }}">Supprimer l’échéance</button></form></dialog>
 <dialog class="account-dialog" id="delete-plan-{{ r.id }}-{{ r.period }}"><h3>Supprimer {{ r.name }} ?</h3><p>Les transactions bancaires sont conservées. Les échéances déjà rapprochées restent dans l’historique.</p><form method="post">{{ plan('plan_delete',r.id,r.period) }}<button class="danger">Confirmer la suppression</button><button type="button" data-account-close>Annuler</button></form></dialog>
 {% endfor %}{% endif %}</div>
