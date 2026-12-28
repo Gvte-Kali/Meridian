@@ -1,14 +1,16 @@
 <div class="accounts-page budget-forecast"><div class="accounts-heading"><h2>Budget prévisionnel</h2>{% if calendar.accounts %}<button type="button" data-account-open="new-plan">+ Ajouter une échéance</button>{% endif %}</div>
 <p>Les jours absents du mois sont ramenés au dernier jour. Les prévisions restent séparées du budget réel.</p>
-{% macro plan(action,id='') %}{{ token(action) }}
+{% macro plan(action,id='',period=none) %}{{ token(action) }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
-<input type="hidden" name="period" value="{{ budget.month }}">
+<input type="hidden" name="period" value="{{ period or budget.month }}">
 <input type="hidden" name="item" value="{{ id }}">{% endmacro %}
 {% macro terms(r=none) %}
 {{ field('Montant positif','amount',r.amount if r else '') }}
 {{ field('Jour de provision ou versement','due',r.due if r else '1','number') }}
 <label><input name="enabled" type="checkbox" value="yes" {% if not r or r.enabled %}checked{% endif %}>Actif</label>
 {% endmacro %}
+<div class="accounts-heading"><p>Cycle du <strong>{{ calendar.cycle_start|fr_date }}</strong> au <strong>{{ calendar.cycle_end|fr_date }}</strong></p><button type="button" class="account-secondary" data-account-open="salary-cycle">Configurer le cycle</button></div>
+<dialog class="account-dialog" id="salary-cycle"><div class="accounts-heading"><h3>Cycle de salaire</h3><button type="button" data-account-close>×</button></div><form method="post">{{ plan('cycle_save') }}<label>Mode<select name="mode">{% for k,label in [('civil','Mois civil'),('start','Début de mois'),('middle','Milieu de mois'),('end','Fin de mois (budget du mois suivant)')] %}<option value="{{ k }}" {% if calendar.cycle.mode==k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{{ field('Jour habituel du salaire','cycle_day',calendar.cycle.day,'number') }}<small>Le cycle commence au jour indiqué et se termine la veille du salaire suivant. Le jour doit correspondre à celui de votre échéance Salaire.</small><button>Enregistrer</button></form></dialog>
 {% if calendar.accounts %}
 <dialog class="account-dialog" id="new-plan"><div class="accounts-heading"><h3>Ajouter un revenu ou une échéance</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <form method="post">{{ plan('plan_new') }}{{ field('Nom','name') }}
@@ -18,7 +20,7 @@
 {% for a in calendar.accounts %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>{% endfor %}
 {{ terms() }}{{ field('Catégorie','category','',required=false) }}
 <label><input type="checkbox" name="variable" value="yes">Variable</label>
-{{ field('Début','starts',budget.month ~ '-01','date') }}{{ field('Fin','ends','','date',false) }}
+{{ field('Début','starts',calendar.cycle_start,'date') }}{{ field('Fin','ends','','date',false) }}
 {{ field('Commentaire','note','',required=false) }}<button>Créer</button></form></dialog>
 {% endif %}
 {% for c,t in calendar.totals.items() %}
@@ -32,13 +34,13 @@
 <dialog class="account-dialog" id="plan-{{ r.id }}"><div class="accounts-heading"><h3>{{ r.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ r.kind }} · {{ r.category }} · {{ 'Variable' if r.variable else 'Fixe' }} · {{ r.note }}</p>
 {% if r.kind!="Salaire" %}{% from "rule.html" import rule %}<details><summary>Rappels personnalisés</summary>{{ rule(r.id,inbox.prefs.get(r.id,inbox.default),active.id,csrf) }}</details>{% endif %}
-{% if r.entry %}<form method="post">{{ plan('plan_unpay',r.id) }}
+{% if r.entry %}<form method="post">{{ plan('plan_unpay',r.id,r.period) }}
 Paiement du {{ (r.booked)|fr_date }} · {{ r.actual }} <button>Dissocier</button></form>
 {% else %}
-{% if r.options %}<form method="post">{{ plan('plan_pay',r.id) }}
+{% if r.options %}<form method="post">{{ plan('plan_pay',r.id,r.period) }}
 <label>Opération réelle<select name="entry">{% for e in r.options %}<option value="{{ e.id }}">#{{ e.id }} · {{ (e.booked)|fr_date }} · {{ e.amount }} · {{ e.category }}</option>{% endfor %}</select></label>
 <button>Rapprocher</button></form>{% endif %}
-<form method="post">{{ plan('plan_version',r.id) }}{{ terms(r) }}<button>Modifier à partir de {{ budget.month }}</button></form>
-{% endif %}<form method="post">{{ plan('plan_delete',r.id) }}<button class="danger" type="button" data-account-open="delete-plan-{{ r.id }}">Supprimer l’échéance</button></form></dialog>
-<dialog class="account-dialog" id="delete-plan-{{ r.id }}"><h3>Supprimer {{ r.name }} ?</h3><p>Les transactions bancaires sont conservées. Les échéances déjà rapprochées restent dans l’historique.</p><form method="post">{{ plan('plan_delete',r.id) }}<button class="danger">Confirmer la suppression</button><button type="button" data-account-close>Annuler</button></form></dialog>
+<form method="post">{{ plan('plan_version',r.id,r.period) }}{{ terms(r) }}<button>Modifier à partir de {{ r.period }}</button></form>
+{% endif %}<form method="post">{{ plan('plan_delete',r.id,r.period) }}<button class="danger" type="button" data-account-open="delete-plan-{{ r.id }}">Supprimer l’échéance</button></form></dialog>
+<dialog class="account-dialog" id="delete-plan-{{ r.id }}"><h3>Supprimer {{ r.name }} ?</h3><p>Les transactions bancaires sont conservées. Les échéances déjà rapprochées restent dans l’historique.</p><form method="post">{{ plan('plan_delete',r.id,r.period) }}<button class="danger">Confirmer la suppression</button><button type="button" data-account-close>Annuler</button></form></dialog>
 {% else %}<p>Aucune échéance ce mois.</p>{% endfor %}</div></div>
