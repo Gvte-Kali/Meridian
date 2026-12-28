@@ -16,36 +16,32 @@
  ('dashboard','Vue d’ensemble','patrimoine'),
  ('courant','Comptes','patrimoine?tab=courant'),
  ('budget','Budget','patrimoine?tab=budget'),
- ('investments','Investissements','patrimoine?tab=investments'),
  ('analysis','Analyses','patrimoine?tab=analysis'),
  ('simulateur','Simulations','simulateur'),
- ('activite','Historique','activite'),
  ('parametres','Paramètres','parametres')] %}
-{% set current = ('investments' if selected_group and tab=='dashboard' else ('simulateur' if tab=='projection' else tab)) if page=='patrimoine' else ('simulateur' if page=='revente' else page) %}
+{% set current = ('courant' if (selected_group and tab=='dashboard') or tab=='investments' else ('simulateur' if tab=='projection' else tab)) if page=='patrimoine' else ('simulateur' if page=='revente' else 'parametres' if page=='activite' else page) %}
 {% set importing = page=='activite' and (tab=='import' or (preview and not report_state) or bank_preview or import_issues) %}
 {% set glyphs = [
 'M3 10 12 3l9 7v11H3z M9 21v-8h6v8',
 'M2 5h20v14H2z M2 10h20 M6 15h4',
 'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8',
-'M3 19 10 12l4 3 7-10 M14 5h7v7',
 'M4 20V9 M10 20V3 M16 20V12 M22 20V7',
 'M5 2h14v20H5z M8 7h8 M8 12h2m4 0h2M8 17h2m4 0h2',
-'M3 12a9 9 0 1 0 3-7L3 8 M3 3v5h5 M12 6v6l4 2',
 'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z'] %}
 {% macro links(start,end,short=false) %}
 {% for key,title,url in sections[start:end] %}
 <a href="/{{ url }}" {% if key==current and not importing %}aria-current="page"{% endif %}>
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ glyphs[start+loop.index0] }}"/></svg>
-{{ ['Accueil','Comptes','Budget','Bourse'][loop.index0] if short else title }}</a>
+{{ ['Accueil','Comptes','Budget','Analyses'][loop.index0] if short else title }}</a>
 {% endfor %}
 {% endmacro %}
 <body{% if active %} class="with-nav"{% endif %}>
 {% if active %}
 <aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>
-<nav aria-label="Navigation principale">{{ links(0,8) }}</nav>
+<nav aria-label="Navigation principale">{{ links(0,6) }}</nav>
 <div class="mobile-tools dock">{{ links(0,4,true) }}
 <details><summary><span aria-hidden="true">•••</span>Plus</summary>
-<nav aria-label="Autres rubriques">{{ links(4,8) }}</nav></details></div></aside>
+<nav aria-label="Autres rubriques">{{ links(4,6) }}</nav></details></div></aside>
 {% endif %}
 <main class="{{ 'login' if not active }}">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -232,7 +228,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <a href="?tab={{ k }}" {% if tab==k %}aria-current="page"{% endif %}>{{ l }}</a>
 {% endfor %}</div>
 {% if tab=='data' %}
-<section class="settings-panel"><h2>Gestion des données · {{ active.name }}</h2>
+<section class="settings-panel"><h2>Gestion des données · {{ active.name }}</h2><p><a href="/activite?tab=history">Historique des importations →</a></p>
 <h3>Exporter mes données</h3><p>Archive chiffrée du profil actif, sans identifiants de connexion ni clés API.</p>
 <form method="post" class="settings-fields">{{ token('profile_export') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
 <label>Phrase de sauvegarde<input type="password" name="archive_password" minlength="16" maxlength="1024" required autocomplete="new-password"></label>
