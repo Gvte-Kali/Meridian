@@ -264,7 +264,7 @@ def write(db, session, form, owner, context):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,datetime.now(UTC))
 
-    if action in ("plan_new","plan_version","plan_pay","plan_unpay","plan_delete","cycle_save"):
+    if action in ("plan_new","plan_version","plan_pay","plan_confirm","plan_unpay","plan_delete","cycle_save"):
         from . import schedule
         return schedule.handle(db,owner,form)
 
