@@ -10,6 +10,8 @@ KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salai
 
 
 def migrate(db):
+    from . import envelopes
+    envelopes.migrate(db)
     db.execute("""CREATE TABLE IF NOT EXISTS budget_cycle(
         owner INTEGER PRIMARY KEY REFERENCES profile, mode TEXT NOT NULL, day INTEGER NOT NULL)""")
     db.execute("""CREATE TABLE IF NOT EXISTS budget_cycle_version(owner INTEGER NOT NULL REFERENCES profile, period TEXT NOT NULL, mode TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(owner,period))""")
