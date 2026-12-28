@@ -142,6 +142,8 @@ def handle(db, owner, form):
         else:
             raise ValueError("Indiquez le premier mois du nouveau cycle.")
         return
+    if action == "plan_version" and form.get("effective_period"):
+        month=budget.period(form["effective_period"])
     if action == "plan_new":
         try:
             start = date.fromisoformat(form["starts"])
@@ -246,7 +248,7 @@ def handle(db, owner, form):
             db.execute(f"INSERT INTO {table} VALUES(?,?,?)", (item, month, form["entry"]))
             return
         if action == "plan_version" and form.get("edit_scope") != "once" and db.execute(
-            "SELECT 1 FROM paid WHERE item=? AND period>=?", (item, month)
+            "SELECT 1 FROM paid WHERE item=? AND period>=? UNION SELECT 1 FROM partial_payment WHERE item=? AND period>=? UNION SELECT 1 FROM confirmed_occurrence WHERE item=? AND period>=?", (item, month,item,month,item,month)
         ).fetchone():
             raise ValueError("Dissociez les paiements futurs avant modification.")
         if month < date.today().isoformat()[:7] or payments(db,item,month) or db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(item,month)).fetchone():
