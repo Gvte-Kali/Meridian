@@ -5,37 +5,16 @@
 {% if budget_view=='journal' %}
 {% include 'banking.html' %}
 {% else %}
-<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
+{% if budget_view=="monthly" %}<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
 <input type="hidden" name="view" value="{{ budget_view }}">{% if budget_view=="monthly" %}<input type="hidden" name="panel" value="{{ request.query_params.get('panel','summary') }}">{% endif %}<input type="hidden" name="month" value="{{ budget.month }}">
 <label>Mois<select data-budget-month aria-label="Mois">{% for name in ("Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre") %}<option value="{{ '%02d'|format(loop.index) }}" {% if loop.index == budget.month[5:7]|int %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
 {% set year = budget.month[:4]|int %}
 <label>Année<select data-budget-year aria-label="Année">{% for y in range([year-10,2]|max,[year+11,10000]|min) %}<option value="{{ '%04d'|format(y) }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
-<button type="submit" data-budget-submit>Afficher</button></form>
+<button type="submit" data-budget-submit>Afficher</button></form>{% endif %}
 {% if budget_view=='monthly' %}
 {% include 'schedule.html' %}
 {% else %}
-<p>Journal bancaire du profil, montants entiers des comptes joints, hors registre Trade Republic. Les virements et investissements sont exclus. <a href="?tab=budget&amp;view=journal">Classer les opérations →</a></p>
-{% for g in budget.groups %}
-<section><h2>{{ g.currency }} · {{ g.now.month }}</h2>
-{% for s in [g.now,g.before] %}
-<h3>{{ s.start|fr_date }} – {{ s.end|fr_date }} · {{ s.count }} opération(s)</h3>
-{% if s.missing %}<p role="alert">Résultats partiels · {{ s.missing }} opération(s) à classer ou de signe incohérent.</p>{% endif %}
-{% if s.count %}
-<div class="grid">
-<article>Revenus<h3>{{ s.revenue }}</h3></article>
-<article>Dépenses nettes<h3>{{ s.expenses }}</h3>Remboursements {{ s.refunds }}</article>
-<article>Capacité d’épargne<h3>{{ s.capacity }}</h3>{{ s.rate|string ~ ' %' if s.rate is not none else 'Taux indisponible sans revenu' }}</article>
-</div><p>{{ s.transfers }} ligne(s) de virement et {{ s.excluded }} opération(s) de placement exclues.</p>
-{% else %}<p>Aucun mouvement enregistré.</p>{% endif %}{% endfor %}
-<div class="table-wrap"><table><thead><tr><th>Catégorie</th><th>Plafond</th><th>Dépenses brutes</th><th>Disponible</th></tr></thead>
-<tbody>{% for l in g.now.lines %}<tr><td>{{ l.kind }}</td><td>{{ l.limit if l.limit is not none else '—' }}</td>
-<td>{{ l.actual }}</td><td>{{ l.gap if l.gap is not none else '—' }}</td></tr>{% endfor %}</tbody></table></div>
-<details><summary>Définir un plafond</summary><form method="post">{{ token('budget_limit') }}
-<input type="hidden" name="scope_profile" value="{{ active.id }}">
-<input type="hidden" name="period" value="{{ budget.month }}">
-<input type="hidden" name="currency" value="{{ g.currency }}">
-<label>Catégorie<select name="category">{% for k in budget.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-{{ field('Plafond mensuel','amount') }}<button>Enregistrer le plafond</button></form></details>
-</section>
-{% else %}<p>Ajoutez un compte dans <a href="?tab=courant">Comptes</a> pour établir un budget.</p>{% endfor %}
+<div class="accounts-page overview-dashboard"><div class="accounts-heading"><h2>Jusqu’au prochain salaire</h2><a href="?tab=budget&amp;view=monthly">Budget prévisionnel</a></div><p>Cycle du {{ calendar.cycle_start|fr_date }} au {{ calendar.cycle_end|fr_date }} · Soldes connus et provisions estimées.</p>
+{% macro cash(v,c) %}{{ v|eur if c=='EUR' else v|plain_decimal ~ ' ' ~ c }}{% endmacro %}
+<div class="account-grid">{% for a in calendar.treasury %}<article class="account-card"><h3>{{ a.name }}</h3><small>Solde bancaire · référence {{ a.reference|fr_date }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><div class="overview-reserve-track"><i style="width:{{ [100,(a.reserved/a.balance*100)|float]|min if a.balance>0 else 100 if a.reserved>0 else 0 }}%"></i></div><dl class="cash-reserves">{% for label,value in [('Frais fixes',a.fixed),('Dépenses variables',a.variable),('Épargne et plans',a.investments),('Virements',a.transfers),('Total à réserver',a.reserved)] %}<div><dt>{{ label }}</dt><dd>{{ cash(value,a.currency) }}</dd></div>{% endfor %}</dl><div class="overview-available {{ 'is-negative' if a.available<0 else '' }}"><small>Disponible après provisions</small><strong>{{ cash(a.available,a.currency) }}</strong></div>{% if a.shortfall %}<small class="flow-out">Risque de découvert le {{ a.shortfall_date|fr_date }}</small>{% endif %}<h4>Sorties restantes</h4>{% for e in a.events if e.amount<0 %}<div class="cash-reserves"><div><dt>{{ e.name }} · {{ e.when|fr_date }}{% if e.overdue %} · À vérifier{% endif %}</dt><dd>{{ cash(-e.amount,a.currency) }}</dd></div></div>{% else %}<small>Aucune sortie prévue.</small>{% endfor %}</article>{% else %}<p>Aucun compte disponible.</p>{% endfor %}</div></div>
 {% endif %}{% endif %}
