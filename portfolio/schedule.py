@@ -273,8 +273,12 @@ def handle(db, owner, form):
             db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
             return
         if action == "plan_confirm":
-            if not row["enabled"] or when > date.today().isoformat() or payments(db,item,month) or row["variable"]:
-                raise ValueError("Confirmation indisponible.")
+            if not row["enabled"]:
+                raise ValueError("Cette échéance est désactivée.")
+            if payments(db,item,month):
+                raise ValueError("Cette échéance est déjà rapprochée.")
+            if row["variable"] and row["kind"] == "Dépense":
+                raise ValueError("Rapprochez les transactions réelles pour une dépense variable.")
             db.execute("INSERT OR IGNORE INTO confirmed_occurrence VALUES(?,?)",(item,month))
             return
         if action == "plan_unpay":
