@@ -117,6 +117,17 @@ def handle(db, owner, form):
         when = due(month, row["due"]).isoformat()
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             raise ValueError("Échéance hors période.")
+        if action == "plan_delete":
+            if db.execute("SELECT 1 FROM paid WHERE item=?", (item,)).fetchone():
+                if db.execute("SELECT 1 FROM paid WHERE item=? AND period>=?", (item,month)).fetchone():
+                    raise ValueError("Dissociez les paiements de ce mois et des mois suivants avant de supprimer.")
+                from datetime import timedelta
+                end = date.fromisoformat(month+"-01") - timedelta(days=1)
+                db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
+            else:
+                db.execute("DELETE FROM recurrence_version WHERE item=?", (item,))
+                db.execute("DELETE FROM recurring WHERE id=? AND owner=?", (item,owner))
+            return
         if action == "plan_unpay":
             db.execute("DELETE FROM paid WHERE item=? AND period=?", (item, month))
             return
