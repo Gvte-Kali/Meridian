@@ -113,10 +113,13 @@ def handle(db, owner, actor, form):
         category=form.get("expense_category")
         if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND owner=? AND archived=0",(category,owner)).fetchone():
             raise ValueError("Catégorie indisponible.")
+        validated=[]
         for ident in set(ids):
             rows=entries(db,owner," AND e.id=?",(ident,),tracked=True)
             if not rows or Decimal(rows[0]["amount"])>=0 or rows[0]["category"] not in ("À classer","Dépense variable") or db.execute("SELECT 1 FROM declared_expense WHERE entry=? UNION SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",(ident,ident,ident)).fetchone():
                 raise ValueError("Sélection contenant une opération non éligible.")
+            validated.append(ident)
+        for ident in validated:
             db.execute("UPDATE bank_entry SET category='Dépense variable',expense_category=? WHERE id=?",(category,ident))
         return
     if form["action"] == "entry_manual":
@@ -191,5 +194,6 @@ def page(db,owner,index,classified=False,filters=None):
     items=[]
     for r in rows[:50]:
         declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
-        items.append(dict(r,linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
+        protected=bool(db.execute("SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",(r["id"],r["id"])).fetchone())
+        items.append(dict(r,bulk=not protected and not declared and Decimal(r["amount"])<0 and r["category"] in ("À classer","Dépense variable"),linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
     return dict(rows=items,more=len(rows)>50,index=index,categories=CATEGORIES,expense_categories=expense_categories(db,owner),filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
