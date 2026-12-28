@@ -15,7 +15,7 @@
 {% if e.linked %}<button>Dissocier et remettre les deux opérations à classer</button>
 {% else %}
 <label>Catégorie<select name="category">{% for k in journal.categories %}<option {% if k==e.category %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
-{% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
+<label>Catégorie de dépenses<select name="expense_category"><option value="">Aucune</option>{% for c in journal.expense_categories if not c.archived or c.id==e.expense_category %}<option value="{{ c.id }}" {% if c.id==e.expense_category %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
 {% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ (c.booked)|fr_date }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
 </select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></td></tr>
 {% else %}<tr data-empty><td colspan="5">Aucune opération sur cette page.</td></tr>{% endfor %}</tbody></table></div></div>
