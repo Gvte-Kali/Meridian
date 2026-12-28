@@ -35,7 +35,7 @@ def entries(db, owner, clause="", params=()):
 def manual(db, owner, actor, form):
     account = db.execute(
         """SELECT id FROM manual_account WHERE id=? AND owner=?
-        AND archived=0 AND kind!='Dette'""",
+        AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
         (form["account"], owner),
     ).fetchone()
     amount = money(form["amount"])
