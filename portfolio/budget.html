@@ -1,12 +1,12 @@
 <div class="tabs" aria-label="Budget">
-{% for key,label in [('actual','Ce mois-ci'),('monthly','Dépenses mensuelles'),('journal','Transactions')] %}
+{% for key,label in [('actual','Ce mois-ci'),('monthly','Budget prévisionnel'),('journal','Transactions')] %}
 <a href="?tab=budget&amp;view={{ key }}&amp;month={{ budget.month }}" {% if budget_view==key %}aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}</div>
 {% if budget_view=='journal' %}
 {% include 'banking.html' %}
 {% else %}
-<form method="get"><input type="hidden" name="tab" value="budget">
-<input type="hidden" name="view" value="{{ budget_view }}"><label>Mois<input type="month" name="month" value="{{ budget.month }}" required></label><button>Afficher</button></form>
+<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
+<input type="hidden" name="view" value="{{ budget_view }}"><label>Mois sélectionné<input type="month" name="month" value="{{ budget.month }}" required></label><button>Afficher</button></form>
 {% if budget_view=='monthly' %}
 {% include 'schedule.html' %}
 {% else %}
