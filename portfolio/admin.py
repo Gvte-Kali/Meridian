@@ -85,6 +85,8 @@ def initialize():
             raise RuntimeError("Schéma SQLite incompatible")
         if version in (1, 2, 3):
             before_migration(4)
+        elif version == 4 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='fund_report'").fetchone():
+            before_migration(4)
         if version == 0:
             for statement in SCHEMA.split(";"):
                 if statement.strip():
@@ -155,6 +157,8 @@ def initialize():
         allocation.migrate(db)
         from . import market
         market.migrate(db)
+        from . import composition
+        composition.migrate(db)
         db.execute("PRAGMA user_version=4")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 

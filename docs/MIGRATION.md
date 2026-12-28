@@ -33,3 +33,4 @@ Les archives locales de migration restent sensibles et ne remplacent pas une sau
 ## Schéma v4 — lecture limitée à un profil
 
 Cette version remplace le mécanisme de repérage v3 décrit plus haut. Une base v1, v2 ou v3 est sauvegardée dans /data/before-v4-*.sqlite avant modification. La colonne nullable login_user.access_profile conserve les comptes existants comme administrateurs. Les nouveaux lecteurs ne peuvent voir que le profil lié. Les anciens programmes ne comprennent pas ce rôle. Ne jamais abaisser user_version. Pour revenir à l’ancienne version, utiliser exclusivement une sauvegarde créée avant le passage en v4, sur un volume séparé.
+M17 — tables fund_report et constituent avec copie préalable sur les bases v4 qui ne les possèdent pas.

@@ -201,6 +201,10 @@ def write(db, session, form, owner, context):
         if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
             raise HTTPException(403)
 
+    if action=="composition":
+        from . import composition
+        return composition.save(db,owner,form)
+
     if action=="rebalance":
         from . import allocation
         context["rebalance"] = allocation.simulate(db,owner,form)
@@ -799,6 +803,8 @@ async def index(request: Request, page: str = "patrimoine"):
             if page=="patrimoine" and context["tab"]=="analysis":
                 from . import allocation
                 context["alloc"] = allocation.view(db,owner,rows)
+                from . import composition
+                context["overlap"] = composition.overlap(db,rows)
             opened = [p for p in rows if p["quantity"] != 0]
             total = (
                 sum(p["value"] for p in opened)
@@ -890,6 +896,8 @@ async def index(request: Request, page: str = "patrimoine"):
                     from . import market
                     context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
                     if context["detail"]:
+                        from . import composition
+                        context["fund"] = composition.latest(db,context["detail"]["instrument"]["isin"])
                         from . import exports,research
                         topic=request.query_params.get("topic","")
                         context.update(topics=research.TOPICS,topic=topic,analysis_prompt=research.prompt(

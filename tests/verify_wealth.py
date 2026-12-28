@@ -268,7 +268,14 @@ r = c.post(
     ),
 )
 assert "121,00" in r.text and "99,00" in r.text
+underlying = next("FR000000001"+str(i) for i in range(10) if valid_isin("FR000000001"+str(i)))
+post("instrument_fact",isin=code,scope_profile="1",asset="ETF",pea="Inconnu",checked="",evidence="",sector="",country="",benchmark="")
+post("composition",isin=code,scope_profile="1",asof="2025-01-01",source="Test ETF",components=underlying+";57,8;France;Test;EUR")
+assert "part inconnue 42.2 %" in c.get("/patrimoine?tab=investments&isin="+code).text
+assert "Test ETF" in c.get("/patrimoine?tab=analysis").text
+
 tables = (
+    "fund_report", "constituent",
     "market_bar",
     "target_weight",
     "wealth_goal",

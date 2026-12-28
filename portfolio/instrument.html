@@ -8,6 +8,7 @@
 {% if detail %}
 {% set d=detail %}{{ asset(d.instrument.isin,d.instrument.name,d.instrument.ticker,d.instrument.logo) }}
 {% include "research.html" %}
+{% if fund and d.facts.asset=="ETF" %}{% include "fund.html" %}{% endif %}
 {% if d.facts %}
 <p>{{ d.facts.asset or 'Type inconnu' }} · {{ d.facts.country or 'Pays inconnu' }} · {{ d.facts.sector or 'Secteur inconnu' }} · Indice {{ d.facts.benchmark or '—' }}</p>
 <p>PEA déclaré · {{ d.facts.pea }} · {{ d.facts.checked }} · {{ d.facts.evidence }}</p>

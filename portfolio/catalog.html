@@ -17,3 +17,11 @@
 <form method="post">{{ item('market_listing') }}{{ field('Ticker','symbol') }}{{ field('Place MIC','mic') }}
 {{ field('Devise','currency') }}{{ field('Fournisseur','provider',required=false) }}
 <button>Enregistrer la cotation</button></form></details>
+{% if fact.asset=='ETF' %}
+<details><summary>Renseigner la composition de l’ETF</summary>
+<p>Recopiez les poids publiés en pourcentage, une ligne par ISIN. Format court ISIN;poids ou format étendu ISIN;poids;pays;secteur;devise. Sans en-tête. Les poids absents resteront inconnus.</p>
+<form method="post">{{ item('composition') }}
+{{ field('Date de composition','asof','','date') }}{{ field('Source du relevé','source') }}
+<label>Composants<textarea name="components" rows="6" maxlength="800000" required></textarea></label>
+<button>Enregistrer cette composition</button></form></details>
+{% endif %}

@@ -49,3 +49,5 @@ M29 IMPLEMENTED — liens relatifs vérifiés dans 10 documents. Simulateur publ
 M26 — Le premier test a détecté une erreur de liaison SQL dans la reprise du compte initial. Corrigée. La migration v3 est contrôlée avec copie et conservation du compte. tests/verify_readers.py utilise deux sessions, contrôle les refus, la désactivation, l’archivage et le dernier administrateur.
 
 M26 TESTED — 105 tests, isolation lecteur ASGI, patrimoine ASGI, transfert chiffré et Sheets simulé. Les administrateurs historiques gardent accès à tous les profils.
+
+M17 TESTED — 107 tests, chevauchement partiel, doublons et dates contrôlés, 21 tables restaurées. Exposition économique et change couvert non déduits.
