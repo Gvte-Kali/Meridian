@@ -29,6 +29,7 @@
 {% for r in calendar.lines %}
 <details><summary>{{ r.when }} · {{ r.name }} · {{ r.amount }} {{ r.currency }} · {{ r.bank }} · {{ 'Suspendu' if not r.enabled else 'Rapproché' if r.entry else 'Prévu' }}</summary>
 <p>{{ r.kind }} · {{ r.category }} · {{ 'Variable' if r.variable else 'Fixe' }} · {{ r.note }}</p>
+{% if r.kind!="Salaire" %}{% from "rule.html" import rule %}<details><summary>Rappels personnalisés</summary>{{ rule(r.id,inbox.prefs.get(r.id,inbox.default),active.id,csrf) }}</details>{% endif %}
 {% if r.entry %}<form method="post">{{ plan('plan_unpay',r.id) }}
 Paiement du {{ r.booked }} · {{ r.actual }} <button>Dissocier</button></form>
 {% else %}

@@ -32,6 +32,8 @@ from .ledger import (
 )
 from .sheets import synchronize
 from . import imports
+from . import reminders
+from datetime import UTC, datetime as instant
 from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
@@ -43,12 +45,15 @@ async def lifespan(app):
     registry.STOP.clear()
     thread = threading.Thread(target=registry.worker, daemon=True)
     thread.start()
+    timer = threading.Thread(target=reminders.worker,args=(registry.STOP,),daemon=True)
+    timer.start()
     try:
         yield
     finally:
         registry.STOP.set()
         registry.WAKE.set()
         thread.join(timeout=2)
+        timer.join(timeout=2)
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -187,6 +192,10 @@ def write(db, session, form, owner, context):
     actor = users.current(db, session)
     if not actor:
         raise HTTPException(403)
+
+    if action in ("reminder_rule","dismiss"):
+        reminders.save(db,owner,actor["id"],form)
+        return reminders.tick(db,instant.now(UTC))
 
     if action in ("plan_new","plan_version","plan_pay","plan_unpay"):
         from . import schedule
@@ -667,6 +676,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            context["inbox"] = reminders.view(db,owner,actor["id"],instant.now(UTC))
             if page=="patrimoine" and context["tab"]=="budget":
                 from . import budget
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))

@@ -19,3 +19,5 @@ M7 TESTED — 59 + 30 tests dont liaison, isolation, refus d’annulation et dis
 M8 TESTED — 59 + 31 tests et rendu ASGI. Budget du journal bancaire, sans consolidation du courtier.
 
 M9 TESTED — 59 + 32 tests dont février bissextile, versions, rapprochement et écarts. Paiements du même mois uniquement.
+
+M10 TESTED — 59 + 33 tests, ASGI et Chromium 375 px. Image AMD64 isolée sans réseau, deux démarrages du cycle ASGI et un seul rappel. Pas de test sur téléphone ni redémarrage matériel.

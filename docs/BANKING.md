@@ -39,3 +39,9 @@ Sélectionner un mois, une catégorie et un plafond. Le disponible est le plafon
 ## Prévisions
 
 Dans Budget, créer une échéance ou un salaire. Les 29, 30 et 31 sont plafonnés au dernier jour du mois. La modification du jour, du montant ou du statut prend effet au mois choisi et se propage jusqu’à la prochaine version. Les mois passés restent intacts. Une échéance est rapprochée explicitement avec un mouvement du même mois, même compte et signe compatible. Le paiement peut différer de la provision. Le classer également dans le journal pour le budget réel. Dissocier avant annulation. Salaire moins toutes les sorties prévues donne le reste à vivre prévisionnel, y compris les sommes à réserver pour virements et épargne. Le budget réel ne reprend jamais ces prévisions.
+
+## Cloche
+
+Activer les rappels pour le profil courant depuis la cloche. Chaque administrateur a ses préférences. Choisir le fuseau IANA, une heure locale et jusqu’à 16 délais de 0 à 90 jours séparés par des virgules. Dans Budget, personnaliser chaque dépense. Désactiver le réglage général arrête aussi les exceptions. Sans navigateur, le processus du serveur vérifie toutes les minutes. Au redémarrage, seul le rappel le plus récent arrivé à échéance est retenu, jusqu’au jour prévu inclus. Après une heure locale sautée il paraît au prochain passage. Une heure répétée ne crée pas de doublon. Une modification, suspension ou un paiement est pris en compte au cycle suivant. Les rappels lus restent masqués pour la même date et le même délai. Pas de notification pour les salaires.
+
+Canal interne uniquement. Web Push demanderait un contexte sécurisé HTTPS, une permission et un appareil compatible. ntfy auto-hébergé nécessiterait un service accessible au téléphone. Aucun de ces canaux ne reçoit de données.

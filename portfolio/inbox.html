@@ -1,0 +1,14 @@
+{% from 'rule.html' import rule %}
+<section><h2>Rappels de dépenses · {{ active.name }}</h2>
+{% for n in inbox.alerts %}
+<form method="post">{{ token('dismiss') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="item" value="{{ n.item }}">
+<input type="hidden" name="due" value="{{ n.due }}">
+<input type="hidden" name="delay" value="{{ n.delay }}">
+<b>{{ n.name }} · {{ n.amount }} {{ n.currency }}</b> {{ n.bank }} · {{ n.due }} · J−{{ n.left }}
+<button>Marquer comme lu</button></form>
+{% else %}<p>Aucun rappel en attente.</p>{% endfor %}
+<h3>Préférences personnelles pour ce profil</h3>
+<p>Activer ici avant de personnaliser chaque échéance dans Budget. Délais séparés par des virgules, de 0 à 90 jours. Seul le dernier rappel échu reste visible.</p>
+{{ rule(0,inbox.default,active.id,csrf) }}</section>

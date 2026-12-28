@@ -148,3 +148,35 @@ class Banking(unittest.TestCase):
         self.assertEqual(schedule.calendar_view(self.db,1,'2098-12')['totals']['EUR']['out'],100)
         self.assertEqual(schedule.calendar_view(self.db,1,'2099-02')['totals']['EUR']['out'],95)
         self.assertFalse(schedule.calendar_view(self.db,2,'2099-02')['lines'])
+
+    def test_reminders(self):
+        from datetime import datetime
+        from portfolio import reminders
+        self.plan()
+        self.db.executescript("""ALTER TABLE profile ADD COLUMN archived INTEGER DEFAULT 0;
+            CREATE TABLE login_user(id INTEGER PRIMARY KEY,enabled INTEGER);
+            INSERT INTO login_user VALUES(1,1),(2,1);""")
+        reminders.migrate(self.db)
+        form = dict(action='reminder_rule',scope_profile='1',item='0',zone='Europe/Paris',
+                    enabled='yes',delays='0,1,1',clock='02:30')
+        reminders.save(self.db,1,1,form)
+        def run(stamp):
+            now = datetime.fromisoformat(stamp+'+00:00')
+            reminders.tick(self.db,now)
+            return reminders.view(self.db,1,1,now)['alerts']
+        self.assertFalse(run('2024-03-30T01:29'))
+        self.assertEqual(run('2024-03-30T01:30')[0]['left'],1)
+        self.assertEqual(run('2024-03-31T01:00')[0]['left'],0)
+        run('2024-03-31T01:00')
+        self.assertEqual(self.db.execute('SELECT count(*) FROM reminder').fetchone()[0],2)
+        now = datetime.fromisoformat('2024-03-31T01:00+00:00')
+        self.assertFalse(reminders.view(self.db,1,2,now)['alerts'])
+        self.assertFalse(reminders.view(self.db,2,1,now)['alerts'])
+        reminders.save(self.db,1,1,dict(action='dismiss',item='1',scope_profile='1',due='2024-03-31',delay='0'))
+        self.assertFalse(run('2024-03-31T02:00'))
+        reminders.save(self.db,1,1,{**form,'item':'1','delays':'2'})
+        self.assertEqual(run('2024-04-28T10:00')[0]['left'],2)
+        reminders.save(self.db,1,1,{**form,'item':'1','enabled':'no'})
+        self.assertFalse(run('2024-04-29T10:00'))
+        with self.assertRaises(ValueError):
+            reminders.save(self.db,1,1,{**form,'zone':'../etc'})

@@ -23,3 +23,4 @@ Vérifier comptes, profils, positions et lots avant toute bascule. Conserver les
 
 M4 — création additive de manual_account et manual_mark dans v3. Une base de recette v3 sans manual_account déclenche également une copie préalable. Garder les copies sous contrôle d’accès strict. Ne pas importer de données réelles tant que le partage entre administrateurs ne convient pas.
 M5 — Copie préalable v3 si bank_batch manque. Les nouvelles tables sont incluses dans les archives SQLite.
+M10 — Les copies v3 antérieures à la table reminder sont également sauvegardées avant ajout des tables. Les modèles M5 à M10 restent dans la même archive SQLite.
