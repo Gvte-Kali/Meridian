@@ -299,3 +299,20 @@ for (const table of document.querySelectorAll('[data-finance-table]')) {
   reset.addEventListener('click',()=>{search.value='';filters.forEach(([,s])=>s.value='');headers.forEach(h=>{h.removeAttribute('aria-sort');const b=h.querySelector('.finance-sort');if(b)b.textContent=b.textContent.replace(/ [↕↑↓]$/,' ↕');});initial();apply();});
   initial();apply();
 }
+
+for(const form of document.querySelectorAll('[data-quick-expense]')){
+  const account=form.querySelector('[data-expense-account]'), envelope=form.elements.envelope;
+  const options=Array.from(envelope.options), preview=form.querySelector('[data-expense-preview]');
+  function update(){
+    const option=envelope.selectedOptions[0], amount=Number(form.elements.amount.value.replace(',','.'));
+    if(!option || !Number.isFinite(amount) || amount<=0){preview.textContent='';return;}
+    if(form.elements.booked.value!==form.elements.booked.defaultValue){preview.textContent='Le budget sera recalculé pour le cycle de la date saisie.';return;}
+    const remaining=Number(option.dataset.remaining)-amount;
+    const value=Math.abs(remaining).toLocaleString('fr-FR',{style:'currency',currency:option.dataset.currency});
+    preview.textContent=remaining<0?'⚠ Enveloppe dépassée de '+value+' — enregistrement autorisé.':'Restant après dépense : '+value;
+  }
+  function filter(){
+    envelope.replaceChildren(...options.filter(o=>o.dataset.account===account.value));update();
+  }
+  account.addEventListener('change',filter);form.addEventListener('input',update);filter();
+}
