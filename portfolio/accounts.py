@@ -4,7 +4,8 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 KINDS = ("Courant", "Joint", "Livret A", "Livret Bleu", "Autre livret",
-         "Assurance-vie", "Actif manuel", "Dette")
+         "Assurance-vie", "Actif manuel", "Crédit", "Dette personnelle")
+LIABILITIES = ("Dette", "Crédit", "Dette personnelle")
 
 
 def migrate(db):
@@ -38,16 +39,18 @@ def save(db, owner, form):
             db.execute("UPDATE manual_account SET archived=1 WHERE id=?", (ident,))
             return
         kind, currency = row["kind"], row["currency"]
+        if kind in LIABILITIES and form.get("kind") in LIABILITIES:
+            kind = form["kind"]
     else:
         kind, currency = form["kind"], form["currency"].strip().upper()
     name, bank, note = (form.get(k,"").strip() for k in ("name","bank","note"))
     if not name or max(len(name),len(bank)) > 100 or len(note)>500:
         raise ValueError("Vérifiez le nom, l’établissement et le commentaire.")
-    if kind not in KINDS or not re.fullmatch("[A-Z]{3}", currency):
+    if kind not in KINDS + ("Dette",) or not re.fullmatch("[A-Z]{3}", currency):
         raise ValueError("Type ou devise invalide.")
     balance, share = number(form["balance"]), number(form["share"])
     rate = str(number(form["rate"])) if form.get("rate") else None
-    if not 0 < share <= 100 or (kind=="Dette" and balance<0):
+    if not 0 < share <= 100 or (kind in LIABILITIES and balance<0):
         raise ValueError("Part entre 0 exclu et 100 %. Saisissez une dette en positif.")
     try:
         valued = date.fromisoformat(form["valued"])
@@ -56,8 +59,8 @@ def save(db, owner, form):
     except ValueError:
         raise ValueError("Date de solde invalide ou future.") from None
     if ident:
-        db.execute("UPDATE manual_account SET name=?, bank=?, note=? WHERE id=?",
-                   (name,bank,note,ident))
+        db.execute("UPDATE manual_account SET name=?, bank=?, note=?, kind=? WHERE id=?",
+                   (name,bank,note,kind,ident))
     else:
         ident = db.execute("""INSERT INTO manual_account(owner,name,bank,kind,currency,note)
                             VALUES(?,?,?,?,?,?)""",(owner,name,bank,kind,currency,note)).lastrowid
@@ -73,7 +76,7 @@ def overview(db, owner):
         latest = history[0]
         amount = (Decimal(latest["balance"])*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)
-        if row["kind"]=="Dette":
+        if row["kind"] in LIABILITIES:
             amount = -amount
         accounts.append(dict(row, history=history, latest=latest, amount=amount))
         if not row["archived"]:
