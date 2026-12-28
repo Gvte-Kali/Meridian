@@ -1,0 +1,11 @@
+# Audit M0 — référence 1874a44
+
+L’inventaire git ls-files couvre 6 595 lignes, dont le site documentaire et le simulateur autonome docs/simulateur servi par docs/assets/js/free-simulator.js. Ce site statique est indépendant des données privées.
+
+Le service Uvicorn charge FastAPI, appelle admin.initialize puis démarre registry.worker pendant le cycle de vie ASGI. L’interface combine Jinja2, CSS, JS, manifeste et SVG locaux. Les POST passent par app.write dans une transaction immédiate. ledger, dashboard, projection et resale calculent les positions, allocations et simulations. trade et imports gèrent le CSV Trade Republic, les règles, aperçus et confirmations. registry, enrichment, eod, logodev et api_audit traitent les métadonnées et les cours. sheets exporte des positions avec authentification de service.
+
+SQLite utilise user_version 1 puis 2 et plusieurs migrations additives au démarrage. profile contient les patrimoines, book leurs enveloppes, holding les instantanés, movement les opérations, batch les lots, orders les paliers, cash_balance le dernier solde. Les référentiels et cours sont partagés par ISIN. Le journal des imports, les réglages, utilisateurs et journaux API complètent ce schéma.
+
+Le compte de connexion et le profil financier sont distincts. Les administrateurs existants ont accès à tous les profils. Les préférences sont individuelles. Les sessions signées, les contrôles de version du compte, CSRF, la CSP et TrustedHost sont à conserver. Les copies SQLite automatiques et paramètres fournisseurs sont sensibles. L’export chiffré est distinct des copies locales. Risques à traiter en M26 : périmètre des administrateurs, consentement aux requêtes de métadonnées, taille des formulaires, secrets et audit des dépendances transitives.
+
+Docker Compose lance un service UID 10001, racine en lecture seule, volume data et dossier de copies locales. Les scripts Linux gèrent installation, mise à jour main uniquement, gestion des utilisateurs et désinstallation. La CLI hôte appelle Compose. Le contrôle CI initial cible CSV et ISIN. Les deux répertoires de tests nécessitent deux découvertes distinctes. Les scripts Chromium et de transfert nécessitent des environnements de recette séparés.
