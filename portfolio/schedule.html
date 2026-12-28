@@ -1,4 +1,4 @@
-<section><h2>Prévisions · {{ budget.month }}</h2>
+<div class="accounts-page budget-forecast"><div class="accounts-heading"><h2>Budget prévisionnel</h2>{% if calendar.accounts %}<button type="button" data-account-open="new-plan">+ Ajouter une échéance</button>{% endif %}</div>
 <p>Les jours absents du mois sont ramenés au dernier jour. Les prévisions restent séparées du budget réel.</p>
 {% macro plan(action,id='') %}{{ token(action) }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
@@ -10,24 +10,26 @@
 <label><input name="enabled" type="checkbox" value="yes" {% if not r or r.enabled %}checked{% endif %}>Actif</label>
 {% endmacro %}
 {% if calendar.accounts %}
-<details><summary>Nouvelle échéance ou salaire mensuel</summary>
+<dialog class="account-dialog" id="new-plan"><div class="accounts-heading"><h3>Ajouter un revenu ou une échéance</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <form method="post">{{ plan('plan_new') }}{{ field('Nom','name') }}
 <label>Nature<select name="kind">{% for k in calendar.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-{% for key,label in [('account','Compte'),('destination','Destination du virement interne')] %}
+{% for key,label in [('account','Compte débité ou recevant le salaire'),('destination','Destination du virement interne')] %}
 <label>{{ label }}<select name="{{ key }}">{% if key=='destination' %}<option value="">Aucune</option>{% endif %}
 {% for a in calendar.accounts %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>{% endfor %}
 {{ terms() }}{{ field('Catégorie','category','',required=false) }}
 <label><input type="checkbox" name="variable" value="yes">Variable</label>
 {{ field('Début','starts',budget.month ~ '-01','date') }}{{ field('Fin','ends','','date',false) }}
-{{ field('Commentaire','note','',required=false) }}<button>Créer</button></form></details>
+{{ field('Commentaire','note','',required=false) }}<button>Créer</button></form></dialog>
 {% endif %}
 {% for c,t in calendar.totals.items() %}
-<h3>{{ c }} · reste à vivre prévu {{ t.free }}</h3>
-<p>Salaire prévu {{ t.salary }} · sorties prévues {{ t.out }} · payées {{ t.actual }} · restantes {{ t.remaining }} · écart sur sorties rapprochées {{ t.variance }}</p>
-{% for account,value in t.accounts.items() %}<p>À provisionner · {{ account }} · {{ value }}</p>{% endfor %}
+<div class="accounts-totals">{% for label,value in [('Salaire prévu',t.salary),('Dépenses prévues',t.out-t.savings),('Épargne prévue',t.savings),('Reste disponible',t.free)] %}<article><small>{{ label }}</small><h3>{{ value|eur if c=='EUR' else value ~ ' ' ~ c }}</h3></article>{% endfor %}</div>
+<h3>Répartition par compte · {{ c }}</h3>
+<p>Besoin mensuel après salaire et virements prévus, hors solde existant. Prévoir séparément les échéances antérieures aux entrées d’argent.</p>
+<div class="account-grid">{% for f in t.funding.values() %}<article class="account-card"><h4>{{ f.name }}</h4><small>À financer en plus des entrées prévues</small><div class="account-balance">{{ f.required|eur if c=='EUR' else f.required ~ ' ' ~ c }}</div><small>Salaire : {{ f.income }} · Virements reçus : {{ f.incoming }}</small><small>Dépenses et épargne : {{ f.outgoing }} · Virements émis : {{ f.transfers }}</small><small>Solde des flux prévus : {{ f.net }}</small></article>{% endfor %}</div>
 {% endfor %}
-{% for r in calendar.lines %}
-<details><summary>{{ r.when }} · {{ r.name }} · {{ r.amount }} {{ r.currency }} · {{ r.bank }} · {{ 'Suspendu' if not r.enabled else 'Rapproché' if r.entry else 'Prévu' }}</summary>
+<h3>Échéances du mois</h3><div class="budget-events">{% for r in calendar.lines %}
+<article class="budget-event"><div class="budget-event-date">{{ r.when|fr_date }}</div><div><h4>{{ r.name }}</h4><small>{{ r.bank }} · {{ r.kind }} · {{ 'Suspendu' if not r.enabled else 'Rapproché' if r.entry else 'Prévu' }}</small></div><b>{{ '+' if r.kind=='Salaire' else '−' }}{{ r.amount|eur if r.currency=='EUR' else r.amount ~ ' ' ~ r.currency }}</b><button type="button" class="account-secondary" data-account-open="plan-{{ r.id }}">Gérer</button></article>
+<dialog class="account-dialog" id="plan-{{ r.id }}"><div class="accounts-heading"><h3>{{ r.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ r.kind }} · {{ r.category }} · {{ 'Variable' if r.variable else 'Fixe' }} · {{ r.note }}</p>
 {% if r.kind!="Salaire" %}{% from "rule.html" import rule %}<details><summary>Rappels personnalisés</summary>{{ rule(r.id,inbox.prefs.get(r.id,inbox.default),active.id,csrf) }}</details>{% endif %}
 {% if r.entry %}<form method="post">{{ plan('plan_unpay',r.id) }}
@@ -37,5 +39,5 @@ Paiement du {{ (r.booked)|fr_date }} · {{ r.actual }} <button>Dissocier</button
 <label>Opération réelle<select name="entry">{% for e in r.options %}<option value="{{ e.id }}">#{{ e.id }} · {{ (e.booked)|fr_date }} · {{ e.amount }} · {{ e.category }}</option>{% endfor %}</select></label>
 <button>Rapprocher</button></form>{% endif %}
 <form method="post">{{ plan('plan_version',r.id) }}{{ terms(r) }}<button>Modifier à partir de {{ budget.month }}</button></form>
-{% endif %}</details>
-{% else %}<p>Aucune échéance ce mois.</p>{% endfor %}</section>
+{% endif %}</dialog>
+{% else %}<p>Aucune échéance ce mois.</p>{% endfor %}</div></div>
