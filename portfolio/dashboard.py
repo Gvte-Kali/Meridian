@@ -6,7 +6,7 @@ def savings_summary(groups):
     entries=[]
     for i,g in enumerate(g for g in groups if g["book"]["kind"]!="CURRENT"):
         book=g["book"]
-        label=book["name"]
+        label=book["name"] if "name" in book.keys() else book["kind"]
         entries.append(dict(label=label,value=g["value"],idx=i%8,pct=None,path="",estimated=bool(g.get("estimated"))))
     return allocation(entries)
 

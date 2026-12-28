@@ -169,7 +169,7 @@ def license_details(meta):
     url = meta.get("LicenseUrl",{}).get("value","")
     if license in ("Public domain","CC0","CC0 1.0"):
         return license,author,""
-    if re.fullmatch(r"CC BY(?:-SA)? [1-4]\\.[05]",license) and author:
+    if re.fullmatch(r"CC BY(?:-SA)? [1-4]\.[05]",license) and author:
         parsed = urlparse(url)
         if parsed.scheme == "https" and parsed.hostname == "creativecommons.org":
             return license,author,url
