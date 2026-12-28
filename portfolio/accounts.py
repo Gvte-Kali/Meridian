@@ -14,6 +14,8 @@ def migrate(db):
         name TEXT NOT NULL, bank TEXT NOT NULL, kind TEXT NOT NULL, currency TEXT NOT NULL,
         note TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
         UNIQUE(owner,bank,name))""")
+    if "tracking_start" not in {r[1] for r in db.execute("PRAGMA table_info(manual_account)")}:
+        db.execute("ALTER TABLE manual_account ADD COLUMN tracking_start TEXT NOT NULL DEFAULT ''")
     db.execute("""CREATE TABLE IF NOT EXISTS manual_mark(
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account(id),
         valued TEXT NOT NULL, balance TEXT NOT NULL, share TEXT NOT NULL, rate TEXT,
@@ -35,6 +37,12 @@ def save(db, owner, form):
                          (ident, owner)).fetchone()
         if not row:
             raise ValueError("Compte indisponible.")
+        if form.get("action") == "account_tracking":
+            value = form.get("tracking_start", "").strip()
+            if value:
+                value = date.fromisoformat(value).isoformat()
+            db.execute("UPDATE manual_account SET tracking_start=? WHERE id=? AND owner=?", (value,ident,owner))
+            return
         if form.get("action") == "account_archive":
             db.execute("UPDATE manual_account SET archived=1 WHERE id=?", (ident,))
             return
