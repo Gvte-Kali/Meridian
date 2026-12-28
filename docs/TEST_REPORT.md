@@ -26,3 +26,4 @@ M15 TESTED — 59 + 40 tests et 15 tables restaurées. TWR, XIRR, frais, repli e
 M16 TESTED — 99 tests et contrôle ASGI de déduplication des sources sur deux comptes. Restauration de 17 tables vérifiée.
 M17 IN_PROGRESS — 100 tests et contrôle ASGI de cible, transfert sur 18 tables. Chevauchement des ETF et exposition économique aux devises indisponibles.
 M18 TESTED — 59 + 42 tests et simulation ASGI avec contrôle des titres inchangés. Répartition proportionnelle, reliquat liquide.
+M19 IN_PROGRESS — 102 tests, isolation et déduplication sur séries synthétiques. Fournisseurs distants et droits de stockage non validés.

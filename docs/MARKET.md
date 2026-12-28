@@ -1,0 +1,5 @@
+# Cours et indicateurs
+
+Les recherches automatiques de références et de logos nécessitent désormais une autorisation explicite dans Paramètres → Sources de données → OpenFIGI. Elle concerne les ISIN de tous les profils. Une désactivation prend effet aux cycles suivants. Les cours ont leurs propres autorisations. L’historisation est distincte et désactivée par défaut. Ne l’activer que si les conditions des fournisseurs autorisent le stockage. Désactiver conserve les observations déjà acquises.
+
+Les adaptateurs existants alimentent market_bar sans appel supplémentaire. EODHD fournit des séances récentes, les clôtures ajustées disponibles sont isolées des hauts et bas bruts. Twelve Data conserve la base fournisseur sans présumer un ajustement. Chaque série reste distincte par ISIN, fournisseur, ticker, marché et convention. Clôtures EUR uniquement. Une nouvelle observation de la même séance actualise la ligne. Aucun historique antérieur inventé. Pas de nouvelle dépendance yfinance. Conditions et disponibilité des offres à vérifier avant toute collecte réelle.

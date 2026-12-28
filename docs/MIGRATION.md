@@ -31,3 +31,4 @@ M14 — Le repère cumulatif v3 devient plan_fill. Copie avant création du modu
 M15 — performance_mark devient le repère de sauvegarde préalable v3. Les relevés déclaratifs sont distincts des positions et du patrimoine.
 M16 — goal_source sert de repère de sauvegarde v3. Les associations et objectifs ont été vérifiés après transfert.
 M17 — target_weight est le repère v3 de la copie cumulative avant migration.
+M19 — Copie cumulative avant création de market_bar. Réactiver les recherches de métadonnées uniquement après accord dans Sources de données.

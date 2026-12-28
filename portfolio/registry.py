@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from .admin import connect
 from .ledger import events, valid_isin
 from . import enrichment, logodev, eod, api_audit
+from . import market
 
 LOG = logging.getLogger('uvicorn.error')
 LOCK = threading.Lock()
@@ -326,6 +327,11 @@ def sync_quotes():
                     db.execute("INSERT INTO quote VALUES (?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,at=excluded.at WHERE excluded.at>=quote.at",
                                (row["isin"], value, at))
                     db.execute("INSERT OR REPLACE INTO quote_source VALUES (?,?,?)", (row["isin"], at, "Twelve Data"))
+                    if setting(db,"history_allowed")=="1" and isinstance(data.get("datetime"),str):
+                        try:
+                            market.record(db,row["isin"],"Twelve Data",row["symbol"],row["mic"],"Fournisseur",data["datetime"][:10],data,stamp())
+                        except ValueError:
+                            pass
                     if previous:
                         db.execute("INSERT INTO previous_close VALUES (?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,session=excluded.session,source=excluded.source WHERE excluded.session>=previous_close.session",(row["isin"],previous[0],previous[1],"Twelve Data"))
             success += 1
@@ -499,6 +505,8 @@ def sync_daily():
             price,session = eod.closing_price(data,today)
             fetched = stamp()
             with closing(connect()) as db, db:
+                if setting(db,"history_allowed")=="1":
+                    market.eod_bars(db,code,symbol+"."+exchange,mic,data,fetched,today)
                 db.execute("INSERT INTO daily_close VALUES (?,?,?,?,?,?) ON CONFLICT(isin) DO UPDATE SET price=excluded.price,session=excluded.session,fetched=excluded.fetched,symbol=excluded.symbol,mic=excluded.mic WHERE excluded.session>=daily_close.session",(code,price,session,fetched,symbol+"."+exchange,mic))
                 db.execute("INSERT OR REPLACE INTO eod_attempt VALUES (?,?,?)",(code,fetched,"Clôture reçue"))
             ok+=1
@@ -528,8 +536,9 @@ def worker():
         try:
             with closing(connect()) as db:
                 reference = setting(db, "reference_pending")
+                consent = setting(db,"reference_consent")=="1"
                 ref_last = setting(db, "reference_last_attempt")
-                due = bool(due_codes(db))
+                due = consent and bool(due_codes(db))
                 retry_ready = not ref_last or datetime.fromisoformat(ref_last) <= datetime.now(UTC) - timedelta(minutes=15)
                 enrichment_pending = setting(db,"enrichment_pending")
                 enrichment_last = setting(db,"enrichment_last_attempt")
@@ -540,7 +549,7 @@ def worker():
                 last = setting(db, "prices_last_attempt")
                 enabled = setting(db, "prices_enabled") == "1"
                 prices_due = eod.due(datetime.now(UTC),datetime.fromisoformat(last).astimezone(eod.PARIS).date().isoformat() if last else "",setting(db,"prices_hour","07:00"))
-            if reference or (due and retry_ready):
+            if consent and (reference or (due and retry_ready)):
                 try:
                     sync_reference()
                 except Exception as exc:
@@ -549,7 +558,7 @@ def worker():
                     with closing(connect()) as db, db:
                         put(db, "reference_status", "Synchronisation interrompue : " + message)
                         put(db, "reference_last_attempt", stamp())
-            if enrichment_pending or enrichment_due:
+            if consent and (enrichment_pending or enrichment_due):
                 try:
                     enrich_local()
                 except Exception as exc:

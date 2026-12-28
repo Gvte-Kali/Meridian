@@ -197,6 +197,9 @@ def write(db, session, form, owner, context):
         context["rebalance"] = allocation.simulate(db,owner,form)
         return
 
+    if action=="history_allowed":
+        return registry.put(db,"history_allowed","1" if form.get("allow")=="yes" else "0")
+
     if action=="weight":
         from . import allocation
         return allocation.save(db,owner,form)
@@ -268,6 +271,8 @@ def write(db, session, form, owner, context):
     if action in ("profile", "rename", "book", "holding") and not 1 <= len(name) <= 80:
         raise ValueError("Nom obligatoire, 80 caractères maximum.")
     if action in ("provider_config", "figi_config", "prices_config"):
+        if action=="figi_config":
+            registry.put(db,"reference_consent","1" if form.get("reference_consent")=="yes" else "0")
         keys = ("figi_key",) if action == "figi_config" else ("prices_key",) if action == "prices_config" else ("figi_key", "prices_key")
         for key in keys:
             value = form.get(key, "").strip()
@@ -316,10 +321,14 @@ def write(db, session, form, owner, context):
             registry.put(db,"enrichment_pending","new")
             registry.put(db,"enrichment_status","Recherche des logos demandée…")
     elif action == "logo_sync":
+        if registry.setting(db,"reference_consent")!="1":
+            raise ValueError("Autorisez les recherches externes dans Sources de données.")
         db.execute("DELETE FROM logo_attempt")
         registry.put(db,"enrichment_pending","new")
         registry.put(db,"enrichment_status","Recherche des logos demandée…")
     elif action == "reference_sync":
+        if registry.setting(db,"reference_consent")!="1":
+            raise ValueError("Autorisez les recherches externes dans Paramètres, Sources de données.")
         registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
         registry.put(db, "reference_status", "Synchronisation demandée…")
         registry.put(db,"enrichment_pending","all" if form.get("refresh")=="yes" else "new")
@@ -853,6 +862,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["eod_enabled"] = registry.setting(db,"eod_enabled")=="1"
                 context["logo_configured"] = bool(registry.setting(db,"logo_key"))
                 context["figi_configured"] = bool(registry.setting(db,"figi_key"))
+                context["reference_consent"] = registry.setting(db,"reference_consent")=="1"
+                context["history_allowed"] = registry.setting(db,"history_allowed")=="1"
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))
                 cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}
                 listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
