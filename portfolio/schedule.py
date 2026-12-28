@@ -6,7 +6,7 @@ from decimal import Decimal
 from . import journal, budget
 from .bank_csv import money
 
-KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salaire")
+KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salaire", "Contribution")
 
 
 def migrate(db):
@@ -236,7 +236,7 @@ def choices(db, owner, row, month):
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id) ORDER BY e.booked""",
             (row["account"], start.isoformat(), end.isoformat()),
         )
-        if (Decimal(e["amount"]) > 0) == (row["kind"] == "Salaire")
+        if (Decimal(e["amount"]) > 0) == (row["kind"] in ("Salaire","Contribution"))
         and (row["kind"] != "Plan d’épargne" or e["category"] in ("Plan", "Achat de titres", "À classer"))
         and (
             row["kind"] in ("Virement interne", "Épargne", "Plan d’épargne")
@@ -265,7 +265,7 @@ def calendar_view(db, owner, month, use_cycle=False):
             dict(
                 row,
                 when=when,
-                period=period, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
+                destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
                 options=(
                     choices(db, owner, row, period)
                     if row["enabled"] and (not paid or variable)
@@ -279,6 +279,7 @@ def calendar_view(db, owner, month, use_cycle=False):
             row["currency"],
             dict(
                 salary=Decimal(0),
+                contributions=Decimal(0),
                 out=Decimal(0),
                 actual=Decimal(0),
                 remaining=Decimal(0),
@@ -290,16 +291,19 @@ def calendar_view(db, owner, month, use_cycle=False):
             ),
         )
         amount = Decimal(row["amount"])
-        f = t["funding"].setdefault(row["account"], dict(name=row["bank"], income=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
+        f = t["funding"].setdefault(row["account"], dict(name=row["bank"], income=Decimal(0), contributions=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
         if row["kind"] == "Salaire":
             t["salary"] += amount
             f["income"] += amount
+        elif row["kind"] == "Contribution":
+            t["contributions"] += amount
+            f["contributions"] += amount
         elif row["kind"] == "Virement interne":
             t["transfers"] += amount
             f["transfers"] += amount
             dest = db.execute("SELECT id,name,currency FROM manual_account WHERE id=? AND owner=? AND archived=0", (row["destination"],owner)).fetchone()
             if dest and dest["currency"]==row["currency"]:
-                target = t["funding"].setdefault(dest["id"], dict(name=dest["name"], income=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
+                target = t["funding"].setdefault(dest["id"], dict(name=dest["name"], income=Decimal(0), contributions=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
                 target["incoming"] += amount
         else:
             f["outgoing"] += amount
@@ -313,12 +317,12 @@ def calendar_view(db, owner, month, use_cycle=False):
                 t["remaining"] += remaining
                 label = f"{row['bank']} (#{row['account']})"
                 t["accounts"][label] = t["accounts"].get(label, Decimal(0)) + remaining
-        t["free"] = t["salary"] - t["out"]
+        t["free"] = t["salary"] + t["contributions"] - t["out"]
         t["variance"] = t["actual"] + t["remaining"] - t["out"]
     for t in totals.values():
         for f in t["funding"].values():
-            f["required"] = max(Decimal(0), f["outgoing"] + f["transfers"] - f["income"] - f["incoming"])
-            f["net"] = f["income"] + f["incoming"] - f["outgoing"] - f["transfers"]
+            f["required"] = max(Decimal(0), f["outgoing"] + f["transfers"] - f["income"] - f["contributions"] - f["incoming"])
+            f["net"] = f["income"] + f["contributions"] + f["incoming"] - f["outgoing"] - f["transfers"]
     return dict(
         lines=sorted(lines, key=lambda x: (x["kind"]!="Salaire",x["when"])),
         cycle=settings, cycle_start=start.isoformat(), cycle_end=(end-timedelta(days=1)).isoformat(),
@@ -343,7 +347,7 @@ def treasury(db, owner, lines, start, end, today=None):
         if a["archived"] or a["kind"] in LIABILITIES:
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
-            balance=a["balance"],reference=a["latest"]["valued"],events=[],days=[],
+            balance=a["balance"],reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
             fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
     for r in lines:
         if not r["enabled"] or not r["remaining"] or r["account"] not in result:
@@ -351,15 +355,18 @@ def treasury(db, owner, lines, start, end, today=None):
         a=result[r["account"]]
         amount=r["remaining"]
         when=max(today,r["when"])
-        incoming=r["kind"]=="Salaire"
-        a["events"].append(dict(when=when,name=r["name"],amount=amount if incoming else -amount,overdue=r["when"]<today))
+        incoming=r["kind"] in ("Salaire","Contribution")
+        a["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount if incoming else -amount,overdue=r["when"]<today))
         key="income" if incoming else "transfers" if r["kind"]=="Virement interne" else "investments" if r["kind"] in ("Épargne","Plan d’épargne") else "variable" if r["variable"] else "fixed"
         a[key]+=amount
+        if r["kind"]=="Contribution":
+            a["contributions"]+=amount
         if r["kind"]=="Virement interne" and r["destination"] in result:
             target=result[r["destination"]]
             if target["currency"]==a["currency"]:
-                target["events"].append(dict(when=when,name=r["name"],amount=amount,overdue=r["when"]<today))
+                target["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount,overdue=r["when"]<today))
                 target["income"]+=amount
+                target["incoming_transfers"]+=amount
     for a in result.values():
         balance=a["balance"]
         a["minimum"]=balance
