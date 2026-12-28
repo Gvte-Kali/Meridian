@@ -35,3 +35,7 @@ Sous Comptes, ouvrir une ligne pour la classer. Les candidats au rapprochement s
 ## Budget
 
 Sélectionner un mois, une catégorie et un plafond. Le disponible est le plafond moins les dépenses brutes de la catégorie. Les remboursements réduisent les dépenses globales. La capacité est le revenu moins les dépenses nettes. Le taux est cette capacité divisée par le revenu, arrondie au centième de pourcentage. Sans revenu il est indisponible. Les montants sont ceux du journal bancaire complet, y compris les comptes joints à 100 %, par devise. Virements et investissements sont exclus. Les opérations de signe incohérent ou non classées sont signalées. Les absences de relevé ne sont pas détectables automatiquement.
+
+## Prévisions
+
+Dans Budget, créer une échéance ou un salaire. Les 29, 30 et 31 sont plafonnés au dernier jour du mois. La modification du jour, du montant ou du statut prend effet au mois choisi et se propage jusqu’à la prochaine version. Les mois passés restent intacts. Une échéance est rapprochée explicitement avec un mouvement du même mois, même compte et signe compatible. Le paiement peut différer de la provision. Le classer également dans le journal pour le budget réel. Dissocier avant annulation. Salaire moins toutes les sorties prévues donne le reste à vivre prévisionnel, y compris les sommes à réserver pour virements et épargne. Le budget réel ne reprend jamais ces prévisions.

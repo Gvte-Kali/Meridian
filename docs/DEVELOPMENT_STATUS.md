@@ -17,3 +17,5 @@ M6 TESTED — 59 + 29 tests. Validation réelle Revolut et Crédit Mutuel BLOCKE
 M7 TESTED — 59 + 30 tests dont liaison, isolation, refus d’annulation et dissociation. Parcours ASGI de M5 rejoué. Registre courtier encore séparé.
 
 M8 TESTED — 59 + 31 tests et rendu ASGI. Budget du journal bancaire, sans consolidation du courtier.
+
+M9 TESTED — 59 + 32 tests dont février bissextile, versions, rapprochement et écarts. Paiements du même mois uniquement.

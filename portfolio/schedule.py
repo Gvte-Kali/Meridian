@@ -1,0 +1,133 @@
+"""Versioned monthly plans, matched only on explicit confirmation."""
+import calendar
+from datetime import date
+from decimal import Decimal
+from . import journal, budget
+from .bank_csv import money
+
+KINDS = ("Dépense","Virement interne","Épargne","Salaire")
+
+
+def migrate(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS recurring(
+        id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile,
+        account INTEGER NOT NULL REFERENCES manual_account, destination INTEGER REFERENCES manual_account,
+        name TEXT NOT NULL, kind TEXT NOT NULL, category TEXT NOT NULL,
+        variable INTEGER NOT NULL, starts TEXT NOT NULL, ends TEXT, note TEXT NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS recurrence_version(
+        item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
+        amount TEXT NOT NULL, due INTEGER NOT NULL, enabled INTEGER NOT NULL,
+        PRIMARY KEY(item,period))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS paid(
+        item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
+        entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry, PRIMARY KEY(item,period))""")
+
+
+def due(month,day):
+    first = date.fromisoformat(month+"-01")
+    return first.replace(day=min(day,calendar.monthrange(first.year,first.month)[1]))
+
+
+def occurrences(db,owner,month):
+    return db.execute("""SELECT r.*,v.amount,v.enabled,v.due,a.name bank,a.currency,
+        p.entry,e.amount actual,e.booked FROM recurring r JOIN manual_account a ON a.id=r.account
+        JOIN recurrence_version v ON v.item=r.id
+        LEFT JOIN paid p ON p.item=r.id AND p.period=?
+        LEFT JOIN bank_entry e ON e.id=p.entry
+        WHERE r.owner=? AND v.period=(SELECT max(period) FROM recurrence_version
+        WHERE item=r.id AND period<=?) AND (r.ends IS NULL OR r.ends>=?)""",
+        (month,owner,month,month+"-01")).fetchall()
+
+
+def handle(db,owner,form):
+    if str(owner)!=form["scope_profile"]:
+        raise ValueError("Profil modifié.")
+    action = form["action"]
+    month = budget.period(form["period"])
+    if action=="plan_new":
+        try:
+            start = date.fromisoformat(form["starts"])
+            end = date.fromisoformat(form["ends"]) if form.get("ends") else None
+        except ValueError:
+            raise ValueError("Dates invalides.") from None
+        month = start.isoformat()[:7]
+        kind, name = form["kind"], form["name"].strip()
+        dest = form.get("destination") or None
+        valid = {str(r[0]):r[1] for r in db.execute("""SELECT id,currency FROM manual_account
+                 WHERE owner=? AND archived=0 AND kind!='Dette'""",(owner,))}
+        account = form["account"]
+        if (not name or len(name)>100 or kind not in KINDS or account not in valid or
+                (dest and (kind!="Virement interne" or dest==account or valid.get(dest)!=valid[account]))
+                or (end and end<start) or len(form["category"])>80 or len(form["note"])>500):
+            raise ValueError("Vérifiez les dates, les comptes et les champs de l’échéance.")
+        item = db.execute("""INSERT INTO recurring(owner,account,destination,name,kind,category,
+            variable,starts,ends,note) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+            (owner,account,dest,name,kind,form["category"],int(form.get("variable")=="yes"),
+             start.isoformat(),end.isoformat() if end else None,form["note"])).lastrowid
+    else:
+        row = next((r for r in occurrences(db,owner,month) if str(r["id"])==form["item"]),None)
+        if not row:
+            raise ValueError("Échéance inconnue.")
+        item = row["id"]
+        when = due(month,row["due"]).isoformat()
+        if when<row["starts"] or (row["ends"] and when>row["ends"]):
+            raise ValueError("Échéance hors période.")
+        if action=="plan_unpay":
+            db.execute("DELETE FROM paid WHERE item=? AND period=?",(item,month))
+            return
+        if action=="plan_pay":
+            if not row["enabled"] or not any(str(e["id"])==form["entry"] for e in choices(db,owner,row,month)):
+                raise ValueError("Paiement indisponible.")
+            db.execute("INSERT INTO paid VALUES(?,?,?)",(item,month,form["entry"]))
+            return
+        if db.execute("SELECT 1 FROM paid WHERE item=? AND period>=?",(item,month)).fetchone():
+            raise ValueError("Dissociez les paiements futurs avant modification.")
+        if month<date.today().isoformat()[:7] or row["entry"]:
+            raise ValueError("Mois passé ou déjà rapproché.")
+    amount = money(form["amount"])
+    day = form["due"]
+    if amount<=0 or not day.isascii() or not day.isdigit() or len(day)>2 or not 1<=int(day)<=31:
+        raise ValueError("Montant positif et jour de 1 à 31 requis.")
+    db.execute("""INSERT INTO recurrence_version VALUES(?,?,?,?,?)
+        ON CONFLICT(item,period) DO UPDATE SET amount=excluded.amount,
+        due=excluded.due,enabled=excluded.enabled""",
+        (item,month,str(amount),int(day),int(form.get("enabled")=="yes")))
+
+
+def choices(db,owner,row,month):
+    return [e for e in journal.entries(db,owner,""" AND a.id=? AND e.booked BETWEEN ? AND ?
+            AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id) ORDER BY e.booked""",
+            (row["account"],month+"-01",month+"-31"))
+            if (Decimal(e["amount"])>0)==(row["kind"]=="Salaire")
+            and (row["kind"] in ("Virement interne","Épargne") or
+                 not e["category"].startswith(("Interne #","Virement")))]
+
+
+def calendar_view(db,owner,month):
+    lines, totals = [], {}
+    for row in occurrences(db,owner,month):
+        when = due(month,row["due"]).isoformat()
+        if when<row["starts"] or (row["ends"] and when>row["ends"]):
+            continue
+        paid = row["entry"] is not None
+        lines.append(dict(row,when=when,options=choices(db,owner,row,month) if row["enabled"] and not paid else []))
+        if not row["enabled"]:
+            continue
+        t = totals.setdefault(row["currency"],dict(salary=Decimal(0),out=Decimal(0),
+                              actual=Decimal(0),remaining=Decimal(0),accounts={}))
+        amount = Decimal(row["amount"])
+        if row["kind"]=="Salaire":
+            t["salary"] += amount
+        else:
+            t["out"] += amount
+            if paid:
+                t["actual"] += abs(Decimal(row["actual"]))
+            else:
+                t["remaining"] += amount
+                label = f"{row['bank']} (#{row['account']})"
+                t["accounts"][label] = t["accounts"].get(label,Decimal(0))+amount
+        t["free"] = t["salary"]-t["out"]
+        t["variance"] = t["actual"]+t["remaining"]-t["out"]
+    return dict(lines=sorted(lines,key=lambda x:x["when"]),totals=totals,kinds=KINDS,
+                accounts=db.execute("""SELECT id,name,currency FROM manual_account
+                    WHERE owner=? AND archived=0 AND kind!='Dette'""",(owner,)).fetchall())

@@ -188,6 +188,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("plan_new","plan_version","plan_pay","plan_unpay"):
+        from . import schedule
+        return schedule.handle(db,owner,form)
+
     if action=="budget_limit":
         from . import budget
         return budget.save(db,owner,form)
@@ -666,6 +670,8 @@ async def index(request: Request, page: str = "patrimoine"):
             if page=="patrimoine" and context["tab"]=="budget":
                 from . import budget
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
+                from . import schedule
+                context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"])
             if page == "patrimoine" and context["tab"] == "courant":
                 from . import accounts
                 context["manual"] = accounts.overview(db, owner)

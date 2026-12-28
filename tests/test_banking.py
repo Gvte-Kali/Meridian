@@ -17,6 +17,8 @@ class Banking(unittest.TestCase):
         self.db.executescript('PRAGMA foreign_keys=ON; CREATE TABLE profile(id INTEGER PRIMARY KEY); INSERT INTO profile VALUES(1),(2);')
         accounts.migrate(self.db)
         banking.migrate(self.db)
+        from portfolio import schedule
+        schedule.migrate(self.db)
         accounts.save(self.db,1,dict(name='Test',kind='Courant',currency='EUR',balance='1',
                                      share='100',valued='2024-01-01'))
         self.db.commit()
@@ -118,3 +120,31 @@ class Banking(unittest.TestCase):
         self.assertEqual(now['missing'],1)
         self.assertEqual(str(now['lines'][0]['gap']),'4.45')
         self.assertFalse(budget.view(self.db,2,'2024-01')['groups'])
+
+    def plan(self):
+        from portfolio import schedule
+        schedule.handle(self.db,1,dict(action='plan_new',scope_profile='1',period='2024-01',
+            starts='2024-01-01',account='1',kind='Dépense',name='Test',note='',category='',
+            due='31',amount='100',enabled='yes',variable='yes'))
+
+    def test_calendar(self):
+        from portfolio import schedule, journal
+        for day in (29,30,31):
+            self.assertEqual(schedule.due('2024-02',day).day,29)
+            self.assertEqual(schedule.due('2025-02',day).day,28)
+        self.plan()
+        journal.manual(self.db,1,1,dict(account='1',booked='2024-02-25',amount='-92.50'))
+        schedule.handle(self.db,1,dict(action='plan_pay',item='1',period='2024-02',
+                                      scope_profile='1',entry='1'))
+        self.db.commit()
+        totals = schedule.calendar_view(self.db,1,'2024-02')['totals']['EUR']
+        self.assertEqual(totals['remaining'],0)
+        self.assertEqual(str(totals['variance']),'-7.50')
+        with self.assertRaises(ValueError):
+            self.run_form('bank_void',batch='1',agree='yes')
+        change = dict(action='plan_version',scope_profile='1',period='2099-01',
+                      item='1',due='15',amount='95',enabled='yes')
+        schedule.handle(self.db,1,change)
+        self.assertEqual(schedule.calendar_view(self.db,1,'2098-12')['totals']['EUR']['out'],100)
+        self.assertEqual(schedule.calendar_view(self.db,1,'2099-02')['totals']['EUR']['out'],95)
+        self.assertFalse(schedule.calendar_view(self.db,2,'2099-02')['lines'])
