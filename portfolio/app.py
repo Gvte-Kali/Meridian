@@ -201,6 +201,10 @@ def write(db, session, form, owner, context):
         if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
             raise HTTPException(403)
 
+    if action in ("whole","split"):
+        from . import operations
+        return operations.change(db,owner,form)
+
     if action=="fundamentals":
         from . import fundamentals
         return fundamentals.save(db,owner,form)
@@ -590,29 +594,38 @@ def write(db, session, form, owner, context):
         if action == "holding":
             if (book, code) in rows:
                 raise ValueError("Position existante dans ce portefeuille.")
+            from . import operations
             units = number(form["units"])
-            db.execute(
+            average,note = operations.conversion(form,number(form["average"]))
+            if form.get("whole")=="yes":
+                operations.require_whole(units)
+            holding = db.execute(
                 "INSERT INTO holding(book,isin,name,units,cost,created) VALUES (?,?,?,?,?,?)",
                 (
                     book,
                     code,
                     name,
                     str(units),
-                    str(units * number(form["average"])),
+                    str(units * average),
                     now(),
                 ),
-            )
+            ).lastrowid
+            operations.record(db,holding,None,note)
+            if form.get("whole")=="yes":
+                db.execute("INSERT INTO whole_security VALUES(?)",(holding,))
         elif (book, code) not in rows:
             raise ValueError("Position introuvable.")
         if action == "movement":
+            from . import operations
+            converted,note = operations.conversion(form,number(form["amount"]))
             qty, cost, units, amount, fees, realized, dividend = manual_change(
-                rows[book, code], form
+                rows[book, code], form, converted=converted
             )
             holding = db.execute(
                 "UPDATE holding SET units=?, cost=? WHERE book=? AND isin=? RETURNING id",
                 (str(qty), str(cost), book, code),
             ).fetchone()[0]
-            db.execute(
+            movement = db.execute(
                 """INSERT INTO movement(holding,side,units,amount,fees,realized,dividend,created)
                           VALUES (?,?,?,?,?,?,?,?)""",
                 (
@@ -625,7 +638,8 @@ def write(db, session, form, owner, context):
                     str(dividend),
                     now(),
                 ),
-            )
+            ).lastrowid
+            operations.record(db,holding,movement,note)
         if action == "previous_close":
             from datetime import date
             session_date = date.fromisoformat(form["close_session"])
@@ -637,7 +651,7 @@ def write(db, session, form, owner, context):
         if action in ("holding", "quote") and form.get("price"):
             db.execute(
                 "INSERT OR REPLACE INTO quote VALUES (?,?,?)",
-                (code, str(number(form["price"])), now()),
+                (code, str(number(form["price"])), datetime.now(UTC).isoformat(timespec="microseconds")),
             )
         if action in ("simulate", "order"):
             row = rows[book, code]

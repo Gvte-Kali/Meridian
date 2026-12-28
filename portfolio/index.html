@@ -66,7 +66,7 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if selected_group and not selected_group.cash %}<details {% if not selected_group.rows %}open{% endif %}><summary>＋ Ajouter une position</summary>
 <form method="post">{{ token('holding') }}<input type="hidden" name="book" value="{{ selected_group.book.id }}">
 {{ field('Nom du titre','name') }}<label>ISIN<input name="isin" list="known-isins" required></label>
-<datalist id="known-isins">{% for code,meta in metadata.items() %}<option value="{{ code }}">{{ meta.name }}</option>{% endfor %}</datalist>{{ field('Quantité','units') }}{{ field('Prix moyen frais inclus (€)','average') }}{{ field('Cours de référence (€) · facultatif','price','','text',false) }}<button>Enregistrer</button></form></details>
+<datalist id="known-isins">{% for code,meta in metadata.items() %}<option value="{{ code }}">{{ meta.name }}</option>{% endfor %}</datalist>{{ field('Quantité','units') }}{{ field('Prix moyen frais inclus','average') }}{% include 'fx_fields.html' %}<label><input type="checkbox" name="whole" value="yes">Titres entiers uniquement</label>{{ field('Cours de référence (€) · facultatif','price','','text',false) }}<button>Enregistrer</button></form></details>
 {% endif %}
 {% if selected_group.rows %}<input data-position-filter type="search" placeholder="Rechercher un titre ou un ISIN" aria-label="Recherche">{% endif %}
 {% for group in [selected_group] %}<section><div class="bar"><h3>{% if group.book.kind not in ('CTO','PEA') %}{{ {'LIVRET_A':'Livret A','CURRENT':'Compte courant','AV':'Assurance vie','CRYPTO':'Cryptomonnaies','BOND':'Obligations'}.get(group.book.kind,group.book.kind) }} · {% endif %}{{ group.book.name }}</h3><b>{{ group.value|eur }}</b></div>
@@ -88,11 +88,12 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 <form method="post">{{ token("previous_close") }}{{ identity(p) }}{{ field("Clôture (€ par titre)","close_price") }}{{ field("Date de la séance","close_session","","date") }}<button>Enregistrer la clôture</button></form>
 <details><summary>Identité du titre</summary><form method="post">{{ token('instrument') }}{{ identity(p) }}{{ field('Nom officiel','name',p.name) }}{{ field('Ticker (place à vérifier)','ticker',p.get('ticker',''),'text',false) }}<input type="hidden" name="logo" value="{{ p.get('logo','') }}"><button>Enregistrer</button></form></details>
 {% if p.manual %}
+{% include 'operations.html' %}
 <details><summary>Enregistrer une opération réalisée</summary>
 <form method="post">{{ token('movement') }}{{ identity(p) }}
 <label>Opération<select name="side"><option>achat</option><option>vente</option><option>dividende</option></select></label>
 {{ field('Quantité (sauf dividende)','quantity','','text',false) }}
-{{ field('Prix unitaire ou dividende total (€)','amount') }}{{ field('Frais (€)','fees','0') }}
+{{ field('Prix unitaire ou dividende total','amount') }}{% include 'fx_fields.html' %}{{ field('Frais (€)','fees','0') }}
 <button>Confirmer l’opération</button></form></details>
 Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}

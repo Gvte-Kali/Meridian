@@ -55,3 +55,5 @@ M17 TESTED — 107 tests, chevauchement partiel, doublons et dates contrôlés, 
 M21 TESTED — 109 tests, formulaire ETF et lecture ASGI, 22 tables restaurées. Saisie documentaire manuelle. Aucune vérification externe des données.
 
 M11 TESTED — 110 tests, dont dates, retraits, valeurs négatives, devises et couverture. Rendu ASGI et transferts vérifiés. Flux déclarés dans Analyses.
+
+M13 TESTED — 111 tests et contrôle ASGI de division, ancien cours écarté et nouveau cours valorisé. 25 tables restaurées. Imports courtier en EUR, pas de soulte ni de changement d’ISIN.

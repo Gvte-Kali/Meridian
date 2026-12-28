@@ -282,7 +282,31 @@ assert "Ajouter les données publiées" in c.get("/parametres?tab=registry").tex
 post("wealth_mark",scope_profile="1")
 r=c.get("/patrimoine")
 assert "Évolution du net connu" in r.text and "Résultat hors flux" in r.text
+book_url="/patrimoine?tab=dashboard&book=1"
+assert "Division ou regroupement" in c.get(book_url).text
+split=dict(scope_profile="1",book="1",isin=code,new="2",old="1",expected="1.5",
+           effective="2025-01-01",evidence="Test fictif",confirm="yes")
+post("previous_close",book="1",isin=code,close_price="22",close_session="2024-12-31")
+post("split",**split)
+post("split",**split)
+assert "Valorisation suspendue" in c.get(book_url).text
+post("quote",book="1",isin=code,price="6")
+assert "Valorisation suspendue" not in c.get(book_url).text
+with closing(connect()) as db:
+    from portfolio.ledger import positions
+    assert positions(db,1)[1,code]["value"]==18
+post("whole",book="1",isin=code,scope_profile="1",whole="yes")
+post("movement",book="1",isin=code,side="achat",quantity="0.5",amount="10",fees="1")
+post("movement",book="1",isin=code,side="achat",quantity="1",amount="10",fees="1",
+     currency="USD",fx="0.9",effective="2025-01-01",evidence="Fictif")
+with closing(connect()) as db:
+    from decimal import Decimal
+    units,cost=db.execute("SELECT units,cost FROM holding WHERE book=1").fetchone()
+    assert Decimal(units)==4 and Decimal(cost)==25,(units,cost)
+assert "Conversions en euros" in c.get(book_url).text
+
 tables = (
+    "share_split","whole_security","conversion_note",
     "issuer_record",
     "fund_report", "constituent",
     "market_bar",
