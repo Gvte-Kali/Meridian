@@ -12,6 +12,7 @@ KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salai
 def migrate(db):
     db.execute("""CREATE TABLE IF NOT EXISTS budget_cycle(
         owner INTEGER PRIMARY KEY REFERENCES profile, mode TEXT NOT NULL, day INTEGER NOT NULL)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS budget_cycle_version(owner INTEGER NOT NULL REFERENCES profile, period TEXT NOT NULL, mode TEXT NOT NULL, day INTEGER NOT NULL, PRIMARY KEY(owner,period))""")
     db.execute(
         """CREATE TABLE IF NOT EXISTS recurring(
         id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile,
@@ -51,10 +52,25 @@ def shift_month(month, offset):
 
 def cycle_settings(db, owner):
     row = db.execute("SELECT mode,day FROM budget_cycle WHERE owner=?", (owner,)).fetchone()
-    return dict(row) if row else dict(mode="civil",day=1)
+    base = dict(row) if row else dict(mode="civil",day=1)
+    base["versions"] = [dict(v) for v in db.execute("SELECT period,mode,day FROM budget_cycle_version WHERE owner=? ORDER BY period",(owner,))]
+    return base
+
+
+def cycle_start(month, settings):
+    selected = settings
+    for version in settings.get("versions", []):
+        if version["period"] <= month:
+            selected = version
+    mode, day = selected["mode"], selected["day"]
+    return due(shift_month(month,-1) if mode=="end" else month, 1 if mode=="civil" else day)
 
 
 def cycle_bounds(month, settings):
+    return cycle_start(month,settings),cycle_start(shift_month(month,1),settings)
+
+
+def legacy_cycle_bounds(month, settings):
     mode,day = settings["mode"],settings["day"]
     if mode=="civil":
         return due(month,1),due(shift_month(month,1),1)
@@ -64,6 +80,12 @@ def cycle_bounds(month, settings):
 
 def cycle_month(day, settings):
     month = day.isoformat()[:7]
+    if settings.get("versions"):
+        for offset in (-1,0,1,2):
+            candidate=shift_month(month,offset)
+            start,end=cycle_bounds(candidate,settings)
+            if start<=day<end:
+                return candidate
     if settings["mode"] == "civil":
         return month
     if day < due(month, settings["day"]):
@@ -100,7 +122,22 @@ def handle(db, owner, form):
         raw = form.get("cycle_day","")
         if mode not in ("civil","start","middle","end") or not raw.isascii() or not raw.isdigit() or len(raw)>2 or not 1<=int(raw)<=31:
             raise ValueError("Cycle de salaire invalide.")
-        db.execute("INSERT INTO budget_cycle VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET mode=excluded.mode,day=excluded.day", (owner,mode,int(raw)))
+        settings=cycle_settings(db,owner)
+        effective=form.get("effective_period","").strip()
+        if effective:
+            effective=budget.period(effective)
+            if effective < cycle_month(date.today(),settings):
+                raise ValueError("Le changement ne peut pas modifier un cycle passé.")
+            proposed=dict(settings,versions=sorted([v for v in settings["versions"] if v["period"]!=effective]+[dict(period=effective,mode=mode,day=int(raw))],key=lambda v:v["period"]))
+            for p in (shift_month(effective,-1),effective):
+                start,end=cycle_bounds(p,proposed)
+                if start>=end:
+                    raise ValueError("Ce changement crée un cycle vide ou inversé.")
+            db.execute("INSERT INTO budget_cycle_version VALUES(?,?,?,?) ON CONFLICT(owner,period) DO UPDATE SET mode=excluded.mode,day=excluded.day",(owner,effective,mode,int(raw)))
+        elif not settings["versions"] and not db.execute("SELECT 1 FROM budget_cycle WHERE owner=?",(owner,)).fetchone():
+            db.execute("INSERT INTO budget_cycle VALUES(?,?,?)",(owner,mode,int(raw)))
+        else:
+            raise ValueError("Indiquez le premier mois du nouveau cycle.")
         return
     if action == "plan_new":
         try:
@@ -249,7 +286,11 @@ def calendar_view(db, owner, month, use_cycle=False):
     lines, totals = [], {}
     settings = cycle_settings(db,owner) if use_cycle else dict(mode="civil",day=1)
     start,end = cycle_bounds(month,settings)
-    periods = sorted({start.isoformat()[:7],(end-timedelta(days=1)).isoformat()[:7]})
+    periods=[]
+    p=start.isoformat()[:7]
+    while p <= (end-timedelta(days=1)).isoformat()[:7]:
+        periods.append(p)
+        p=shift_month(p,1)
     for period,row in ((p,r) for p in periods for r in occurrences(db,owner,p)):
         when = due(period,row["due"]).isoformat()
         if not start.isoformat() <= when < end.isoformat():
