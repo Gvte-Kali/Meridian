@@ -446,3 +446,9 @@ for(const select of document.querySelectorAll('[data-operation-type]')){
  const update=()=>{for(const panel of dialog.querySelectorAll('[data-operation-panel]'))panel.hidden=panel.dataset.operationPanel!==select.value;};
  select.addEventListener('change',update);update();
 }
+
+for(const form of document.querySelectorAll('[data-operation-panel="transfer"] form')){
+ const source=form.elements.account, refund=form.elements.refund_envelope;
+ const update=()=>{for(const option of refund.options){option.hidden=option.disabled=!!option.dataset.source&&option.dataset.source!==source.value;}if(refund.selectedOptions[0]?.disabled)refund.value='';};
+ source.addEventListener('change',update);update();
+}

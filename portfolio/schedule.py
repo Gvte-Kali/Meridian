@@ -38,6 +38,9 @@ def migrate(db):
     db.execute("""CREATE TABLE IF NOT EXISTS confirmed_occurrence(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, PRIMARY KEY(item,period))""")
     db.execute("""CREATE TABLE IF NOT EXISTS partial_payment(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry)""")
 
+    if "refund_envelope" not in {r[1] for r in db.execute("PRAGMA table_info(recurring)")}:
+        db.execute("ALTER TABLE recurring ADD COLUMN refund_envelope INTEGER REFERENCES expense_envelope(id)")
+
     def additional(row, old, end):
         month = old.isoformat()[:7]
         rule = rule_at(db,row["id"],month)
@@ -61,6 +64,8 @@ def duration(db,owner,form):
     if not row:
         raise ValueError("Échéance inconnue.")
     end = terms.parse(form)
+    if row["refund_envelope"] and (not end or end.isoformat()[:7]!=row["starts"][:7]):
+        raise ValueError("Un remboursement d’enveloppe doit rester ponctuel.")
     terms.validate(row,end,form)
     if end:
         month = end.isoformat()[:7]
@@ -169,11 +174,21 @@ def handle(db, owner, form):
     if action == "transfer_once":
         booked = date.fromisoformat(form["booked"])
         stamp = booked.isoformat()
-        return handle(db,owner,dict(action="plan_new",scope_profile=str(owner),
+        from . import envelopes
+        refund = form.get("refund_envelope") or None
+        if refund:
+            period = cycle_month(booked,cycle_settings(db,owner))
+            env = next((e for e in envelopes.view(db,owner,period)["rows"] if str(e["id"])==refund and str(e["account"])==form["account"] and not e["account_archived"] and not e["category_archived"] and e["starts"]<=stamp and (not e["ends"] or stamp<=e["ends"])),None)
+            if not env or booked>date.today():
+                raise ValueError("Enveloppe indisponible pour ce remboursement.")
+        item = handle(db,owner,dict(action="plan_new",scope_profile=str(owner),
             period=stamp[:7],starts=stamp,ends=stamp,
             kind="Virement interne",name=form.get("name","").strip() or "Virement ponctuel",
             account=form["account"],destination=form["destination"],category="",note="",
             amount=form["amount"],due=str(booked.day),enabled="yes"))
+        if refund:
+            db.execute("UPDATE recurring SET refund_envelope=? WHERE id=? AND owner=?",(refund,item,owner))
+        return
     if action == "plan_duration":
         return duration(db,owner,form)
     month = budget.period(form["period"])
@@ -329,6 +344,8 @@ def handle(db, owner, form):
         due=excluded.due,enabled=excluded.enabled""",
         (item, month, str(amount), int(day), int(form.get("enabled") == "yes")),
     )
+
+    return item
 
 
 def choices(db, owner, row, month):

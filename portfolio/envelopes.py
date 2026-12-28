@@ -130,7 +130,18 @@ def view(db,owner,period):
             WHERE envelope=? AND booked>=? AND booked<? AND entry IS NULL AND (? IS NULL OR booked<=?)""",
             (r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
         confirmed=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense WHERE envelope=? AND booked>=? AND booked<? AND entry IS NOT NULL AND (? IS NULL OR booked<=?)""",(r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
+        refunds=Decimal(0)
+        month=start.isoformat()[:7]
+        while month<= (end-schedule.timedelta(days=1)).isoformat()[:7]:
+            for transfer in schedule.occurrences(db,owner,month):
+                if transfer["refund_envelope"]!=r["id"] or not transfer["enabled"]:
+                    continue
+                when=schedule.due(month,transfer["due"]).isoformat()
+                if lo<=when<end.isoformat() and transfer["starts"]<=when and (not transfer["ends"] or when<=transfer["ends"]) and (not r["ends"] or when<=r["ends"]):
+                    refunds+=Decimal(transfer["amount"])
+            month=schedule.shift_month(month,1)
         bank_spent=spent+confirmed
+        spent+=refunds
         spent+=pending+confirmed
         amount=Decimal(r["amount"])
         rows.append(dict(r,amount=amount,spent=spent,pending=pending,bank_spent=bank_spent,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
