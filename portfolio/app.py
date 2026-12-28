@@ -268,6 +268,9 @@ def write(db, session, form, owner, context):
         from . import schedule
         return schedule.handle(db,owner,form)
 
+    if action in ("expense_new","expense_edit","expense_delete"):
+        from . import envelopes
+        return envelopes.declare(db,owner,form)
     if action in ("envelope_new","envelope_edit"):
         from . import envelopes
         return envelopes.handle(db,owner,form)
@@ -800,6 +803,13 @@ async def index(request: Request, page: str = "patrimoine"):
             if page=="patrimoine" and context["tab"]=="projection":
                 from . import plans
                 context["saving"] = plans.view(db,owner,datetime.now(UTC).date())
+            from . import envelopes, schedule, accounts
+            expense_today = datetime.now(UTC).date()
+            expense_period = schedule.cycle_month(expense_today,schedule.cycle_settings(db,owner))
+            context["quick_expenses"] = envelopes.view(db,owner,expense_period)["rows"]
+            context["expense_today"] = expense_today.isoformat()
+            favorite = accounts.payment_default(db,owner)
+            context["expense_favorite"] = favorite[0] if favorite else None
             context["inbox"] = reminders.view(db,owner,actor["id"],datetime.now(UTC))
             if page=="patrimoine" and context["tab"]=="budget":
                 from . import budget, schedule
@@ -813,6 +823,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     from . import envelopes, accounts, journal
                     period = request.query_params.get("month") or schedule.cycle_month(datetime.now(UTC).date(),schedule.cycle_settings(db,owner))
                     context["envelopes"] = envelopes.view(db,owner,budget.period(period))
+                    context["declared_expenses"] = envelopes.declarations(db,owner,budget.period(period))
                     context["manual"] = accounts.overview(db,owner)
                     context["expense_categories"] = journal.expense_categories(db,owner)
                 if view == "monthly":
