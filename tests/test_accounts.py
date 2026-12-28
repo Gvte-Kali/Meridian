@@ -48,3 +48,19 @@ class Accounts(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.save(**args)
         self.assertFalse(accounts.overview(self.db,1)["rows"])
+
+    def test_wealth(self):
+        from portfolio import wealth
+        self.db.executescript("""CREATE TABLE book(id INTEGER PRIMARY KEY,owner INTEGER,kind TEXT,name TEXT);
+            CREATE TABLE cash_balance(book INTEGER, amount TEXT);
+            INSERT INTO book VALUES(1,1,'CURRENT','Compte'),(2,2,'CURRENT','Autre');
+            INSERT INTO cash_balance VALUES(1,'25'),(2,'500');""")
+        self.save()
+        self.save(name="Dette",kind="Dette",balance="20",share="100")
+        self.save(name="USD",currency="USD")
+        pos = dict(quantity=1,kind="PEA",isin="SYNTH",cost=Decimal(500))
+        data = wealth.totals(self.db,1,[pos,dict(pos,value=Decimal(40))])
+        self.assertEqual(data["EUR"]["gross"],Decimal("115.01"))
+        self.assertEqual(data["EUR"]["net"],Decimal("95.01"))
+        self.assertEqual(data["EUR"]["missing"],["SYNTH"])
+        self.assertEqual(data["USD"]["net"],Decimal("50.01"))

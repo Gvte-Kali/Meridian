@@ -193,6 +193,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action=="wealth_mark":
+        from . import wealth
+        return wealth.record(db,owner,form)
+
     if action in ("reminder_rule","dismiss"):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,instant.now(UTC))
@@ -792,6 +796,9 @@ async def index(request: Request, page: str = "patrimoine"):
             selected_group=next((g for g in savings_groups if str(g["book"]["id"])==context["selected_book"]),None)
             if selected_group is None and (request.query_params.get("tab")=="epargne" or request.query_params.get("kind")):
                 selected_group=next((g for g in savings_groups if g["book"]["kind"]==context["envelope"] or (context["envelope"]=="OTHER" and g["book"]["kind"] not in ("CTO","PEA","LIVRET_A"))),None)
+            if page=="patrimoine" and context["tab"]=="dashboard" and selected_group is None:
+                from . import wealth
+                context["wealth"] = wealth.view(db,owner,rows)
             for g in savings_groups:
                 g["summary"]=portfolio_summary(g)
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))

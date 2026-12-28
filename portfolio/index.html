@@ -54,6 +54,7 @@
 {% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
 <a href="/patrimoine">Fermer le récapitulatif</a></section>
 {% elif profiles|length>1 %}<a href="/patrimoine?view=all">Voir tous les profils actifs</a>{% endif %}
+{% if wealth %}{% include "wealth.html" %}{% endif %}
 <section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
 Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if rows and total is none %}<p>Valorisation incomplète. Vérifiez les cours et l’historique.</p>{% endif %}</section>
