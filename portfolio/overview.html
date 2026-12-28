@@ -1,7 +1,7 @@
 <section>
 <div class="bar"><h2>Mes comptes</h2><a href="?tab=courant">Gérer</a></div>
 {% for a in accounts_home.rows if not a.archived %}
-<a class="item-row" href="?tab=courant#account-{{ a.id }}"><span>{{ a.name }}<small>{{ a.bank or a.kind }} · {{ a.latest.valued }}</small></span><b>{{ a.amount|plain_decimal }} {{ a.currency }}</b></a>
+<a class="item-row" href="?tab=courant#account-{{ a.id }}"><span>{{ a.name }}<small>{{ a.bank or a.kind }} · {{ (a.latest.valued)|fr_date }}</small></span><b>{{ a.amount|plain_decimal }} {{ a.currency }}</b></a>
 {% endfor %}
 {% for g in savings_groups %}
 <a class="item-row" href="?tab=dashboard&amp;book={{ g.book.id }}"><span>{{ g.book.name }}{% if g.estimated %}<small>Estimation</small>{% endif %}</span><b>{{ g.value|eur }}</b></a>
