@@ -49,6 +49,15 @@ def cycle_bounds(month, settings):
     return due(first,day),due(shift_month(first,1),day)
 
 
+def cycle_month(day, settings):
+    month = day.isoformat()[:7]
+    if settings["mode"] == "civil":
+        return month
+    if day < due(month, settings["day"]):
+        month = shift_month(month,-1)
+    return shift_month(month,1) if settings["mode"] == "end" else month
+
+
 def due(month, day):
     first = date.fromisoformat(month + "-01")
     return first.replace(day=min(day, calendar.monthrange(first.year, first.month)[1]))
@@ -149,7 +158,6 @@ def handle(db, owner, form):
             if db.execute("SELECT 1 FROM paid WHERE item=?", (item,)).fetchone():
                 if db.execute("SELECT 1 FROM paid WHERE item=? AND period>=?", (item,month)).fetchone():
                     raise ValueError("Dissociez les paiements de ce mois et des mois suivants avant de supprimer.")
-                from datetime import timedelta
                 end = date.fromisoformat(month+"-01") - timedelta(days=1)
                 db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
             else:
@@ -277,7 +285,7 @@ def calendar_view(db, owner, month, use_cycle=False):
             f["required"] = max(Decimal(0), f["outgoing"] + f["transfers"] - f["income"] - f["incoming"])
             f["net"] = f["income"] + f["incoming"] - f["outgoing"] - f["transfers"]
     return dict(
-        lines=sorted(lines, key=lambda x: x["when"]),
+        lines=sorted(lines, key=lambda x: (x["kind"]!="Salaire",x["when"])),
         cycle=settings, cycle_start=start.isoformat(), cycle_end=(end-timedelta(days=1)).isoformat(),
         totals=totals,
         kinds=KINDS,
