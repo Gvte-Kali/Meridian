@@ -240,6 +240,18 @@ with patch("portfolio.sheets.synchronize") as mock:
         raise AssertionError("Revocation")
 print("Scheduled mock OK")
 
+from html import unescape
+
+r = c.get("/patrimoine?tab=investments&isin=" + code + "&topic=Valorisation")
+request_text = unescape(
+    re.search(r"<textarea id=.research-prompt.[^>]*>(.*?)</textarea>", r.text, re.S)[1]
+)
+assert (
+    code in request_text and "Budget" in request_text and "Valorisation" in request_text
+)
+assert (
+    "synthetic-sheet-identifier" not in request_text and "Test <em>" not in request_text
+)
 tables = (
     "market_bar",
     "target_weight",

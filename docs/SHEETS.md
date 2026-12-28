@@ -11,3 +11,5 @@ docker compose -p meridian-review -f compose.yaml -f compose.review.yaml exec -T
 ```
 
 Révoquer dans les paramètres et retirer la tâche pour arrêter. Un échec renvoie un statut non nul. Attendre le prochain cycle ou relancer manuellement, sans boucle de tentatives. Une requête distante peut bloquer temporairement les écritures SQLite. Aucun envoi réel effectué en recette.
+
+Dans Investissements → Fiche instrument, choisir le titre, la série et la période. Ouvrir Préparer une analyse ChatGPT, sélectionner le type d’analyse et copier le texte après relecture. Le texte mentionne les onglets du dernier envoi de cet utilisateur pour ce profil. Aucun accès Google ou ChatGPT n’est déduit. Le navigateur propose la sélection manuelle si le presse-papiers est indisponible.

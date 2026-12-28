@@ -198,3 +198,4 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
 nav a[aria-current="page"] {font-weight:750;text-decoration:underline;text-underline-offset:.35em}
 :focus-visible {outline:3px solid #d99014;outline-offset:3px}
 .mobile-tools details[open] > nav {max-height:70dvh;overflow-y:auto}
+#research-prompt {width:100%;max-width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent}

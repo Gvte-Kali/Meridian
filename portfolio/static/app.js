@@ -196,3 +196,16 @@ function refreshClock(){
 }
 if(clockMode) setInterval(refreshClock,30000);
 refreshClock();
+
+document.getElementById("research-copy")?.addEventListener("click", async () => {
+  const box = document.getElementById("research-prompt");
+  const status = document.getElementById("copy-status");
+  try {
+    await navigator.clipboard.writeText(box.value);
+    status.textContent = "Demande copiée.";
+  } catch {
+    box.focus();
+    box.select();
+    status.textContent = "Texte sélectionné. Utilisez la commande Copier de votre appareil.";
+  }
+});

@@ -857,6 +857,11 @@ async def index(request: Request, page: str = "patrimoine"):
                 if page=="patrimoine" and context["tab"]=="investments":
                     from . import market
                     context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
+                    if context["detail"]:
+                        from . import exports,research
+                        topic=request.query_params.get("topic","")
+                        context.update(topics=research.TOPICS,topic=topic,analysis_prompt=research.prompt(
+                            context["detail"],exports.last(db,actor["id"],owner),topic))
             if page=="parametres" and context["tab"]=="sheets":
                 from . import exports
                 context.update(export_settings=exports.last(db,actor["id"],owner),
