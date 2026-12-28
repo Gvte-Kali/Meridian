@@ -24,6 +24,7 @@ def prompt(detail, settings, topic):
         derniere_collecte=rows[-1]["fetched"] if rows else None,
         derniere_seance=rows[-1]["session"] if rows else None,
         cloture_eur=rows[-1]["close"] if rows else None,
+        dernier_releve_manuel=next(iter(detail.get("reports",[])),None),
         indicateurs={
             k: str(round(v, 4)) if v is not None else None
             for k, v in detail["metrics"].items()

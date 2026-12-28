@@ -201,6 +201,10 @@ def write(db, session, form, owner, context):
         if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
             raise HTTPException(403)
 
+    if action=="fundamentals":
+        from . import fundamentals
+        return fundamentals.save(db,owner,form)
+
     if action=="composition":
         from . import composition
         return composition.save(db,owner,form)
@@ -892,12 +896,16 @@ async def index(request: Request, page: str = "patrimoine"):
             if context["tab"] in ("investments","registry"):
                 from . import catalog
                 context["catalog"] = catalog.view(db,owner)
+                from . import fundamentals
+                context.update(stock_fields=fundamentals.STOCK,etf_fields=fundamentals.ETF,policies=fundamentals.POLICIES)
                 if page=="patrimoine" and context["tab"]=="investments":
                     from . import market
                     context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
                     if context["detail"]:
                         from . import composition
                         context["fund"] = composition.latest(db,context["detail"]["instrument"]["isin"])
+                        from . import fundamentals
+                        context["detail"]["reports"] = fundamentals.history(db,context["detail"])
                         from . import exports,research
                         topic=request.query_params.get("topic","")
                         context.update(topics=research.TOPICS,topic=topic,analysis_prompt=research.prompt(

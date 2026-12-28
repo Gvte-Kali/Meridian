@@ -51,3 +51,5 @@ M26 — Le premier test a détecté une erreur de liaison SQL dans la reprise du
 M26 TESTED — 105 tests, isolation lecteur ASGI, patrimoine ASGI, transfert chiffré et Sheets simulé. Les administrateurs historiques gardent accès à tous les profils.
 
 M17 TESTED — 107 tests, chevauchement partiel, doublons et dates contrôlés, 21 tables restaurées. Exposition économique et change couvert non déduits.
+
+M21 TESTED — 109 tests, formulaire ETF et lecture ASGI, 22 tables restaurées. Saisie documentaire manuelle. Aucune vérification externe des données.

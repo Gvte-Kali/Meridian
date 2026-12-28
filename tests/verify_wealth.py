@@ -274,7 +274,13 @@ post("composition",isin=code,scope_profile="1",asof="2025-01-01",source="Test ET
 assert "part inconnue 42.2 %" in c.get("/patrimoine?tab=investments&isin="+code).text
 assert "Test ETF" in c.get("/patrimoine?tab=analysis").text
 
+post("fundamentals",scope_profile="1",isin=code,asset="ETF",currency="EUR",
+     asof="2025-01-10",period_end="2024-12-31",source="Notice fictive",ter="0,18",policy="Capitalisation")
+detail=c.get("/patrimoine?tab=investments&isin="+code)
+assert "Frais annuels TER (%)" in detail.text and "0.18" in detail.text and "Notice fictive" in detail.text
+assert "Ajouter les données publiées" in c.get("/parametres?tab=registry").text
 tables = (
+    "issuer_record",
     "fund_report", "constituent",
     "market_bar",
     "target_weight",

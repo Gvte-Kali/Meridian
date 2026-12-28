@@ -25,3 +25,14 @@
 <label>Composants<textarea name="components" rows="6" maxlength="800000" required></textarea></label>
 <button>Enregistrer cette composition</button></form></details>
 {% endif %}
+{% if fact.asset in ('Action','ETF') %}
+<details><summary>Ajouter les données publiées · {{ fact.asset }}</summary>
+<p>Reporter des chiffres annuels en unités de la devise indiquée, sans séparateur de milliers. Laisser les valeurs absentes vides. Chaque enregistrement constitue un relevé distinct.</p>
+<form method="post">{{ item('fundamentals') }}<input type="hidden" name="asset" value="{{ fact.asset }}">
+{{ field('Fin de période','period_end','','date') }}{{ field('Date de publication','asof','','date') }}
+{{ field('Source publique','source') }}{{ field('Devise des chiffres','currency') }}
+{% set fields=stock_fields if fact.asset=='Action' else etf_fields %}
+{% for key,label in fields.items() %}{{ field(label,key,required=false) }}{% endfor %}
+{% if fact.asset=='ETF' %}<label>Politique<select name="policy">{% for k in policies %}<option>{{ k }}</option>{% endfor %}</select></label>{% endif %}
+<button>Ajouter le relevé</button></form></details>
+{% endif %}
