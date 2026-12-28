@@ -323,6 +323,7 @@ def calendar_view(db, owner, month, use_cycle=False):
         lines=sorted(lines, key=lambda x: (x["kind"]!="Salaire",x["when"])),
         cycle=settings, cycle_start=start.isoformat(), cycle_end=(end-timedelta(days=1)).isoformat(),
         totals=totals,
+        treasury=treasury(db,owner,lines,start.isoformat(),end.isoformat()) if use_cycle else [],
         kinds=KINDS,
         accounts=db.execute(
             """SELECT id,name,currency FROM manual_account
@@ -330,3 +331,52 @@ def calendar_view(db, owner, month, use_cycle=False):
             (owner,),
         ).fetchall(),
     )
+
+def treasury(db, owner, lines, start, end, today=None):
+    """Project remaining flows from the current real balance, never mutate it."""
+    from .accounts import overview, LIABILITIES
+    today = today or date.today().isoformat()
+    if not start <= today < end:
+        return []
+    result = {}
+    for a in overview(db,owner)["rows"]:
+        if a["archived"] or a["kind"] in LIABILITIES:
+            continue
+        result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
+            balance=a["balance"],reference=a["latest"]["valued"],events=[],days=[],
+            fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
+    for r in lines:
+        if not r["enabled"] or not r["remaining"] or r["account"] not in result:
+            continue
+        a=result[r["account"]]
+        amount=r["remaining"]
+        when=max(today,r["when"])
+        incoming=r["kind"]=="Salaire"
+        a["events"].append(dict(when=when,name=r["name"],amount=amount if incoming else -amount,overdue=r["when"]<today))
+        key="income" if incoming else "transfers" if r["kind"]=="Virement interne" else "investments" if r["kind"] in ("Épargne","Plan d’épargne") else "variable" if r["variable"] else "fixed"
+        a[key]+=amount
+        if r["kind"]=="Virement interne" and r["destination"] in result:
+            target=result[r["destination"]]
+            if target["currency"]==a["currency"]:
+                target["events"].append(dict(when=when,name=r["name"],amount=amount,overdue=r["when"]<today))
+                target["income"]+=amount
+    for a in result.values():
+        balance=a["balance"]
+        a["minimum"]=balance
+        a["shortfall_date"]=today if balance<0 else None
+        a["events"].sort(key=lambda e:(e["when"],e["amount"]>0,e["name"]))
+        cursor=date.fromisoformat(today)
+        while cursor.isoformat()<end:
+            stamp=cursor.isoformat()
+            for e in a["events"]:
+                if e["when"]==stamp:
+                    balance+=e["amount"]
+                    e["balance"]=balance
+                    a["minimum"]=min(a["minimum"],balance)
+                    if balance<0 and a["shortfall_date"] is None:
+                        a["shortfall_date"]=stamp
+            a["days"].append(dict(date=stamp,balance=balance))
+            cursor+=timedelta(days=1)
+        a["closing"]=balance
+        a["shortfall"]=max(Decimal(0),-a["minimum"])
+    return list(result.values())
