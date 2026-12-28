@@ -26,6 +26,8 @@ def migrate(db):
         UNIQUE(owner,name))""")
     if "expense_category" not in {r[1] for r in db.execute("PRAGMA table_info(bank_entry)")}:
         db.execute("ALTER TABLE bank_entry ADD COLUMN expense_category INTEGER REFERENCES expense_category(id)")
+    if "label" not in {r[1] for r in db.execute("PRAGMA table_info(bank_entry)")}:
+        db.execute("ALTER TABLE bank_entry ADD COLUMN label TEXT NOT NULL DEFAULT ''")
     db.execute("CREATE INDEX IF NOT EXISTS bank_scope ON bank_batch(account,state)")
 
 
@@ -143,14 +145,15 @@ def handle(db, owner, actor, form, context):
             raise ValueError("Registre modifié. Recommencez l’aperçu.")
         if not row["known"]:
             db.execute(
-                """INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount)
-                VALUES(?,?,?,?,?)""",
+                """INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount,label)
+                VALUES(?,?,?,?,?,?)""",
                 (
                     batch["id"],
                     row["uid"],
                     row["fingerprint"],
                     row["booked"],
                     row["amount"],
+                    row.get("label",""),
                 ),
             )
     db.execute(
