@@ -7,3 +7,8 @@ M1 IMPLEMENTED — neuf destinations, quatre raccourcis et Plus, profil et sessi
 M2 TESTED — typographie, couleurs, tailles et surfaces communes. Chromium, dix routes sur huit largeurs, aucun débordement global détecté.
 M3 IMPLEMENTED — recette Playwright tests/ux.cjs, menus courts défilables, accès aux paramètres par Plus vérifié par clic Chromium sur six largeurs mobiles.
 M4 TESTED — parcours ASGI réussi après ajout du résumé par devise, échéances du mois et accès aux comptes. Sélection de période du graphique et autres pages encore partielles.
+
+M5 TESTED sur un CSV à la fois. Un seul champ de fichier, détection locale indicative puis vérification côté serveur. Les choix en cas de plusieurs portefeuilles sont explicites. Le compte bancaire doit toujours être confirmé. Conservation du parcours de validation distinct et de l’annulation par lot. Les requêtes multipart restent limitées à 4 Mio, en-têtes compris. Pas de sélection multiple.
+
+M6 et M7 BLOCKED pour la validation des véritables formats. Aucun classeur comptes_credit_mutuel.xlsx ni relevé_revolut.csv dans les pièces jointes disponibles. Ne pas déduire le traitement des frais depuis les tests synthétiques. Aucun relevé à déposer dans Git.
+M8 TESTED pour l’aperçu de la fixture native uniquement. Pas de changement de politique pour les opérations inconnues.

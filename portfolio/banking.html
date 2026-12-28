@@ -1,38 +1,5 @@
-<section>
-<h2>Relevés bancaires · {{ active.name }}</h2>
-<p>Détection expérimentale de Revolut et Crédit Mutuel sur exemples synthétiques. Pour Trade Republic, utiliser <a href="/activite">Historique</a>.</p>
-<p>CSV générique jusqu’à 4 Mio et 10 000 lignes. Colonnes Date, Montant, Devise et, si disponibles, ID et Libellé. Les relevés ne modifient pas les soldes manuels.</p>
 {% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}">{% endmacro %}
-<form method="post" enctype="multipart/form-data">
-{{ scope('bank_preview') }}
-<label>Compte<select required name="account">
-<option value="">Choisir un compte</option>
-{% for a in manual.rows if not a.archived and a.kind!='Dette' %}
-<option value="{{ a.id }}">{{ a.bank }} · {{ a.name }} · {{ a.currency }}</option>
-{% endfor %}</select></label>
-<label>Relevé CSV<input type="file" name="statement" accept=".csv,.tsv" required></label>
-<button>Prévisualiser le relevé</button></form>
-{% if bank_preview %}
-{% set p=bank_preview %}
-<h3>{{ p.source }} · {{ p.account.name }} · {{ p.account.currency }}</h3>
-<p>{{ p.rows[0].booked }} → {{ p.rows[-1].booked }} · {{ p.added }} à ajouter sur {{ p.rows|length }}</p>
-{% if p.inferred %}<p role="alert">Identifiants manquants. Vérifiez les doublons estimés par date, montant, libellé et rang dans le fichier.</p>{% endif %}
-<div class="table-wrap"><table><thead><tr><th>Date</th><th>Montant</th><th>Traitement</th></tr></thead>
-<tbody>{% for r in p.rows %}<tr><td>{{ r.booked }}</td><td>{{ r.amount }}</td><td>{{ 'Déjà présente' if r.known else 'Ajouter' }}</td></tr>{% endfor %}</tbody></table></div>
-{% if p.added %}<form method="post">{{ scope('bank_confirm') }}
-<input type="hidden" name="account" value="{{ p.account.id }}">
-<input type="hidden" name="review" value="{{ p.token }}">
-<button>Confirmer {{ p.added }} opération(s)</button></form>{% endif %}
-{% endif %}
-{% for b in bank_history %}
-<details><summary>{{ b.created }} UTC · {{ b.name }} · {{ b.source }} · {{ 'Annulé' if b.state=='void' else 'Importé' }}</summary>
-<p>{{ b.added }} ajoutées · {{ b.skipped }} ignorées</p>
-{% if b.state=='active' %}<form method="post">{{ scope('bank_void') }}
-<input type="hidden" name="batch" value="{{ b.id }}">
-<label><input type="checkbox" name="agree" value="yes" required> Exclure les opérations ajoutées par ce lot</label>
-<button class="danger">Annuler le lot</button></form>{% endif %}</details>
-{% endfor %}
-</section>
+{% include "bank_report.html" %}
 <section><h2>Journal bancaire</h2>
 <details><summary>Saisir une opération</summary>
 <form method="post">{{ scope('entry_manual') }}

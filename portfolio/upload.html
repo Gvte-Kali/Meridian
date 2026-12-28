@@ -1,0 +1,30 @@
+<section>
+<h2>Ajouter un relevé · {{ active.name }}</h2>
+<p>Choisissez un CSV bancaire ou Trade Republic. Vous pourrez vérifier les opérations avant de les enregistrer.</p>
+<form method="post" enctype="multipart/form-data" id="statement-upload">
+{{ token('statement_preview') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<label>Relevé CSV · moins de 4 Mio<input type="file" name="file" accept=".csv,.tsv" required></label>
+<div data-bank>
+<label>Compte de destination du relevé bancaire
+<select name="account"><option value="">Choisir un compte</option>
+{% for a in manual.rows if not a.archived and a.kind!='Dette' %}
+<option value="{{ a.id }}">{{ a.bank }} · {{ a.name }} · {{ a.currency }}</option>
+{% endfor %}</select></label>
+<a href="/patrimoine?tab=courant#new-account">Ajouter un compte</a>
+</div>
+<div data-tr>
+<h3>Trade Republic</h3>
+{% for kind in ('PEA','CTO') %}
+{% set key='DEFAULT' if kind=='CTO' else kind %}
+{% if kind in duplicate_kinds %}
+<label>Destination {{ key }}<select name="{{ key }}"><option value="">Choisir si présent dans le relevé</option>
+{% for b in books if b.kind==kind %}<option value="{{ b.id }}">{{ b.name }}</option>{% endfor %}</select></label>
+{% else %}
+{% for b in books if b.kind==kind %}<input type="hidden" name="{{ key }}" value="{{ b.id }}"><p>{{ key }} → {{ b.name }}</p>{% endfor %}
+{% endif %}
+{% endfor %}
+</div>
+<button>Prévisualiser</button>
+</form>
+</section>

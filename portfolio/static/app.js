@@ -211,7 +211,7 @@ document.getElementById("research-copy")?.addEventListener("click", async () => 
 });
 
 function openLinkedAccount() {
-  if (!/^#account-\d+$/.test(location.hash)) return;
+  if (!/^#(account-\d+|new-account)$/.test(location.hash)) return;
   const account = document.getElementById(location.hash.slice(1));
   if (account) {
     account.open = true;
@@ -220,3 +220,26 @@ function openLinkedAccount() {
 }
 addEventListener('hashchange', openLinkedAccount);
 openLinkedAccount();
+
+const upload = document.getElementById('statement-upload');
+if (upload) {
+  const input = upload.elements.namedItem('file');
+  const bank = upload.querySelector('[data-bank]');
+  const trade = upload.querySelector('[data-tr]');
+  async function showDestination() {
+    const file = input.files[0];
+    bank.hidden = trade.hidden = true;
+    bank.querySelector('select').required = false;
+    if (!file) return;
+    let header = '';
+    try { header = (await file.slice(0,4096).text()).split(/[\r\n]/,1)[0]; }
+    catch { bank.hidden = trade.hidden = false; return; }
+    if (input.files[0] !== file) return;
+    const native = ['transaction_id','account_type','asset_class','datetime'].every(k => header.includes(k));
+    trade.hidden = !native;
+    bank.hidden = native;
+    bank.querySelector('select').required = !native;
+  }
+  input.addEventListener('change', showDestination);
+  showDestination();
+}

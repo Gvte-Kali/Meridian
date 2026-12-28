@@ -45,6 +45,28 @@ def manage(db, owner, form):
         raise ValueError("La règle a changé. Rechargez la page.")
 
 
+def statement_preview(db, owner, actor, form, context):
+    """The browser only hints at possible destinations. Validate again locally."""
+    from . import banking
+
+    if form.get("scope_profile") != str(owner):
+        raise ValueError("Profil modifié. Rechargez la page.")
+    upload = form.get("file")
+    if not hasattr(upload, "file"):
+        raise ValueError("Sélectionnez un relevé CSV.")
+    head = upload.file.readline(4096)
+    upload.file.seek(0)
+    if head.startswith(b"PK") or b"\x00" in head:
+        raise ValueError("Ce format binaire n’est pas encore pris en charge.")
+    if all(key in head for key in (b"datetime", b"account_type", b"asset_class", b"transaction_id")):
+        return preview(db, owner, actor, form, context)
+    if not form.get("account"):
+        raise ValueError("Choisissez le compte bancaire de destination.")
+    data = dict(form, action="bank_preview", statement=upload)
+    banking.handle(db, owner, actor, data, context)
+    context["bank_preview"]["filename"] = (upload.filename or "").replace(chr(92), "/").split("/")[-1][:255]
+
+
 def preview(db, owner, actor, form, context):
     file = form["file"]
     if not hasattr(file, "file"):
@@ -67,6 +89,8 @@ def preview(db, owner, actor, form, context):
         raise ValueError("Le fichier ne contient aucune opération.")
     mapping = {}
     for account in {e["account_type"] for e in parsed}:
+        if not form.get(account):
+            raise ValueError(f"Choisissez une destination pour {account}.")
         book = int(form[account])
         if not db.execute("SELECT 1 FROM book WHERE id=? AND owner=? AND kind=?",
                           (book, owner, "CTO" if account == "DEFAULT" else account)).fetchone():

@@ -59,6 +59,28 @@ r = post(
 assert "60.25" in r.text and "Test &lt;em&gt;" in r.text
 print("account OK")
 url = "/patrimoine?tab=courant"
+# The shared entry point must not commit during the preview.
+upload_url = "/activite?tab=import"
+r = c.get(upload_url)
+assert r.text.count('type="file"') == 1
+def statement(raw, **options):
+    data = dict(action="statement_preview", scope_profile="1", csrf=re.search('name="csrf" value="([^"]+)', r.text)[1], account="1")
+    data.update(options)
+    return c.post(upload_url, data=data, files={"file": ("sample.csv", raw)})
+
+sample = b"Date,Montant,Devise\n2025-01-01,-10.00,EUR"
+assert "Profil modifié" in statement(sample, scope_profile="2").text
+assert "Choisissez le compte" in statement(sample, account="").text
+assert "format binaire" in statement(b"PK\x03\x04").text
+assert "Confirmer 1" in statement(sample).text
+with closing(connect()) as db:
+    assert not db.execute("SELECT 1 FROM bank_entry").fetchone()
+    mapping = {("DEFAULT" if kind=="CTO" else kind): str(key)
+               for key,kind in db.execute("SELECT id,kind FROM book WHERE owner=1")}
+native = Path("tests/fixtures/trade_republic_fr.csv").read_bytes()
+result = statement(native, **mapping)
+assert "sample.csv" in result.text and "Aperçu" in result.text, re.findall('role="alert".{0,180}', result.text)
+print("Shared import OK")
 
 
 def hidden(key):

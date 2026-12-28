@@ -24,7 +24,7 @@
 <article><small>Net manuel · {{ currency }}</small><h3>{{ t.net }}</h3>
 Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
 {% endfor %}</div>
-<details><summary>Ajouter un compte ou une dette</summary>{{ mark() }}</details>
+<details id="new-account"><summary>Ajouter un compte ou une dette</summary>{{ mark() }}</details>
 {% for a in manual.rows %}
 <details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
 {% if not a.archived %}

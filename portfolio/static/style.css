@@ -256,3 +256,6 @@ main .table-wrap {max-width:100%;overflow-x:auto}
 .item-row {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid var(--line);min-height:44px}
 .item-row small {display:block;font-weight:400}
 .item-row b {text-align:right;color:var(--ink)}
+#statement-upload {display:grid;align-items:start}
+#statement-upload > * {min-width:0}
+#statement-upload a {display:inline-flex;align-items:center;min-height:44px}

@@ -261,6 +261,8 @@ def write(db, session, form, owner, context):
         from . import journal
         return journal.handle(db,owner,actor["id"],form)
 
+    if action == "statement_preview":
+        return imports.statement_preview(db, owner, actor["id"], form, context)
     if action in ("bank_preview","bank_confirm","bank_void"):
         from . import banking
         return banking.handle(db,owner,actor["id"],form,context)
@@ -727,6 +729,8 @@ async def index(request: Request, page: str = "patrimoine"):
                         session["backup_warning"] = True
                 if form.get("action") in ("reference_sync", "provider_config", "figi_config", "prices_config", "confirm", "holding", "prices_sync", "listing", "reset_imports", "logo_config", "logo_sync", "eod_config", "eod_sync"):
                     registry.WAKE.set()
+                if page == "activite" and action == "bank_confirm":
+                    return RedirectResponse("/activite", 303)
                 if action == "confirm":
                     return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
@@ -796,6 +800,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["form"] = persistence.get(db, actor["id"], f"projection:{owner}", {})
             context["classes"] = imports.LABELS
             if page == "activite":
+                from . import accounts, banking
+                context["manual"] = accounts.overview(db,owner)
+                context["bank_history"] = banking.history(db,owner)
                 context["rules"] = imports.rules(db, owner)
                 report_id = request.query_params.get("report")
                 if report_id and request.method == "GET":
