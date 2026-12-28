@@ -7,3 +7,5 @@ M1 TESTED — Docker AMD64 et aide CLI. Portabilité matérielle en attente.
 M2 TESTED — migration transactionnelle et copie protégée. Retour sur machine distincte à qualifier.
 
 M3 IN_PROGRESS — vues et navigation testées côté serveur. Budget, cloche et recette mobile restent ouverts.
+
+M4 TESTED — sous-total manuel par profil et devise. Parcours mobile Chromium testé. Aucun statut VALIDATED. M5 à M29 NOT_STARTED pour la refonte, y compris les extensions des fonctions héritées. Reprendre par M5 en réutilisant les lots Trade Republic. Isolation stricte entre administrateurs et restauration hors machine à traiter avant utilisation réelle.

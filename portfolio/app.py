@@ -188,6 +188,12 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("account_mark", "account_archive"):
+        from . import accounts
+        if form.get("scope_profile") != str(owner):
+            raise ValueError("Profil modifié. Rechargez la page.")
+        return accounts.save(db, owner, form)
+
     if action in ("display", "theme_toggle", "mobile_hand"):
         prefs = persistence.get(db, actor["id"], "display", {})
         if action == "theme_toggle":
@@ -645,6 +651,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            if page == "patrimoine" and context["tab"] == "courant":
+                from . import accounts
+                context["manual"] = accounts.overview(db, owner)
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")

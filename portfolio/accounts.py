@@ -1,0 +1,84 @@
+"""Supplementary balances. No implicit FX or link to a securities book."""
+import re
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+
+KINDS = ("Courant", "Joint", "Livret A", "Livret Bleu", "Autre livret",
+         "Assurance-vie", "Actif manuel", "Dette")
+
+
+def migrate(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS manual_account(
+        id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile(id),
+        name TEXT NOT NULL, bank TEXT NOT NULL, kind TEXT NOT NULL, currency TEXT NOT NULL,
+        note TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(owner,bank,name))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS manual_mark(
+        id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account(id),
+        valued TEXT NOT NULL, balance TEXT NOT NULL, share TEXT NOT NULL, rate TEXT,
+        recorded TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    db.execute("CREATE INDEX IF NOT EXISTS mark_date ON manual_mark(account,valued DESC,id DESC)")
+
+
+def number(value):
+    value = value.strip().replace(",", ".")
+    if not re.fullmatch(r"-?[0-9]{1,15}(?:\.[0-9]{1,6})?", value):
+        raise ValueError("Nombre attendu avec six décimales au maximum.")
+    return Decimal(value)
+
+
+def save(db, owner, form):
+    ident = form.get("account")
+    if ident:
+        row = db.execute("SELECT * FROM manual_account WHERE id=? AND owner=? AND archived=0",
+                         (ident, owner)).fetchone()
+        if not row:
+            raise ValueError("Compte indisponible.")
+        if form.get("action") == "account_archive":
+            db.execute("UPDATE manual_account SET archived=1 WHERE id=?", (ident,))
+            return
+        kind, currency = row["kind"], row["currency"]
+    else:
+        kind, currency = form["kind"], form["currency"].strip().upper()
+    name, bank, note = (form.get(k,"").strip() for k in ("name","bank","note"))
+    if not name or max(len(name),len(bank)) > 100 or len(note)>500:
+        raise ValueError("Vérifiez le nom, l’établissement et le commentaire.")
+    if kind not in KINDS or not re.fullmatch("[A-Z]{3}", currency):
+        raise ValueError("Type ou devise invalide.")
+    balance, share = number(form["balance"]), number(form["share"])
+    rate = str(number(form["rate"])) if form.get("rate") else None
+    if not 0 < share <= 100 or (kind=="Dette" and balance<0):
+        raise ValueError("Part entre 0 exclu et 100 %. Saisissez une dette en positif.")
+    try:
+        valued = date.fromisoformat(form["valued"])
+        if valued > date.today():
+            raise ValueError
+    except ValueError:
+        raise ValueError("Date de solde invalide ou future.") from None
+    if ident:
+        db.execute("UPDATE manual_account SET name=?, bank=?, note=? WHERE id=?",
+                   (name,bank,note,ident))
+    else:
+        ident = db.execute("""INSERT INTO manual_account(owner,name,bank,kind,currency,note)
+                            VALUES(?,?,?,?,?,?)""",(owner,name,bank,kind,currency,note)).lastrowid
+    db.execute("INSERT INTO manual_mark(account,valued,balance,share,rate) VALUES(?,?,?,?,?)",
+               (ident,valued.isoformat(),str(balance),str(share),rate))
+
+
+def overview(db, owner):
+    accounts, totals = [], {}
+    for row in db.execute("SELECT * FROM manual_account WHERE owner=? ORDER BY archived,name",(owner,)):
+        history = db.execute("SELECT * FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC",
+                             (row["id"],)).fetchall()
+        latest = history[0]
+        amount = (Decimal(latest["balance"])*Decimal(latest["share"])/100).quantize(
+            Decimal(".01"), rounding=ROUND_HALF_UP)
+        if row["kind"]=="Dette":
+            amount = -amount
+        accounts.append(dict(row, history=history, latest=latest, amount=amount))
+        if not row["archived"]:
+            group = totals.setdefault(row["currency"], dict(gross=Decimal(0), debt=Decimal(0), net=Decimal(0)))
+            group["gross"] += max(0,amount)
+            group["debt"] -= min(0,amount)
+            group["net"] += amount
+    return dict(rows=accounts, totals=totals, kinds=KINDS, today=date.today().isoformat())

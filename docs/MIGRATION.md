@@ -20,3 +20,5 @@ docker compose -p meridian-reprise run --rm --no-deps app python -m portfolio.ad
 ```
 
 Vérifier comptes, profils, positions et lots avant toute bascule. Conserver les volumes originaux. Une ancienne version ne sait pas lire les archives plus récentes.
+
+M4 — création additive de manual_account et manual_mark dans v3. Une base de recette v3 sans manual_account déclenche également une copie préalable. Garder les copies sous contrôle d’accès strict. Ne pas importer de données réelles tant que le partage entre administrateurs ne convient pas.

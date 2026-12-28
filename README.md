@@ -19,3 +19,7 @@ Ouvrir http://127.0.0.1:8096 sur cet hôte et créer le premier administrateur a
 Pour mettre à jour la recette, suivre [la sauvegarde et le retour arrière](docs/MIGRATION.md), lancer `git pull --ff-only` puis répéter la commande Compose up. Pour diagnostiquer un échec, remplacer la fin de la commande après compose.review.yaml par `logs --tail 40 app`.
 
 La CLI de l’installation Linux historique conserve les commandes `meridian help`, `meridian status`, `meridian code`, `meridian accounts`, `meridian user` et `meridian update`. Elles ciblent l’installation habituelle. [Installation Linux](docs/installation/index.md) · [CSV](docs/configuration/pytr-et-csv.md) · [Suivi](docs/DEVELOPMENT_STATUS.md) · [Architecture](docs/ARCHITECTURE.md) · [Tests](docs/TEST_REPORT.md)
+
+## Premier compte de test
+
+Dans **Comptes**, vérifier le profil actif puis ouvrir **Ajouter un compte ou une dette**. Saisir un établissement et un solde non repris ailleurs. Exemple synthétique pour un compte joint de 120,50 EUR détenu à 50 %, le net manuel est de 60,25 EUR. Ouvrir la ligne pour modifier les informations ou enregistrer un relevé. La date la plus récente prévaut, puis la dernière saisie à date égale. L’archivage conserve les relevés et retire le solde du total. Les administrateurs ont tous accès aux profils.

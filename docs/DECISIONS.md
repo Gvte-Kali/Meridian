@@ -5,3 +5,5 @@ M0 — conserver FastAPI, Jinja2, SQLite, les scripts opérateur, les commandes 
 M1 — une surcharge Compose isole les volumes de recette, y compris les sauvegardes. Elle limite les journaux et donne 30 secondes au processus pour quitter. Aucun socket Docker dans le service.
 M2 — verrou immédiat et copie SQLite par une seconde connexion avant migration pour préserver le journal WAL.
 M3 — conserver les routes et les graphiques existants. Budget et cloche seront ajoutés avec M8 et M10 pour éviter les liens inactifs.
+
+M4 — manual_account appartient au profil financier et manual_mark garde chaque relevé daté, quote-part et taux compris. Les livres de titres existants ne sont pas dupliqués. Par devise, le dernier solde multiplié par la part est arrondi au centième (Decimal ROUND_HALF_UP). Un découvert et une dette diminuent le net. Le taux est informatif. Pas de conversion implicite. La devise est un code de trois lettres sans vérification du référentiel ISO. Les devises à précision différente restent à qualifier.

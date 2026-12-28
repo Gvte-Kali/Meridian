@@ -1,0 +1,39 @@
+{% macro mark(a=none) %}
+<form method="post">
+{{ token('account_mark') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+{% if a %}<input type="hidden" name="account" value="{{ a.id }}">
+{% else %}
+<label>Type<select name="kind">{% for k in manual.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
+{{ field("Devise", "currency", "EUR") }}
+{% endif %}
+{{ field("Nom", "name", a.name if a else "") }}
+{{ field("Établissement", "bank", a.bank if a else "", required=false) }}
+{{ field("Solde ou dette positive", "balance", a.latest.balance if a else "") }}
+{{ field("Part personnelle (%)", "share", a.latest.share if a else "100") }}
+{{ field("Taux annuel indicatif (%)", "rate", (a.latest.rate or "") if a else "", required=false) }}
+{{ field("Date du solde", "valued", manual.today, "date") }}
+{{ field("Commentaire", "note", a.note if a else "", required=false) }}
+<button>Enregistrer le relevé</button>
+</form>
+{% endmacro %}
+<section>
+<h2>Comptes complémentaires · {{ active.name }}</h2>
+<p>Ajoutez uniquement les soldes absents de vos portefeuilles. Pour un compte joint, indiquez le solde total et votre part.</p>
+<div class="grid">{% for currency,t in manual.totals.items() %}
+<article><small>Net manuel · {{ currency }}</small><h3>{{ t.net }}</h3>
+Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
+{% endfor %}</div>
+<details><summary>Ajouter un compte ou une dette</summary>{{ mark() }}</details>
+{% for a in manual.rows %}
+<details><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
+{% if not a.archived %}
+{{ mark(a) }}
+<form method="post">{{ token('account_archive') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>
+{% endif %}
+<h3>Relevés du plus récent au plus ancien</h3>
+{% for m in a.history %}<p>{{ m.valued }} · {{ m.balance }} {{ a.currency }} · part {{ m.share }} % · taux {{ m.rate or '—' }} %</p>{% endfor %}
+</details>
+{% endfor %}</section>
