@@ -172,28 +172,34 @@ def page(db,owner,index,classified=False,filters=None):
     from urllib.parse import urlencode
     filters=filters or {}
     index=int(index) if index.isascii() and index.isdigit() and len(index)<=6 else 0
-    clauses=[]; params=[]
-    state=filters.get("state","all")
-    if state in ("pending","classified"):
-        clauses.append("e.category "+("=" if state=="pending" else "!=")+" ?");params.append("À classer")
-    for key,col in (("account","a.id"),("nature","e.category"),("expense","e.expense_category")):
-        if filters.get(key):
-            clauses.append(col+"=?");params.append(filters[key])
-    for key,op in (("from",">="),("to","<=")):
-        if filters.get(key):
-            clauses.append("e.booked"+op+"?");params.append(day(filters[key]))
-    q=filters.get("q","").strip()[:150]
-    if q:
-        clauses.append("instr(lower(e.label || ' ' || a.name || ' ' || e.amount || ' ' || e.booked),lower(?))>0");params.append(q)
-    sort=filters.get("sort","date")
-    order={"date":"e.booked","label":"e.label COLLATE NOCASE","account":"a.name COLLATE NOCASE","amount":"CAST(e.amount AS REAL)","nature":"e.category"}.get(sort,"e.booked")
-    direction="ASC" if filters.get("dir")=="asc" else "DESC"
-    clause="".join(" AND "+c for c in clauses)
     tracked=filters.get("history")!="1"
-    rows=entries(db,owner,clause+" ORDER BY "+order+" "+direction+",e.id DESC LIMIT 51 OFFSET ?",(*params,50*index),tracked=tracked)
+    rows=[dict(r,source="bank") for r in entries(db,owner,tracked=tracked)]
+    rows.extend(dict(r,source="declared") for r in db.execute("""SELECT d.id,d.label,d.booked,'-'||d.amount amount,
+        'Dépense variable' category,x.category expense_category,NULL batch,a.id account,a.name,a.currency
+        FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
+        JOIN manual_account a ON a.id=x.account WHERE x.owner=? AND a.owner=? AND d.entry IS NULL
+        AND (?=0 OR a.tracking_start='' OR d.booked>=a.tracking_start)""",(owner,owner,int(tracked))))
+    state=filters.get("state","all")
+    q=filters.get("q","").strip().casefold()[:150]
+    lower=day(filters["from"]) if filters.get("from") else ""
+    upper=day(filters["to"]) if filters.get("to") else "9999-12-31"
+    def matches(r):
+        if state=="pending" and r["category"]!="À classer": return False
+        if state=="classified" and (r["category"]=="À classer" or r["source"]=="declared"): return False
+        if state=="declared" and r["source"]!="declared": return False
+        for key,col in (("account","account"),("nature","category"),("expense","expense_category"),("source","source")):
+            if filters.get(key) and str(r[col])!=filters[key]: return False
+        return lower<=r["booked"]<=upper and (not q or q in " ".join(str(r[k]) for k in ("label","name","amount","booked")).casefold())
+    rows=[r for r in rows if matches(r)]
+    key={"date":"booked","label":"label","account":"name","amount":"amount","nature":"category"}.get(filters.get("sort"),"booked")
+    rows.sort(key=lambda r:(Decimal(r[key]) if key=="amount" else str(r[key]).casefold(),r["source"],r["id"]),reverse=filters.get("dir")!="asc")
+    total=len(rows)
     items=[]
-    for r in rows[:50]:
+    for r in rows[index*50:(index+1)*50]:
+        if r["source"]=="declared":
+            items.append(dict(r,bulk=False,linked=False,declared=True,choices=[]))
+            continue
         declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
         protected=bool(db.execute("SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",(r["id"],r["id"])).fetchone())
-        items.append(dict(r,bulk=not protected and not declared and Decimal(r["amount"])<0 and r["category"] in ("À classer","Dépense variable"),linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
-    return dict(rows=items,more=len(rows)>50,index=index,categories=CATEGORIES,expense_categories=expense_categories(db,owner),filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
+        items.append(dict(r,bulk=tracked and not protected and not declared and Decimal(r["amount"])<0 and r["category"] in ("À classer","Dépense variable"),linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
+    return dict(rows=items,total=total,more=total>(index+1)*50,index=index,categories=CATEGORIES,expense_categories=expense_categories(db,owner),filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
