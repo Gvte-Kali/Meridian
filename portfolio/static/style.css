@@ -344,3 +344,26 @@ section.overview-dashboard{width:100%;max-width:none;margin-inline:0;box-sizing:
 .overview-due [hidden]{display:none!important}
 @media(min-width:1050px){.overview-dashboard .overview-accounts{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}}
 @media(max-width:600px){.overview-dashboard .overview-accounts{grid-template-columns:1fr}.overview-due-controls label{flex:1 1 130px}.overview-due-table{min-width:480px}}
+
+/* Shared visual accents across accounts, budgets, analyses, simulations and settings.
+   Decorative only: existing financial status colours and labels remain intact. */
+:root{--accent-sky:#1877b5;--accent-indigo:#6256c5;--accent-amber:#a66a13;--accent-teal:#087f75;--accent-violet:#9255a8}
+:root.dark{--accent-sky:#38bdf8;--accent-indigo:#818cf8;--accent-amber:#f0b44c;--accent-teal:#2dd4bf;--accent-violet:#c49af2}
+main :is(.account-card,.current-budget-card,.forecast-kpi,.settings-panel,.provider-card,.grid>article,.sim-choice,.sim-metric,.projection-step,.wealth-summary,.wealth-kpis>article,.hero):not(.overview-dashboard *){
+  --card-accent:var(--accent-indigo);
+  border-top:3px solid var(--card-accent);
+  background:linear-gradient(135deg,color-mix(in srgb,var(--card-accent) 10%,transparent),transparent 75%),var(--panel);
+}
+main :is(.current-budget-card,.forecast-kpi,.grid>article,.provider-card,.account-grid>.account-card):nth-child(4n+2):not(.overview-dashboard *){--card-accent:var(--accent-sky)}
+main :is(.current-budget-card,.forecast-kpi,.grid>article,.provider-card,.account-grid>.account-card):nth-child(4n+3):not(.overview-dashboard *){--card-accent:var(--accent-amber)}
+main :is(.current-budget-card,.forecast-kpi,.grid>article,.provider-card,.account-grid>.account-card):nth-child(4n+4):not(.overview-dashboard *){--card-accent:var(--accent-teal)}
+main :is(.expense-summary>.account-card,.wealth-summary,.hero.savings,.projection-result,.sim-units):not(.overview-dashboard *){--card-accent:var(--accent-teal)}
+main :is(.settings-panel,.sim-choice,.projection-step):not(.overview-dashboard *){--card-accent:var(--accent-violet)}
+main :is(.sim-cost,.current-budget-card):not(.overview-dashboard *){--card-accent:var(--accent-amber)}
+main :is(.sim-quote,.portfolio-overview):not(.overview-dashboard *){--card-accent:var(--accent-sky)}
+main .table-wrap thead th{background:color-mix(in srgb,var(--accent-sky) 9%,var(--panel))}
+main .table-wrap tbody tr:nth-child(even){background:color-mix(in srgb,var(--accent-indigo) 4%,transparent)}
+main .table-wrap tbody tr:hover{background:color-mix(in srgb,var(--accent-sky) 10%,transparent)}
+main .tabs a[aria-current]{box-shadow:inset 0 -3px 0 var(--accent-sky)}
+main .current-available:not(.negative){border-left:3px solid var(--accent-teal)}
+main .current-available.negative{border-left:3px solid var(--accent-amber)}
