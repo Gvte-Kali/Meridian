@@ -36,7 +36,27 @@ def generic(row):
     return row["date"], money(row["montant"]), row["devise"], row.get("libellé", "")
 
 
+def revolut(row):
+    if row["state"].upper()!="COMPLETED":
+        raise ValueError("opération Revolut non finalisée")
+    if row["fee"] and money(row["fee"]):
+        raise ValueError("frais Revolut non nuls, montant net à vérifier")
+    return row["completed date"], money(row["amount"]), row["currency"], row["description"]
+
+
+def credit_mutuel(row):
+    debit, credit = row["débit"], row["crédit"]
+    if bool(debit)==bool(credit):
+        raise ValueError("renseigner soit le débit soit le crédit")
+    amount = -abs(money(debit)) if debit else money(credit)
+    if credit and amount<0:
+        raise ValueError("crédit négatif")
+    return row["date"], amount, row["devise"], row["libellé"]
+
+
 ADAPTERS = {
+    "Revolut (expérimental)": ({"completed date","amount","currency","description","state","fee"}, revolut),
+    "Crédit Mutuel (expérimental)": ({"date","débit","crédit","devise","libellé"}, credit_mutuel),
     "CSV générique": ({"date", "montant", "devise"}, generic),
 }
 
@@ -61,6 +81,8 @@ def parse(raw, currency):
             header = [k.strip().casefold() for k in next(reader)]
         except (csv.Error, StopIteration):
             continue
+        if {"transaction_id","account_type","asset_class","datetime"} <= set(header):
+            raise ValueError("Export Trade Republic détecté. Utilisez Historique pour les comptes PEA et DEFAULT.")
         matches = [(name, fn) for name,(keys,fn) in ADAPTERS.items() if keys <= set(header)]
         if matches:
             break

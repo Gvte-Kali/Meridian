@@ -11,3 +11,5 @@ M3 IN_PROGRESS — vues et navigation testées côté serveur. Budget, cloche et
 M4 TESTED — sous-total manuel par profil et devise. Parcours mobile Chromium testé. Aucun statut VALIDATED. M5 à M29 NOT_STARTED pour la refonte, y compris les extensions des fonctions héritées. Reprendre par M5 en réutilisant les lots Trade Republic. Isolation stricte entre administrateurs et restauration hors machine à traiter avant utilisation réelle.
 
 M5 TESTED — 59 + 28 tests et parcours ASGI synthétique de confirmation. Limites de déduplication sans ID dans BANKING.md.
+
+M6 TESTED — 59 + 29 tests. Validation réelle Revolut et Crédit Mutuel BLOCKED faute de relevés autorisés.

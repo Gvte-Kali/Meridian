@@ -65,3 +65,15 @@ class Banking(unittest.TestCase):
                      HEADER+A.replace('01/02','30/02'),HEADER+'x', 'x'*(bank_csv.LIMIT+1)):
             with self.assertRaises(ValueError):
                 bank_csv.parse(text.encode(),'EUR')
+
+    def test_adapter_formats(self):
+        rev = 'Completed Date,Amount,Currency,Description,State,Fee\n2025-01-30 10:11:12,-2.50,EUR,Test,COMPLETED,0'
+        cm = 'Date;Débit;Crédit;Devise;Libellé\n01/02/2025;10,70;;EUR;Test\n02/02/2025;;15;EUR;Test'
+        self.assertEqual(bank_csv.parse(rev.encode(),'EUR')[1][0]['amount'],'-2.50')
+        self.assertEqual([x['amount'] for x in bank_csv.parse(cm.encode(),'EUR')[1]],['-10.70','15.00'])
+        for text in [rev.replace('COMPLETED','PENDING'),rev[:-1]+'1',cm.replace(';;',';10;')]:
+            with self.assertRaises(ValueError):
+                bank_csv.parse(text.encode(),'EUR')
+        from portfolio.trade import HEADERS
+        with self.assertRaisesRegex(ValueError,'Historique'):
+            bank_csv.parse(','.join(HEADERS).encode(),'EUR')

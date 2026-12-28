@@ -1,5 +1,6 @@
 <section>
 <h2>Relevés bancaires · {{ active.name }}</h2>
+<p>Détection expérimentale de Revolut et Crédit Mutuel sur exemples synthétiques. Pour Trade Republic, utiliser <a href="/activite">Historique</a>.</p>
 <p>CSV générique jusqu’à 4 Mio et 10 000 lignes. Colonnes Date, Montant, Devise et, si disponibles, ID et Libellé. Les relevés ne modifient pas les soldes manuels.</p>
 {% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}">{% endmacro %}
 <form method="post" enctype="multipart/form-data">

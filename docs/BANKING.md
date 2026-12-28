@@ -10,3 +10,20 @@ Date;Montant;Devise;ID;Libellé
 ```
 
 Date ISO ou française, UTF-8 ou Windows-1252, séparateur virgule, point-virgule ou tabulation. Deux décimales au maximum. Une devise par compte. ID stable préférable. Sans ID, empreinte de la date, heure éventuelle, montant, devise, libellé et rang parmi les lignes identiques. Une période partielle ou une variation du libellé peut fausser cette estimation. Garder un format constant par compte. Seuls les champs normalisés et empreintes sont enregistrés. Les aperçus expirés sont purgés au prochain aperçu. Les lots annulés restent locaux. Limite de lecture 4 Mio après traitement multipart, 10 000 opérations.
+
+## Adaptateurs expérimentaux
+
+Exemples synthétiques uniquement, aucune compatibilité bancaire réelle certifiée. Revolut anglais accepte uniquement COMPLETED avec frais vides ou nuls, faute de preuve sur le montant net. Crédit Mutuel suppose une colonne non vide par opération, débit en valeur absolue ou signé, crédit positif.
+
+```csv
+Completed Date,Amount,Currency,Description,State,Fee
+2025-01-30 10:11:12,-2.50,EUR,Test,COMPLETED,0
+```
+
+```csv
+Date;Débit;Crédit;Devise;Libellé
+01/02/2025;10,70;;EUR;Test
+02/02/2025;;15;EUR;Test
+```
+
+Trade Republic reste dans Historique avec son parseur natif, ses UUID et ses enveloppes. Le registre bancaire refuse ces fichiers pour éviter une seconde importation. Aucune connexion au courtier ni dépendance pytr.
