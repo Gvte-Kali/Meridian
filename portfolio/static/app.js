@@ -237,8 +237,8 @@ if (upload) {
     if (input.files[0] !== file) return;
     const native = ['transaction_id','account_type','asset_class','datetime'].every(k => header.includes(k));
     trade.hidden = !native;
-    bank.hidden = native;
-    bank.querySelector('select').required = !native;
+    bank.hidden = false;
+    bank.querySelector('select').required = true;
   }
   input.addEventListener('change', showDestination);
   showDestination();
