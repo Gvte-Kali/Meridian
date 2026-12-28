@@ -7,6 +7,8 @@ from . import bank_csv
 
 
 def migrate(db):
+    from . import merchant_rules
+    merchant_rules.migrate(db)
     db.execute(
         """CREATE TABLE IF NOT EXISTS bank_batch(
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account,
@@ -162,6 +164,8 @@ def handle(db, owner, actor, form, context):
     )
     from . import expense_matching
     expense_matching.auto(db,owner,batch["id"])
+    from . import merchant_rules
+    merchant_rules.apply(db,owner,batch["id"])
 
 
 def history(db, owner):
