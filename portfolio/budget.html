@@ -8,7 +8,7 @@
 {% include 'envelopes.html' %}
 {% else %}
 {% if budget_view=="monthly" %}<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
-<input type="hidden" name="view" value="{{ budget_view }}">{% if budget_view=="monthly" %}<input type="hidden" name="panel" value="{{ request.query_params.get('panel','summary') }}">{% endif %}<input type="hidden" name="month" value="{{ budget.month }}">
+<input type="hidden" name="view" value="{{ budget_view }}"><input type="hidden" name="month" value="{{ budget.month }}">
 <label>Mois<select data-budget-month aria-label="Mois">{% for name in ("Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre") %}<option value="{{ '%02d'|format(loop.index) }}" {% if loop.index == budget.month[5:7]|int %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
 {% set year = budget.month[:4]|int %}
 <label>Année<select data-budget-year aria-label="Année">{% for y in range([year-10,2]|max,[year+101,10000]|min) %}<option value="{{ '%04d'|format(y) }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
