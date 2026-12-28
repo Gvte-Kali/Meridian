@@ -851,6 +851,9 @@ async def index(request: Request, page: str = "patrimoine"):
             if context["tab"] in ("investments","registry"):
                 from . import catalog
                 context["catalog"] = catalog.view(db,owner)
+                if page=="patrimoine" and context["tab"]=="investments":
+                    from . import market
+                    context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}

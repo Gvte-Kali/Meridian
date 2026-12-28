@@ -108,6 +108,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
 {% elif tab=='investments' %}
 <h2>Investissements · {{ active.name }}</h2>
+{% include "instrument.html" %}
 <section><h3>Liste de suivi</h3>
 {% for code in catalog.watch %}<p>{{ metadata[code].name }} · {{ code }} · {{ catalog.facts.get(code,{}).get('asset','') }}
 {% for m in catalog.markets.get(code,[]) %} · {{ m.symbol }} ({{ m.mic }} / {{ m.currency }}){% endfor %}</p>

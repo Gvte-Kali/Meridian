@@ -188,7 +188,25 @@ r = c.post(
 )
 assert "Aucune position modifiée" in r.text and "liquidités restantes 0,00" in r.text
 assert connect().execute("SELECT units FROM holding").fetchone()[0] == "1.5"
+from portfolio import market
+
+with closing(connect()) as db, db:
+    for i in range(1, 22):
+        market.record(
+            db,
+            code,
+            "Synthétique",
+            "TEST",
+            "XPAR",
+            "Brut",
+            f"2024-01-{i:02}",
+            dict(close=i),
+            "2024-02-01",
+        )
+r = c.get("/patrimoine?tab=investments&isin=" + code)
+assert "21 observations" in r.text and "RSI 14" in r.text and "<polyline" in r.text
 tables = (
+    "market_bar",
     "target_weight",
     "wealth_goal",
     "goal_source",

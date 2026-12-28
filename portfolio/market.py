@@ -97,3 +97,60 @@ def eod_bars(db, code, symbol, mic, data, fetched, today):
                 )
         except ValueError:
             continue
+
+
+def detail(db, code, params):
+    from .indicators import indicators
+
+    instrument = db.execute("SELECT * FROM instrument WHERE isin=?", (code,)).fetchone()
+    if not instrument:
+        return None
+    facts = db.execute("SELECT * FROM instrument_fact WHERE isin=?", (code,)).fetchone()
+    series = db.execute(
+        """SELECT DISTINCT provider,symbol,mic,basis FROM market_bar
+        WHERE isin=? ORDER BY provider,symbol,mic,basis""",
+        (code,),
+    ).fetchall()
+    periods = {
+        "-1 month": "1 mois",
+        "-1 year": "1 an",
+        "-5 years": "5 ans",
+        "-10 years": "10 ans",
+        "all": "Maximum",
+    }
+    period = params.get("period", "all")
+    if period not in periods:
+        period = "all"
+    choice = params.get("series", "0")
+    index = (
+        int(choice) if choice.isascii() and choice.isdigit() and len(choice) < 5 else 0
+    )
+    if index >= len(series):
+        index = 0
+    rows = []
+    if series:
+        rows = db.execute(
+            """SELECT * FROM market_bar WHERE isin=? AND provider=? AND symbol=?
+            AND mic=? AND basis=? AND (?='all' OR session>=date('now',?)) ORDER BY session""",
+            (code, *series[index], period, period),
+        ).fetchall()
+    points = []
+    if len(rows) > 1:
+        prices = [D(r["close"]) for r in rows]
+        low, high = min(prices), max(prices)
+        days = [date.fromisoformat(r["session"]) for r in rows]
+        for d, x in zip(days, prices):
+            left = 10 + D(780) * (d - days[0]).days / (days[-1] - days[0]).days
+            top = 100 if low == high else 190 - 180 * (x - low) / (high - low)
+            points.append(f"{left:.2f},{top:.2f}")
+    return dict(
+        instrument=instrument,
+        facts=facts,
+        series=series,
+        index=index,
+        period=period,
+        periods=periods,
+        rows=rows,
+        points=" ".join(points),
+        metrics=indicators(rows),
+    )
