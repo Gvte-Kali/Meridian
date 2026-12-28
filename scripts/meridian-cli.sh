@@ -55,6 +55,7 @@ usage() {
   row restart 'Redémarrer Meridian'
   row status 'Afficher l’état du service'
   section 'ACCÈS ET PATRIMOINES'
+  row url 'Afficher les adresses de connexion au service'
   row code 'Afficher le code confidentiel de première activation'
   row accounts 'Lister les comptes et les patrimoines'
   row users 'Lister les administrateurs et leur état'
@@ -68,6 +69,7 @@ usage() {
   row '--version' 'Afficher la révision Git locale'
   section EXEMPLES
   example status
+  example url
   example 'user add steve'
   example 'user passwd steve'
   example 'user rename steve steve_admin'
@@ -139,6 +141,39 @@ case "$1" in
   --version)
     revision=$(git -C /opt/meridian-lite rev-parse --short HEAD 2>/dev/null || echo indisponible)
     printf 'Meridian · révision Git %s\n' "$revision"
+    ;;
+  url)
+    cd /opt/meridian-lite
+    if ! bindings=$(sudo docker compose -p meridian-lite port app 8000) || [[ -z $bindings ]]; then
+      echo "Aucune adresse publiée : démarrez Meridian avec meridian start." >&2
+      exit 1
+    fi
+    section 'ADRESSES DE CONNEXION'
+    while IFS= read -r binding; do
+      [[ -n $binding ]] || continue
+      host=${binding%:*}
+      port=${binding##*:}
+      case "$host" in
+        0.0.0.0|'[::]'|::)
+          printf '    http://localhost:%s\n' "$port"
+          if command -v hostname >/dev/null; then
+            for addr in $(hostname -I 2>/dev/null || true); do
+              [[ $addr == *:* ]] && addr="[$addr]"
+              printf '    http://%s:%s\n' "$addr" "$port"
+            done
+          fi
+          ;;
+        *)
+          printf '    http://%s\n' "$binding"
+          case "$host" in
+            127.*|'[::1]'|::1)
+              printf '    Accès local uniquement ; utilisez votre tunnel ou proxy habituel depuis un autre appareil.\n'
+              ;;
+          esac
+          ;;
+      esac
+    done <<< "$bindings"
+    printf '\n    Les URL de proxy HTTPS externes ne sont pas détectées automatiquement.\n\n'
     ;;
   code)
     if [[ ! -t 0 || ! -t 1 ]]; then
