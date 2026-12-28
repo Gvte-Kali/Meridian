@@ -21,26 +21,34 @@
 <button>Enregistrer le relevé</button>
 </form>
 {% endmacro %}
-<section>
-<h2>Soldes · {{ active.name }}</h2>
-<p>Ajoutez uniquement les soldes absents de vos portefeuilles. Pour un compte joint, indiquez le solde total et votre part.</p>
-<div class="grid">{% for currency,t in manual.totals.items() %}
-<article><small>Net manuel · {{ currency }}</small><h3>{{ t.net }}</h3>
-Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
-{% endfor %}</div>
-<details id="new-account"><summary>Ajouter un compte</summary>{{ mark() }}</details>
-{% for group in ("Comptes","Crédits","Dettes personnelles","Dettes à classer") %}
-<h3>{{ group }}</h3>
-{% if group=="Crédits" or group=="Dettes personnelles" %}<details><summary>Ajouter un {{ "crédit" if group=="Crédits" else "montant de dette personnelle" }}</summary>{{ mark(none,true,"Crédit" if group=="Crédits" else "Dette personnelle") }}</details>{% endif %}
-{% for a in manual.rows if (group=="Comptes" and a.kind not in ("Dette","Crédit","Dette personnelle")) or (group=="Crédits" and a.kind=="Crédit") or (group=="Dettes personnelles" and a.kind=="Dette personnelle") or (group=="Dettes à classer" and a.kind=="Dette") %}
-<details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ (a.latest.valued)|fr_date }} {% if a.archived %} (archivé){% endif %}</summary>
-{% if not a.archived %}
-<details><summary>Modifier ou actualiser le solde</summary>{{ mark(a) }}</details>
-<form method="post">{{ token('account_archive') }}
-<input type="hidden" name="scope_profile" value="{{ active.id }}">
-<input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>
-{% endif %}
-<h3>Relevés du plus récent au plus ancien</h3>
-{% for m in a.history %}<p>{{ (m.valued)|fr_date }} · {{ m.balance }} {{ a.currency }} · part {{ m.share }} % · taux {{ m.rate or '—' }} %</p>{% endfor %}
-</details>
-{% endfor %}{% endfor %}</section>
+{% macro amount(v,c) %}{{ v|eur if c=="EUR" else (v|plain_decimal ~ " " ~ c) }}{% endmacro %}
+<div class="accounts-page">
+<div class="accounts-heading"><div><h2>Mes comptes</h2><p>Vos soldes, crédits et dettes personnelles.</p></div><button type="button" data-account-open="new-account">+ Ajouter un compte</button></div>
+{% for currency,t in manual.totals.items() %}
+<div class="accounts-totals"><article><small>Solde net</small><h3>{{ amount(t.net,currency) }}</h3></article><article><small>Actifs</small><h3>{{ amount(t.gross,currency) }}</h3></article><article><small>Passifs</small><h3>{{ amount(t.debt,currency) }}</h3></article></div>
+{% endfor %}
+<dialog class="account-dialog" id="new-account"><div class="accounts-heading"><h3>Ajouter un compte</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>{{ mark() }}</dialog>
+{% for group,kind in (("Comptes",""),("Crédits","Crédit"),("Dettes personnelles","Dette personnelle"),("Dettes à classer","Dette")) %}
+{% set items = manual.rows|selectattr("kind","equalto",kind)|list if kind else manual.rows|rejectattr("kind","in",("Dette","Crédit","Dette personnelle"))|list %}
+{% if kind!="Dette" or items %}
+<div class="accounts-heading"><h3>{{ group }}</h3>{% if kind in ("Crédit","Dette personnelle") %}<button type="button" class="account-secondary" data-account-open="new-debt-{{ loop.index }}">+ Ajouter</button>{% endif %}</div>
+{% if kind in ("Crédit","Dette personnelle") %}<dialog class="account-dialog" id="new-debt-{{ loop.index }}"><div class="accounts-heading"><h3>Ajouter : {{ kind }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>{{ mark(none,true,kind) }}</dialog>{% endif %}
+<div class="account-grid">
+{% for a in items %}
+<article class="account-card">
+<div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if kind else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div></div>
+<div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
+<small>Au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
+<button type="button" class="account-secondary" data-account-open="account-{{ a.id }}">Voir le compte →</button>
+</article>
+<dialog class="account-dialog" id="account-{{ a.id }}">
+<div class="accounts-heading"><h3>{{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
+<p>{{ a.bank }} · {{ a.kind }}</p><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
+{% if not a.archived %}<details><summary>Modifier ou actualiser le solde</summary>{{ mark(a) }}</details>{% endif %}
+<h3>Historique des soldes</h3>
+{% for m in a.history %}<div class="account-history"><span>{{ m.valued|fr_date }}</span><span>{{ m.share }} %</span><span>{{ amount(m.balance,a.currency) }}</span></div>{% endfor %}
+{% if not a.archived %}<form method="post">{{ token('account_archive') }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>{% endif %}
+</dialog>
+{% else %}<p class="account-empty">Aucun élément enregistré.</p>{% endfor %}
+</div>{% endif %}{% endfor %}
+</div>
