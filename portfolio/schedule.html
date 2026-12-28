@@ -29,11 +29,11 @@
 {% for c,t in calendar.totals.items() %}
 <div class="forecast-compact">
 <div class="forecast-compact-grid">
-{% for label,value,detail,accent in [('Revenus',t.salary+t.contributions,'Salaire '~cash(t.salary,c)~' · Contributions '~cash(t.contributions,c),'#38bdf8'),('Budget prévu',t.out,'Échéances '~cash(t.out-t.savings-t.envelopes,c)~' · Enveloppes '~cash(t.envelopes,c)~' · Épargne '~cash(t.savings,c),'#f0b44c'),('Disponible prévisionnel',t.free,'Hors soldes bancaires existants','#818cf8')] %}
+{% for label,value,detail,accent in [('Revenus',t.salary+t.contributions,'Salaire '~cash(t.salary,c)~' · Contributions '~cash(t.contributions,c),'#38bdf8'),('Budget prévu',t.out,'Échéances '~cash(t.out-t.savings-t.envelopes,c)~' · Enveloppes '~cash(t.envelopes,c)~' · Épargne '~cash(t.savings,c),'#f0b44c')] %}
 <div class="forecast-compact-metric" style="--forecast-accent:{{ accent }}"><small>{{ label }}</small><strong>{{ cash(value,c) }}</strong><small>{{ detail }}</small></div>
 {% endfor %}
 </div>
-{% if t.salary+t.contributions>0 %}<div class="forecast-spend-track" aria-label="Répartition des revenus">{% for amount,color in [(t.out-t.savings-t.envelopes,"#f0b44c"),(t.envelopes,"#38bdf8"),(t.savings,"#818cf8"),([t.free,0]|max,"#94a3b8")] %}<i style="background:{{ color }};width:{{ [100,([amount,0]|max)/([t.salary+t.contributions,t.out]|max)*100]|min }}%"></i>{% endfor %}</div>{% endif %}
+
 <details class="forecast-account-details"><summary>Répartition par compte · {{ c }} — financement et détail des flux</summary>
 <div class="table-wrap"><table><thead><tr><th>Compte</th><th>Entrées</th><th>Échéances et épargne</th><th>Enveloppes</th><th>Virements émis</th><th>À financer</th></tr></thead><tbody>{% for f in t.funding.values() %}<tr><td>{{ f.name }}</td><td>{{ cash(f.income+f.contributions+f.incoming,c) }}</td><td>{{ cash(f.outgoing-f.envelopes,c) }}</td><td>{{ cash(f.envelopes,c) }}</td><td>{{ cash(f.transfers,c) }}</td><td>{{ cash(f.required,c) }}</td></tr>{% endfor %}</tbody></table></div>
 <small>Financement hors soldes existants et sans tenir compte de l’ordre des entrées et sorties.</small></details>
