@@ -65,18 +65,16 @@
 {% if tab=='dashboard' %}
 {% if selected_group %}<a href="?tab=investments">← Investissements</a>{% endif %}
 {% if not selected_group %}
-{% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
-{% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
-<a href="/patrimoine">Fermer le récapitulatif</a></section>
-{% elif profiles|length>1 %}<a href="/patrimoine?view=all">Voir tous les profils actifs</a>{% endif %}
 {% if wealth %}{% include "wealth.html" %}{% endif %}
-<section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
+{% include "overview.html" %}
+<details><summary>Détail des placements</summary><section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
 Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if rows and total is none %}<p>Valorisation incomplète. Vérifiez les cours et l’historique.</p>{% endif %}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
-<div class="grid">{% for g in savings_groups %}<article><a href="?tab=dashboard&amp;book={{ g.book.id }}">{{ g.book.name }}</a><h3>{{ g.value|eur }}</h3>{% if g.estimated %}<small>Estimation</small>{% endif %} · {{ g.summary.active }} détenue(s)</article>{% endfor %}</div>
-
-
+</details>{% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
+{% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
+<a href="/patrimoine">Fermer le récapitulatif</a></section>
+{% elif profiles|length>1 %}<a href="/patrimoine?view=all">Voir tous les profils actifs</a>{% endif %}
 {% else %}{% set g=selected_group %}<section class="hero portfolio-overview"><small>{% if g.book.kind not in ('CTO','PEA') %}{{ g.book.kind }} · {% endif %}{{ g.book.name }}</small><h2>{{ g.value|eur }}</h2>{% if g.estimated %}<p>Valorisation estimée : certaines données reposent sur le PRU ou des flux confirmés.</p>{% endif %}{% if not g.cash %}<div class="grid portfolio-kpis"><article><small>Capital investi</small><h3>{{ g.summary.invested|eur }}</h3></article><article><small>Gain latent</small><h3>{{ delta(g.summary.gain) }}</h3></article><article><small>Résultat réalisé</small><h3>{{ delta(g.summary.realized) }}</h3></article><article><small>Frais cumulés</small><h3>{{ g.summary.fees|eur if g.summary.fees is not none else "—" }}</h3></article></div><p>Dividendes nets documentés {{ g.summary.dividends|eur }} · {{ g.summary.active }} position(s) détenue(s) · {{ g.summary.closed }} clôturée(s) · {{ g.summary.unknown }} à vérifier</p>{% else %}<p>Solde {{ 'renseigné manuellement' if g.balance else 'estimé à partir des transferts confirmés' if g.estimated else 'non renseigné' }}</p>{% endif %}{{ pie(g.summary.allocation,"Actif" if not g.cash else "Épargne") }}</section><div class="bar"><h3>Positions</h3></div>
 {% if selected_group and not selected_group.cash %}<details {% if not selected_group.rows %}open{% endif %}><summary>＋ Ajouter une position</summary>
 <form method="post">{{ token('holding') }}<input type="hidden" name="book" value="{{ selected_group.book.id }}">
@@ -123,18 +121,18 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {{ pie(savings,"Portefeuilles") }}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
 {% elif tab=='investments' %}
-<h2>Investissements · {{ active.name }}</h2>
+<small>Portefeuilles · {{ active.name }}</small>
+<div class="grid">{% for g in savings_groups if g.book.kind in ('PEA','CTO') %}
+<article><small>{{ g.book.kind }} · {{ g.rows|length }} position(s)</small>
+<h3>{{ g.book.name }}</h3>
+<a href="?tab=dashboard&amp;book={{ g.book.id }}">Voir les positions →</a></article>
+{% else %}<p>Aucun PEA ou CTO. <a href="/parametres">Créer un portefeuille</a></p>{% endfor %}</div>
 {% include "instrument.html" %}
 <section><h3>Liste de suivi</h3>
 {% for code in catalog.watch %}<p>{{ metadata[code].name }} · {{ code }} · {{ catalog.facts.get(code,{}).get('asset','') }}
 {% for m in catalog.markets.get(code,[]) %} · {{ m.symbol }} ({{ m.mic }} / {{ m.currency }}){% endfor %}</p>
 {% else %}<p>Aucun instrument suivi.</p>{% endfor %}
 <a href="/parametres?tab=registry">Gérer les instruments →</a></section>
-<div class="grid">{% for g in savings_groups if g.book.kind in ('PEA','CTO') %}
-<article><small>{{ g.book.kind }} · {{ g.rows|length }} position(s)</small>
-<h3>{{ g.book.name }}</h3>
-<a href="?tab=dashboard&amp;book={{ g.book.id }}">Voir les positions →</a></article>
-{% else %}<p>Aucun PEA ou CTO. <a href="/parametres">Créer un portefeuille</a></p>{% endfor %}</div>
 {% elif tab=='courant' %}
 {% include "accounts.html" %}
 {% include "banking.html" %}

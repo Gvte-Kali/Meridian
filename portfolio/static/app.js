@@ -209,3 +209,14 @@ document.getElementById("research-copy")?.addEventListener("click", async () => 
     status.textContent = "Texte sélectionné. Utilisez la commande Copier de votre appareil.";
   }
 });
+
+function openLinkedAccount() {
+  if (!/^#account-\d+$/.test(location.hash)) return;
+  const account = document.getElementById(location.hash.slice(1));
+  if (account) {
+    account.open = true;
+    account.scrollIntoView();
+  }
+}
+addEventListener('hashchange', openLinkedAccount);
+openLinkedAccount();

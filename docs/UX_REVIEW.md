@@ -6,3 +6,4 @@ La vue patrimoine répète les onglets du menu, le titre reste identique entre p
 M1 IMPLEMENTED — neuf destinations, quatre raccourcis et Plus, profil et session regroupés, historique distinct du dépôt. Parcours ASGI verify_wealth réussi.
 M2 TESTED — typographie, couleurs, tailles et surfaces communes. Chromium, dix routes sur huit largeurs, aucun débordement global détecté.
 M3 IMPLEMENTED — recette Playwright tests/ux.cjs, menus courts défilables, accès aux paramètres par Plus vérifié par clic Chromium sur six largeurs mobiles.
+M4 TESTED — parcours ASGI réussi après ajout du résumé par devise, échéances du mois et accès aux comptes. Sélection de période du graphique et autres pages encore partielles.

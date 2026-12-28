@@ -902,7 +902,10 @@ async def index(request: Request, page: str = "patrimoine"):
                 selected_group=next((g for g in savings_groups if g["book"]["kind"]==context["envelope"] or (context["envelope"]=="OTHER" and g["book"]["kind"] not in ("CTO","PEA","LIVRET_A"))),None)
             if page=="patrimoine" and context["tab"]=="dashboard" and selected_group is None:
                 from . import wealth
+                from . import accounts, schedule
                 context["wealth"] = wealth.view(db,owner,rows)
+                context["accounts_home"] = accounts.overview(db,owner)
+                context["upcoming"] = schedule.calendar_view(db,owner,context["accounts_home"]["today"][:7])
             for g in savings_groups:
                 g["summary"]=portfolio_summary(g)
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))

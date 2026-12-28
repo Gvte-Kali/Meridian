@@ -1,4 +1,4 @@
-<h2>Budget · {{ active.name }}</h2>
+<a href="#monthly">Dépenses mensuelles ↓</a>
 <form method="get"><input type="hidden" name="tab" value="budget">
 <label>Mois<input type="month" name="month" value="{{ budget.month }}" required></label><button>Afficher</button></form>
 <p>Journal bancaire du profil, montants entiers des comptes joints, hors registre Trade Republic. Les virements et investissements sont exclus. <a href="?tab=courant">Classer les opérations →</a></p>
@@ -17,12 +17,12 @@
 <div class="table-wrap"><table><thead><tr><th>Catégorie</th><th>Plafond</th><th>Dépenses brutes</th><th>Disponible</th></tr></thead>
 <tbody>{% for l in g.now.lines %}<tr><td>{{ l.kind }}</td><td>{{ l.limit if l.limit is not none else '—' }}</td>
 <td>{{ l.actual }}</td><td>{{ l.gap if l.gap is not none else '—' }}</td></tr>{% endfor %}</tbody></table></div>
-<form method="post">{{ token('budget_limit') }}
+<details><summary>Définir un plafond</summary><form method="post">{{ token('budget_limit') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
 <input type="hidden" name="period" value="{{ budget.month }}">
 <input type="hidden" name="currency" value="{{ g.currency }}">
 <label>Catégorie<select name="category">{% for k in budget.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-{{ field('Plafond mensuel','amount') }}<button>Enregistrer le plafond</button></form>
+{{ field('Plafond mensuel','amount') }}<button>Enregistrer le plafond</button></form></details>
 </section>
 {% else %}<p>Ajoutez un compte dans <a href="?tab=courant">Comptes</a> pour établir un budget.</p>{% endfor %}
-{% include "schedule.html" %}
+<div id="monthly">{% include "schedule.html" %}</div>

@@ -18,7 +18,7 @@
 </form>
 {% endmacro %}
 <section>
-<h2>Comptes complémentaires · {{ active.name }}</h2>
+<h2>Soldes · {{ active.name }}</h2>
 <p>Ajoutez uniquement les soldes absents de vos portefeuilles. Pour un compte joint, indiquez le solde total et votre part.</p>
 <div class="grid">{% for currency,t in manual.totals.items() %}
 <article><small>Net manuel · {{ currency }}</small><h3>{{ t.net }}</h3>
@@ -26,9 +26,9 @@ Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
 {% endfor %}</div>
 <details><summary>Ajouter un compte ou une dette</summary>{{ mark() }}</details>
 {% for a in manual.rows %}
-<details><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
+<details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
 {% if not a.archived %}
-{{ mark(a) }}
+<details><summary>Modifier ou actualiser le solde</summary>{{ mark(a) }}</details>
 <form method="post">{{ token('account_archive') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
 <input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>
