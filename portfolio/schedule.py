@@ -377,6 +377,9 @@ def treasury(db, owner, lines, start, end, today=None):
                         a["shortfall_date"]=stamp
             a["days"].append(dict(date=stamp,balance=balance))
             cursor+=timedelta(days=1)
+        a["reserved"]=a["fixed"]+a["variable"]+a["investments"]+a["transfers"]
+        a["available"]=a["balance"]-a["reserved"]
+        a["reserve_shortfall"]=max(Decimal(0),-a["available"])
         a["closing"]=balance
         a["shortfall"]=max(Decimal(0),-a["minimum"])
     return list(result.values())
