@@ -236,6 +236,15 @@ if __name__ == "__main__":
                 if row
                 else "Compte déjà configuré."
             )
+    elif mode == "api-keys":
+        if not sys.stdout.isatty():
+            sys.exit("Terminal interactif obligatoire.")
+        with closing(connect()) as db:
+            for label, key in (("OpenFIGI", "figi_key"), ("Twelve Data", "prices_key"),
+                               ("EODHD", "eod_key"), ("Logo.dev", "logo_key")):
+                row = db.execute("SELECT value FROM config WHERE key=?", (key,)).fetchone()
+                value = row[0] if row else ""
+                print(f"{label}: {value if value and value.isprintable() else 'Non configurée'}")
     elif mode == "accounts":
         with closing(connect()) as db:
             from .users import list_users
