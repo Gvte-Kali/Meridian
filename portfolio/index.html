@@ -240,14 +240,19 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <form method="post" class="settings-fields">{{ token('listing') }}<input type="hidden" name="isin" value="{{ code }}">{{ field('Ticker de cotation EUR vérifié','symbol',listing.get('symbol','')) }}{{ field('Code MIC de la place','mic',listing.get('mic','')) }}<button>Enregistrer la cotation</button></form></div></details>{% else %}<p>Aucun instrument enregistré.</p>{% endfor %}
 <p data-registry-empty hidden>Aucun résultat pour cette recherche.</p></section>
 {% elif tab=='sheets' %}
-<details><summary>Google Sheets · Export des positions</summary>
-<p>Partagez un classeur dédié avec le compte de service et créez un onglet Positions. La clé est demandée à chaque envoi.</p>
-{% if last_sync %}Dernier envoi {{ last_sync }}{% endif %}
+<section><h2>Google Sheets · {{ active.name }}</h2>
+<p>Créez les onglets choisis dans un classeur privé dédié. Seules les colonnes A à F des onglets cochés seront remplacées. Analyses reste réservé aux contributions externes. La clé JSON ne sera pas conservée.</p>
+{% if export_settings.sent %}<p>Dernier envoi de cet utilisateur {{ export_settings.sent }} · {{ export_settings.tabs|join(', ') }}</p>{% endif %}
+{% if export_settings.scheduled %}<form method="post">{{ token('sheets_stop') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
+Planificateur externe autorisé · utilisateur {{ actor_id }} · profil {{ active.id }}<button>Révoquer</button></form>{% endif %}
 <form method="post" enctype="multipart/form-data">{{ token('sheets') }}
-{{ field('Identifiant du classeur','spreadsheet',sheet) }}{{ field('Clé JSON du compte de service','key','','file') }}
-<label><input type="checkbox" name="consent" value="yes" required>Remplacer les valeurs des colonnes A à F de Positions par les identifiants, quantités, coûts et valorisations du profil actif</label>
-<button>Exporter vers Google Sheets</button></form></details>
-
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+{{ field('Identifiant du classeur','spreadsheet',export_settings.get('sheet','')) }}{{ field('Clé JSON du compte de service','key','','file') }}
+<fieldset><legend>Données à transmettre</legend>{% for t in export_tabs %}<label><input type="checkbox" name="tabs" value="{{ t }}" {% if t=='Positions' %}checked{% endif %}>{{ t }}</label>{% endfor %}</fieldset>
+<label><input type="checkbox" name="bank_consent" value="yes">Autoriser les transactions bancaires si sélectionnées</label>
+<label><input type="checkbox" name="scheduled" value="yes">Autoriser la répétition de cette sélection via le planificateur externe</label>
+<label><input type="checkbox" name="consent" value="yes" required>Remplacer les valeurs A à F dans la sélection</label>
+<button>Exporter vers Google Sheets</button></form></section>
 {% elif tab=='users' %}
 <section class="settings-panel"><h3>Mes préférences mobiles</h3><p>Le mode gaucher place le menu principal à gauche et les actions à droite. Ce réglage concerne uniquement votre compte de connexion.</p><form method="post">{{ token('mobile_hand') }}<label class="check"><input type="checkbox" name="left_handed" value="yes" {% if display.get('left_handed',false) %}checked{% endif %}> Mode gaucher</label><button>Enregistrer</button></form></section>
 <section class="settings-panel"><h2>Utilisateurs</h2><p>Tous les comptes sont administrateurs et ont accès à tous les patrimoines et paramètres. Les profils patrimoniaux restent indépendants. Une modification de compte révoque ses sessions existantes.</p>

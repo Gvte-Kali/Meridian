@@ -26,3 +26,4 @@ Dans **Comptes**, vérifier le profil actif puis ouvrir **Ajouter un compte ou u
 [Relevés bancaires](docs/BANKING.md)
 Dans Paramètres → Instruments, renseigner un ISIN, ses caractéristiques et ses places de cotation. Ajouter un titre à la liste de suivi du profil pour le retrouver sous Investissements. Les cotations documentaires ne changent pas le fournisseur de prix.
 [Méthodes de calcul des performances](docs/PERFORMANCE.md)
+[Configuration Google Sheets](docs/SHEETS.md)

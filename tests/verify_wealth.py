@@ -205,6 +205,41 @@ with closing(connect()) as db, db:
         )
 r = c.get("/patrimoine?tab=investments&isin=" + code)
 assert "21 observations" in r.text and "RSI 14" in r.text and "<polyline" in r.text
+from portfolio import exports
+
+r = c.get("/parametres?tab=sheets")
+assert "Autoriser les transactions" in r.text
+with closing(connect()) as db:
+    payload = exports.build(db, 1, exports.TABS)
+    assert set(payload) == set(exports.TABS)
+    assert "Test <em>" not in str(payload)
+    assert "Transactions" not in exports.build(db, 1, ["Positions"])
+with patch("portfolio.app.synchronize") as mock:
+    form_data = dict(
+        action="sheets",
+        csrf=hidden("csrf"),
+        scope_profile="1",
+        tabs=["Positions", "Budget"],
+        consent="yes",
+        scheduled="yes",
+        spreadsheet="synthetic-sheet-identifier",
+    )
+    r = c.post(
+        "/parametres?tab=sheets", data=form_data, files=dict(key=("key.json", b"{}"))
+    )
+    assert mock.call_count == 1 and "Planificateur externe autorisé" in r.text
+with patch("portfolio.sheets.synchronize") as mock:
+    exports.scheduled(1, 1, {})
+    assert set(mock.call_args.args[2]) == {"Positions", "Budget"}
+    post("sheets_stop", scope_profile="1")
+    try:
+        exports.scheduled(1, 1, {})
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Revocation")
+print("Scheduled mock OK")
+
 tables = (
     "market_bar",
     "target_weight",

@@ -372,7 +372,17 @@ def write(db, session, form, owner, context):
         users.change(db, operation, target, value)
         if not users.current(db, session):
             session.clear()
+    elif action=="sheets_stop":
+        if str(owner)!=form["scope_profile"]:
+            raise ValueError("Profil modifié.")
+        from . import exports
+        settings=exports.last(db,actor["id"],owner)
+        settings["scheduled"]=False
+        persistence.put(db,actor["id"],f"export:{owner}",settings)
     elif action == "sheets":
+        from . import exports
+        if str(owner)!=form.get("scope_profile"):
+            raise ValueError("Profil modifié.")
         if form.get("consent") != "yes":
             raise ValueError("Confirmez le remplacement de l’onglet.")
         sheet = form["spreadsheet"].strip()
@@ -382,20 +392,11 @@ def write(db, session, form, owner, context):
             (pref, sheet),
         ).fetchone():
             raise ValueError("Classeur déjà associé à un autre profil.")
-        cells = [
-            ["Profil", "Portefeuille", "ISIN", "Quantité", "Coût EUR", "Valeur EUR"]
-        ]
-        for p in positions(db, owner).values():
-            cells.append(
-                [
-                    owner,
-                    p["book"],
-                    p["isin"],
-                    p["quantity"] if p["quantity"] is not None else "",
-                    p["cost"] if p["cost"] is not None else "",
-                    p.get("value", ""),
-                ]
-            )
+        exports.ensure_private(db,actor["id"],owner,sheet)
+        tabs=form.getlist("tabs")
+        if "Transactions" in tabs and form.get("bank_consent")!="yes":
+            raise ValueError("Confirmez séparément l’export des opérations bancaires.")
+        cells=exports.build(db,owner,tabs)
         try:
             synchronize(json.loads(form["key"].file.read(16384)), sheet, cells)
         except (
@@ -407,8 +408,10 @@ def write(db, session, form, owner, context):
             StopIteration,
         ):
             raise ValueError(
-                "Échec Sheets. Vérifiez la clé, les droits et l’onglet Positions."
+                "Échec Sheets. Vérifiez la clé, les droits, la taille et les onglets sélectionnés."
             ) from None
+        persistence.put(db,actor["id"],f"export:{owner}",dict(sheet=sheet,tabs=tabs,
+            scheduled=form.get("scheduled")=="yes",sent=now()))
         db.execute("INSERT OR REPLACE INTO config VALUES (?,?)", (pref, sheet))
         db.execute(
             "INSERT OR REPLACE INTO config VALUES (?,?)", (f"sync:{owner}", now())
@@ -854,6 +857,10 @@ async def index(request: Request, page: str = "patrimoine"):
                 if page=="patrimoine" and context["tab"]=="investments":
                     from . import market
                     context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
+            if page=="parametres" and context["tab"]=="sheets":
+                from . import exports
+                context.update(export_settings=exports.last(db,actor["id"],owner),
+                               export_tabs=exports.TABS,actor_id=actor["id"])
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}

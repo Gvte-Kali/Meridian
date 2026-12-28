@@ -33,3 +33,35 @@ with patch.object(sheets, "request", side_effect=answers) as send:
     assert update["range"]["sheetId"] == 2
     assert update["rows"][0]["values"][0]["userEnteredValue"] == {"stringValue": "=1+1"}
 print("Sheets payload verified offline")
+with patch.object(
+    sheets,
+    "request",
+    side_effect=[
+        {"access_token": "fake-token"},
+        {
+            "sheets": [
+                {"properties": {"title": t, "sheetId": i}}
+                for i, t in enumerate(("Positions", "Analyses", "Budget"))
+            ]
+        },
+        {},
+    ],
+) as send:
+    sheets.synchronize(
+        credentials,
+        "synthetic-sheet-identifier",
+        {"Positions": [["A"]], "Budget": [["B"]]},
+    )
+    assert [
+        r["updateCells"]["range"]["sheetId"]
+        for r in json.loads(send.call_args.args[1])["requests"]
+    ] == [0, 2]
+    try:
+        sheets.synchronize(
+            credentials, "synthetic-sheet-identifier", {"Analyses": [["A"]]}
+        )
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Analyses")
+print("Sheets selection verified offline")
