@@ -57,3 +57,5 @@ M24 TESTED — 104 tests et rendu ASGI de scénarios négatif, nul et positif. S
 M25 TESTED — 104 tests en conteneur et contrôles archive et Sheets hors réseau. Test ASGI supplémentaire avec httpx temporaire.
 
 M26 IN_PROGRESS — 104 tests, ASGI et archives avec contrôles 0600, CSRF, XSS, Host, 413 et session anonyme. Administrateurs partagés et audit des dépendances restent ouverts.
+
+M27 IN_PROGRESS — mise à jour Docker AMD64 testée. ARM64, UmbrelOS, migration intermachine et retour arrière physique non exécutés.
