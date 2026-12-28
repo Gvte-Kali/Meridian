@@ -87,8 +87,8 @@ def preview(db, owner, actor, form, context):
     read_count = len(audit) + len(issues)
     if not parsed and not issues:
         raise ValueError("Le fichier ne contient aucune opération.")
-    account = form.get("account")
-    if not account or not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint') AND currency='EUR'", (account,owner)).fetchone():
+    current_account = form.get("account")
+    if not current_account or not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint') AND currency='EUR'", (current_account,owner)).fetchone():
         raise ValueError("Choisissez le compte courant Trade Republic en euros.")
     labels = {}
     for item in csv.DictReader(__import__("io").StringIO(source.lstrip("\ufeff"))):
@@ -136,7 +136,7 @@ def preview(db, owner, actor, form, context):
         db.execute("INSERT INTO transfer_hint VALUES (?,?,?)", (key,uid,hint))
     for code, label in trade.instrument_names(source, valid_isin).items():
         db.execute("INSERT INTO broker_identity VALUES (?,?,?)", (key,code,label))
-    data = dict(lines=audit, known=known, current_account=int(account), current_labels=labels, sha256=hashlib.sha256(raw).hexdigest(),
+    data = dict(lines=audit, known=known, current_account=int(current_account), current_labels=labels, sha256=hashlib.sha256(raw).hexdigest(),
                 applied={e["type"]:current[e["type"]] for e in parsed if e["type"] in current
                          and e["type"] not in trade.TYPES and e["transaction_id"] not in history})
     token = secrets.token_urlsafe(24)
