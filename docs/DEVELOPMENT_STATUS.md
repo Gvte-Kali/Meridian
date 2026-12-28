@@ -43,3 +43,5 @@ M17 IN_PROGRESS — 100 tests et contrôle ASGI de cible, transfert sur 18 table
 M18 TESTED — 59 + 42 tests et simulation ASGI avec contrôle des titres inchangés. Répartition proportionnelle, reliquat liquide.
 
 M19 IN_PROGRESS — 102 tests, isolation et déduplication sur séries synthétiques. Fournisseurs distants et droits de stockage non validés.
+
+M20 TESTED — 103 tests dont séries croissantes, décroissantes, stables et incomplètes. Formules dans MARKET.md.
