@@ -27,3 +27,7 @@ Date;Débit;Crédit;Devise;Libellé
 ```
 
 Trade Republic reste dans Historique avec son parseur natif, ses UUID et ses enveloppes. Le registre bancaire refuse ces fichiers pour éviter une seconde importation. Aucune connexion au courtier ni dépendance pytr.
+
+## Journal
+
+Sous Comptes, ouvrir une ligne pour la classer. Les candidats au rapprochement sont les montants opposés sur un autre compte du profil, même devise, dans les trois jours avant ou après. Vérifier les deux lignes avant de les associer. Les références réciproques « Interne # » sont écrites ensemble dans la transaction SQLite. Dissocier remet les deux lignes à classer. Un lot lié ne peut pas être annulé. Une saisie manuelle constitue son propre lot. Le registre Trade Republic reste indépendant.

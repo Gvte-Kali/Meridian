@@ -77,3 +77,26 @@ class Banking(unittest.TestCase):
         from portfolio.trade import HEADERS
         with self.assertRaisesRegex(ValueError,'Historique'):
             bank_csv.parse(','.join(HEADERS).encode(),'EUR')
+
+    def test_transfer(self):
+        from portfolio import journal
+        accounts.save(self.db,1,dict(name='Autre',kind='Courant',currency='EUR',balance='1',
+                                     share='100',valued='2024-01-01'))
+        for i,value in [('1','-100'),('2','100')]:
+            journal.handle(self.db,1,1,dict(action='entry_manual',account=i,scope_profile='1',
+                           booked='2025-01-01',amount=value))
+        self.assertEqual(len(journal.page(self.db,1,'0')['rows'][0]['choices']),1)
+        self.assertFalse(journal.page(self.db,2,'0')['rows'])
+        self.db.commit()
+        link = dict(action='entry_classify',scope_profile='1',entry='1',previous='À classer',
+                    category='Revenu',partner='2')
+        with self.assertRaises(ValueError):
+            journal.handle(self.db,2,1,{**link,'scope_profile':'2'})
+        with self.db:
+            journal.handle(self.db,1,1,link)
+        self.assertTrue(all(x['linked'] for x in journal.page(self.db,1,'0')['rows']))
+        with self.assertRaises(ValueError):
+            self.run_form('bank_void',batch='1',agree='yes')
+        journal.handle(self.db,1,1,{**link,'action':'entry_unlink','previous':'Interne #2'})
+        self.run_form('bank_void',batch='1',agree='yes')
+        self.assertEqual(journal.entries(self.db,1)[0]['category'],'À classer')

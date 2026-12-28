@@ -188,6 +188,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("entry_manual","entry_classify","entry_unlink"):
+        from . import journal
+        return journal.handle(db,owner,actor["id"],form)
+
     if action in ("bank_preview","bank_confirm","bank_void"):
         from . import banking
         return banking.handle(db,owner,actor["id"],form,context)
@@ -660,6 +664,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["manual"] = accounts.overview(db, owner)
                 from . import banking
                 context["bank_history"] = banking.history(db,owner)
+                from . import journal
+                context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"))
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")

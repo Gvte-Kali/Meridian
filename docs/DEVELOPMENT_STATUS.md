@@ -13,3 +13,5 @@ M4 TESTED — sous-total manuel par profil et devise. Parcours mobile Chromium t
 M5 TESTED — 59 + 28 tests et parcours ASGI synthétique de confirmation. Limites de déduplication sans ID dans BANKING.md.
 
 M6 TESTED — 59 + 29 tests. Validation réelle Revolut et Crédit Mutuel BLOCKED faute de relevés autorisés.
+
+M7 TESTED — 59 + 30 tests dont liaison, isolation, refus d’annulation et dissociation. Parcours ASGI de M5 rejoué. Registre courtier encore séparé.

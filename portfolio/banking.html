@@ -33,3 +33,27 @@
 <button class="danger">Annuler le lot</button></form>{% endif %}</details>
 {% endfor %}
 </section>
+<section><h2>Journal bancaire</h2>
+<details><summary>Saisir une opération</summary>
+<form method="post">{{ scope('entry_manual') }}
+<label>Compte<select required name="account">
+{% for a in manual.rows if not a.archived and a.kind!='Dette' %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
+</select></label>
+{{ field('Date','booked',manual.today,'date') }}{{ field('Montant signé','amount') }}
+<button>Ajouter au journal</button></form></details>
+<p>Rapprochements proposés entre comptes distincts, à trois jours près. Une confirmation remplace les catégories des deux lignes.</p>
+{% for e in journal.rows %}
+<details><summary>#{{ e.id }} · {{ e.booked }} · {{ e.name }} · {{ e.amount }} {{ e.currency }} · {{ e.category }}{% if e.choices %} · Virement possible{% endif %}</summary>
+<form method="post">{{ scope('entry_unlink' if e.linked else 'entry_classify') }}
+<input type="hidden" name="entry" value="{{ e.id }}">
+<input type="hidden" name="previous" value="{{ e.category }}">
+{% if e.linked %}<button>Dissocier et remettre les deux opérations à classer</button>
+{% else %}
+<label>Catégorie<select name="category">{% for k in journal.categories %}<option {% if k==e.category %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+{% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
+{% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ c.booked }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
+</select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></details>
+{% else %}<p>Aucune opération sur cette page.</p>{% endfor %}
+{% if journal.index %}<a href="?tab=courant&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
+{% if journal.more %}<a href="?tab=courant&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
+</section>

@@ -23,6 +23,10 @@ def handle(db, owner, actor, form, context):
     if str(owner)!=form.get("scope_profile"):
         raise ValueError("Profil modifié.")
     if action=="bank_void":
+        if db.execute("""SELECT 1 FROM bank_entry WHERE batch=? AND category LIKE 'Interne #%'
+            AND batch IN (SELECT b.id FROM bank_batch b JOIN manual_account a ON b.account=a.id WHERE a.owner=?)""",
+            (form["batch"],owner)).fetchone():
+            raise ValueError("Dissociez les virements internes de ce lot avant annulation.")
         if form.get("agree")!="yes" or not db.execute("""UPDATE bank_batch SET state='void'
             WHERE id=? AND state='active' AND account IN
             (SELECT id FROM manual_account WHERE owner=?)""",(form["batch"],owner)).rowcount:
