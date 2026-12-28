@@ -16,3 +16,11 @@ M8 TESTED pour l’aperçu de la fixture native uniquement. Pas de changement de
 M9–M13 — Parcours ASGI verify_wealth réussi. Journal et rapprochements dans Budget, vues mensuelle et réelle séparées. Positions avant instruments. Projection repliée, rappels personnalisables avec suggestions. Fréquences de charges non mensuelles et notifications téléphoniques non validées. Calculs existants conservés.
 M14–M15 — tests de syntaxe Bash, docker compose config et filtrage Tailscale JSON synthétique réussis. L’installateur indique architecture et accès. Les URL CSS et JS changent avec leur contenu. Aucun service worker dans portfolio/static. Installation réelle et résolution sur tailnet à vérifier.
 M4 TESTED — choix 1, 3 ou 12 mois calendaires ou historique complet par devise. Variation entre premier et dernier relevés de la période. Les points restent discrets et les montants incomplets sont signalés. M17, contrôle Chromium supplémentaire de la fiche instrument, du thème et de l’aperçu bancaire.
+
+## M18 — Captures Chromium sur base synthétique
+
+[Accueil desktop](ux/1440-0.png) · [Accueil mobile](ux/390-0.png) · [Thème sombre](ux/dark.png) · [Plus](ux/more.png) · [Comptes](ux/390-1.png) · [Budget](ux/390-2.png) · [Dépenses](ux/monthly.png) · [Investissements](ux/390-3.png) · [Instrument](ux/instrument.png) · [Épargne](ux/390-4.png) · [Analyses](ux/390-5.png) · [Simulations](ux/390-6.png) · [Historique](ux/390-7.png) · [Paramètres](ux/390-8.png) · [Import](ux/390-9.png) · [Aperçu](ux/preview.png)
+
+Après inspection, suppression du tableau vide pour les lots de titres, graphique remonté, boutons du profil regroupés. Les gros tableaux restent défilables dans leur cadre. Les libellés natifs du sélecteur de fichiers et du calendrier suivent la langue du navigateur.
+
+Révisions sur main — eed8a1d audit, b23b300 navigation, 18cc4e2 styles, 41ecf41 mobile, 3662ddc accueil, a1c10b2 import, 26694a7 budget, 34ba9e1 installation et CLI, aeaab21 périodes et recette.

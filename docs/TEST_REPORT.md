@@ -65,3 +65,11 @@ Après saturation du stockage vfs et libération de caches et d’images de cons
 Chromium automatisé sur le service de recette connecté, 375 et 1280 px de large, hauteur 812 px. Douze parcours par largeur (sept vues patrimoine, simulateur, activité et trois vues paramètres). Réponses finales 200, en-têtes présents, aucun débordement horizontal du document ni exception JavaScript observée. Ce contrôle accepte les redirections et ne valide ni le tactile ni chaque interaction.
 
 Suite Python hors conteneur de recette, 59 + 52 tests réussis, verify_wealth, verify_archive, verify_readers et verify_sheets réussis. Google simulé. Avertissement de dépréciation Starlette sur httpx dans le client de test. Aucune nouvelle dépendance applicative.
+
+## Cycle de simplification sur main
+
+59 tests portfolio et 54 tests tests/ réussis. Parcours complémentaires verify_wealth, verify_archive, verify_readers, verify_sheets réussis sur environnement Python temporaire, hors Docker. Starlette signale la dépréciation du client httpx. Contrôles de profil, format binaire, destination absente, aperçu bancaire sans écriture au journal et aperçu Trade Republic. Aucun véritable relevé. Bash -n sur install.sh et scripts/meridian-cli.sh, docker compose config --quiet réussis. Filtrage Serve sur JSON synthétique.
+
+Après la dernière correction de l’état vide, tests/ux.cjs sur service ASGI synthétique local 127.0.0.1:8108 avec Chromium et Playwright de test. Utilisateur testuser et mot de passe éphémère UX_PASSWORD. 10 routes × 8 largeurs (320, 360, 375, 390, 430, 768, 1024, 1440), hauteur 830. Contrôle du débordement document et main, accès import, taille des raccourcis et liens d’en-tête. Navigation Plus, journal, dépenses, instrument, aperçu CSV et changement de thème aller-retour réussis. Premier essai de thème corrigé pour attendre le contenu visible dans main sous html.dark, la racine seule étant sans hauteur avec le conteneur mobile fixe. [Captures](UX_REVIEW.md).
+
+Non exécutés dans ce cycle — reconstruction Docker (espace limité), installation et mise à jour réelles, ARM64, restauration sur matériel, Tailscale réel, interactions tactiles physiques, Google réel, audit exhaustif de sécurité. Aucun déploiement.

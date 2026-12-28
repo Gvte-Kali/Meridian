@@ -1,6 +1,6 @@
 # Migration de recette
 
-Utiliser un clone séparé et un projet Compose distinct. Conserver la version du code et une sauvegarde chiffrée hors machine avant tout essai. La commande meridian update cible main et le déploiement historique. Utiliser uniquement le mode de recette décrit dans le README pour cette branche.
+Utiliser un clone séparé et un projet Compose distinct. Conserver la version du code et une sauvegarde chiffrée hors machine avant tout essai. La commande meridian update cible main et le déploiement historique. Utiliser uniquement le mode de recette décrit dans le README pour les essais isolés sur main.
 
 M2 — une base v1 à v3 ou v4 sans share_split est copiée dans /data/before-v4-*.sqlite avant modification. Copie locale sensible en clair, permissions 0600. En cas d’échec de la copie ou de son contrôle, le démarrage échoue. La migration et les tables supplémentaires sont protégées par une transaction immédiate. La commande de restauration accepte aussi v3.
 
@@ -21,6 +21,10 @@ docker compose -p meridian-reprise run --rm --no-deps app python -m portfolio.ad
 
 Vérifier comptes, profils, positions et lots avant toute bascule. Conserver les volumes originaux. Une ancienne version ne sait pas lire les archives plus récentes.
 
+
+## Cycle UI sur main
+
+Aucun changement de schéma depuis 0463e48. Relever le commit courant avec git rev-parse HEAD avant mise à jour. Pour revenir à ce code, créer un clone distinct et utiliser git switch --detach avec cet identifiant avant la restauration ci-dessus. Ne jamais retirer les volumes.
 
 ## Évolution additive après M2
 

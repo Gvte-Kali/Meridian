@@ -1,6 +1,6 @@
 # Relevés et budget
 
-Dans Comptes, ajouter un compte complémentaire puis choisir ce compte sous Relevés bancaires. Prévisualiser, contrôler les lignes et confirmer dans les 30 minutes. Une annulation exclut uniquement les écritures ajoutées par ce lot. Les doublons ignorés par un lot ultérieur ne sont pas réactivés automatiquement. Réimporter la période si nécessaire. Les relevés ne modifient jamais le solde manuel.
+Dans Comptes, ajouter un compte complémentaire puis ouvrir Importer, sélectionner le CSV et choisir ce compte. Prévisualiser, contrôler les lignes et confirmer dans les 30 minutes. Une annulation exclut uniquement les écritures ajoutées par ce lot. Les doublons ignorés par un lot ultérieur ne sont pas réactivés automatiquement. Réimporter la période si nécessaire. Les relevés ne modifient jamais le solde manuel.
 
 Exemple synthétique générique
 
@@ -26,7 +26,7 @@ Date;Débit;Crédit;Devise;Libellé
 02/02/2025;;15;EUR;Test
 ```
 
-Trade Republic reste dans Historique avec son parseur natif, ses UUID et ses enveloppes. Le registre bancaire refuse ces fichiers pour éviter une seconde importation. Aucune connexion au courtier ni dépendance pytr.
+Trade Republic est détecté depuis Importer avec son parseur natif, ses UUID et ses enveloppes. Le registre bancaire refuse ces fichiers pour éviter une seconde importation. Aucune connexion au courtier ni dépendance pytr.
 
 ## Journal
 

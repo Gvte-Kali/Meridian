@@ -1,5 +1,11 @@
 # État de la refonte
 
+## Cycle UI/UX sur main
+
+TESTED dans les limites du [rapport UX](UX_REVIEW.md) — M0–M5, M8–M13 et M17 sur données synthétiques. Parcours partiels. M6–M7 BLOCKED sur fichiers réels absents. M14–M16 IMPLEMENTED partiellement, vérification matérielle et audit complet en attente. M18 captures automatisées, aucune validation humaine. Priorités restantes — multifichier, formats réels, tables mobiles avec données denses, paramètres, assistant de première installation et mise à jour réelle.
+
+## Cycle patrimonial précédent
+
 ## Situation actuelle
 
 | Statut | Modules et portée |

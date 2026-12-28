@@ -1,5 +1,9 @@
 # Audit M0 — référence 1874a44
 
+## UI sur main
+
+La navigation commune dans index.html distribue les neuf rubriques. Budget utilise view=actual, monthly ou journal. /activite affiche les lots et /activite?tab=import reçoit le fichier. Le navigateur propose les champs utiles. imports.statement_preview contrôle le profil et appelle le parseur natif ou banking.handle. SQLite v4 reste inchangée. Les ressources web sont versionnées selon leur contenu.
+
 L’inventaire git ls-files couvre 6 595 lignes, dont le site documentaire et le simulateur autonome docs/simulateur servi par docs/assets/js/free-simulator.js. Ce site statique est indépendant des données privées.
 
 Le service Uvicorn charge FastAPI, appelle admin.initialize puis démarre registry.worker pendant le cycle de vie ASGI. L’interface combine Jinja2, CSS, JS, manifeste et SVG locaux. Les POST passent par app.write dans une transaction immédiate. ledger, dashboard, projection et resale calculent les positions, allocations et simulations. trade et imports gèrent le CSV Trade Republic, les règles, aperçus et confirmations. registry, enrichment, eod, logodev et api_audit traitent les métadonnées et les cours. sheets exporte des positions avec authentification de service.

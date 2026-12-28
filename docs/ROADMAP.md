@@ -1,5 +1,9 @@
 # Meridian — Personal Wealth Intelligence
 
+## Simplification sur main
+
+M0 audit → M1–M3 navigation, composants et mobile → M4 pages financières → M5 import commun → M6–M8 formats bancaires → M9 consolidation → M10 budget → M11 investissements et épargne → M12 analyses et simulations → M13 rappels → M14 installation et Serve → M15 CLI → M16 sécurité → M17 tests → M18 recette visuelle. [Suivi](UX_REVIEW.md). Les numéros ci-dessous concernent la refonte antérieure.
+
 | Phase | Modules dans l’ordre |
 |---|---|
 | Socle | M0 audit · M1 conteneurisation et portabilité · M2 migrations · M3 interface |

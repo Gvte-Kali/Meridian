@@ -1,5 +1,9 @@
 # Décisions
 
+## Cycle simple-wealth-ux
+
+Travail direct sur main demandé après le cahier des charges. Conservation de FastAPI, SQLite, Jinja et des deux protocoles de confirmation. Ne pas deviner le compte bancaire à partir de la seule devise. Les valeurs d’évolution sont des observations, sans interpolation ni assimilation à un rendement. Tailscale est interrogé en lecture seule. La CLI utilise Python dans le conteneur existant pour traiter le JSON.
+
 M0 — conserver FastAPI, Jinja2, SQLite, les scripts opérateur, les commandes utilisateurs et le simulateur statique. Le dépôt distant a évolué depuis la première version Lite. La branche de refonte part de la dernière révision distante. Les données existantes restent sous le modèle partagé entre administrateurs jusqu’à définition explicite des droits.
 
 M1 — une surcharge Compose isole les volumes de recette, y compris les sauvegardes. Elle limite les journaux et donne 30 secondes au processus pour quitter. Aucun socket Docker dans le service.
