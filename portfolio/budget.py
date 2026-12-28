@@ -1,0 +1,83 @@
+"""Actual cash flows and explicit monthly spending limits by currency."""
+from datetime import date
+from decimal import Decimal, ROUND_HALF_UP
+from . import journal
+from .bank_csv import money
+
+SPENDING = ("Dépense fixe","Dépense variable","Prélèvement","Frais")
+INCOME = ("Revenu","Dividende","Intérêts","Saveback")
+
+
+def migrate(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS budget_limit(
+        owner INTEGER NOT NULL REFERENCES profile, period TEXT NOT NULL,
+        currency TEXT NOT NULL, category TEXT NOT NULL, amount TEXT NOT NULL,
+        PRIMARY KEY(owner,period,currency,category))""")
+    db.execute("CREATE INDEX IF NOT EXISTS entry_pair ON bank_entry(amount,booked)")
+
+
+def period(value):
+    try:
+        return date.fromisoformat(value+"-01").isoformat()[:7]
+    except ValueError:
+        raise ValueError("Mois invalide.") from None
+
+
+def currencies(db,owner):
+    return [r[0] for r in db.execute("""SELECT DISTINCT currency FROM manual_account
+        WHERE owner=? AND kind!='Dette' ORDER BY currency""",(owner,))]
+
+
+def save(db,owner,form):
+    amount = money(form["amount"])
+    if (str(owner)!=form["scope_profile"] or form["category"] not in SPENDING or
+            form["currency"] not in currencies(db,owner) or amount<0):
+        raise ValueError("Plafond ou profil invalide.")
+    db.execute("""INSERT INTO budget_limit VALUES(?,?,?,?,?)
+        ON CONFLICT(owner,period,currency,category) DO UPDATE SET amount=excluded.amount""",
+        (owner,period(form["period"]),form["currency"],form["category"],str(amount)))
+
+
+def summary(db,owner,month,currency):
+    rows = journal.entries(db,owner," AND e.booked BETWEEN ? AND ? AND a.currency=?",
+                           (month+"-01",month+"-31",currency))
+    limits = {r[0]:Decimal(r[1]) for r in db.execute("""SELECT category,amount FROM budget_limit
+        WHERE owner=? AND period=? AND currency=?""",(owner,month,currency))}
+    spent = dict.fromkeys(SPENDING,Decimal(0))
+    revenue = refunds = Decimal(0)
+    missing = transfers = excluded = 0
+    for row in rows:
+        kind, amount = row["category"], Decimal(row["amount"])
+        if kind.startswith("Interne #") or kind=="Virement":
+            transfers += 1
+        elif kind in SPENDING and amount<0:
+            spent[kind] -= amount
+        elif kind in INCOME and amount>0:
+            revenue += amount
+        elif kind=="Remboursement" and amount>0:
+            refunds += amount
+        elif kind in ("Plan","Achat de titres","Vente de titres","Round-up"):
+            excluded += 1
+        else:
+            missing += 1
+    expenses = sum(spent.values())-refunds
+    capacity = revenue-expenses
+    rate = (capacity*100/revenue).quantize(Decimal(".01"),rounding=ROUND_HALF_UP) if revenue else None
+    lines = [dict(kind=k,actual=v,limit=limits.get(k),gap=limits[k]-v if k in limits else None)
+             for k,v in spent.items()]
+    return dict(month=month,lines=lines,revenue=revenue,refunds=refunds,expenses=expenses,
+                capacity=capacity,rate=rate,missing=missing,transfers=transfers,
+                excluded=excluded,count=len(rows))
+
+
+def view(db,owner,requested):
+    try:
+        current = period(requested)
+        if current=="0001-01":
+            raise ValueError
+    except ValueError:
+        current = date.today().isoformat()[:7]
+    previous = date.fromordinal(date.fromisoformat(current+"-01").toordinal()-1).isoformat()[:7]
+    return dict(month=current,kinds=SPENDING,groups=[
+        dict(currency=c,now=summary(db,owner,current,c),before=summary(db,owner,previous,c))
+        for c in currencies(db,owner)])

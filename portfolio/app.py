@@ -188,6 +188,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action=="budget_limit":
+        from . import budget
+        return budget.save(db,owner,form)
+
     if action in ("entry_manual","entry_classify","entry_unlink"):
         from . import journal
         return journal.handle(db,owner,actor["id"],form)
@@ -659,6 +663,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            if page=="patrimoine" and context["tab"]=="budget":
+                from . import budget
+                context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
             if page == "patrimoine" and context["tab"] == "courant":
                 from . import accounts
                 context["manual"] = accounts.overview(db, owner)

@@ -31,3 +31,7 @@ Trade Republic reste dans Historique avec son parseur natif, ses UUID et ses env
 ## Journal
 
 Sous Comptes, ouvrir une ligne pour la classer. Les candidats au rapprochement sont les montants opposés sur un autre compte du profil, même devise, dans les trois jours avant ou après. Vérifier les deux lignes avant de les associer. Les références réciproques « Interne # » sont écrites ensemble dans la transaction SQLite. Dissocier remet les deux lignes à classer. Un lot lié ne peut pas être annulé. Une saisie manuelle constitue son propre lot. Le registre Trade Republic reste indépendant.
+
+## Budget
+
+Sélectionner un mois, une catégorie et un plafond. Le disponible est le plafond moins les dépenses brutes de la catégorie. Les remboursements réduisent les dépenses globales. La capacité est le revenu moins les dépenses nettes. Le taux est cette capacité divisée par le revenu, arrondie au centième de pourcentage. Sans revenu il est indisponible. Les montants sont ceux du journal bancaire complet, y compris les comptes joints à 100 %, par devise. Virements et investissements sont exclus. Les opérations de signe incohérent ou non classées sont signalées. Les absences de relevé ne sont pas détectables automatiquement.

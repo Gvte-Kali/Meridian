@@ -100,3 +100,21 @@ class Banking(unittest.TestCase):
         journal.handle(self.db,1,1,{**link,'action':'entry_unlink','previous':'Interne #2'})
         self.run_form('bank_void',batch='1',agree='yes')
         self.assertEqual(journal.entries(self.db,1)[0]['category'],'À classer')
+
+    def test_budget(self):
+        from portfolio import budget, journal
+        budget.migrate(self.db)
+        for k,v in [('Revenu','100'),('Dépense fixe','-55.55'),('Remboursement','5'),
+                    ('Virement','500'),('Plan','-30'),('Revenu','-1')]:
+            journal.manual(self.db,1,1,dict(account='1',booked='2024-01-02',amount=v))
+            self.db.execute('UPDATE bank_entry SET category=? WHERE id=last_insert_rowid()',(k,))
+        budget.save(self.db,1,dict(scope_profile='1',period='2024-01',currency='EUR',
+                                   category='Dépense fixe',amount='60'))
+        group = budget.view(self.db,1,'2024-01')['groups'][0]
+        self.assertEqual(group['before']['month'],'2023-12')
+        now = group['now']
+        self.assertEqual(str(now['capacity']),'49.45')
+        self.assertEqual(str(now['rate']),'49.45')
+        self.assertEqual(now['missing'],1)
+        self.assertEqual(str(now['lines'][0]['gap']),'4.45')
+        self.assertFalse(budget.view(self.db,2,'2024-01')['groups'])

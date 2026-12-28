@@ -18,6 +18,7 @@
 {% for key,title,url in [
  ('dashboard','Vue d’ensemble','patrimoine'),
  ('courant','Comptes','patrimoine?tab=courant'),
+ ('budget','Budget','patrimoine?tab=budget'),
  ('investments','Investissements','patrimoine?tab=investments'),
  ('projection','Épargne','patrimoine?tab=projection'),
  ('analysis','Analyses','patrimoine?tab=analysis'),
@@ -91,7 +92,8 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}
 {% if group.value and p.value %}Poids dans ce portefeuille {{ (100*p.value/group.value)|round(2) }} % · {% endif %}
 {% if p.realized is not none %}Résultat réalisé {{ delta(p.realized) }} · Frais enregistrés {{ p.fees|eur }}{% endif %}</td></tr></tbody>{% endfor %}</table></div>{% endif %}{% endfor %}</section>{% endfor %}
-{% endif %}{% elif tab=='analysis' %}
+{% endif %}{% elif tab=='budget' %}{% include 'budget.html' %}
+{% elif tab=='analysis' %}
 <section><h2>Allocation · {{ active.name }}</h2>
 {{ pie(savings,"Portefeuilles") }}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
