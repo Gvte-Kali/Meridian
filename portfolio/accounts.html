@@ -33,7 +33,7 @@ Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
 <h3>{{ group }}</h3>
 {% if group=="Crédits" or group=="Dettes personnelles" %}<details><summary>Ajouter un {{ "crédit" if group=="Crédits" else "montant de dette personnelle" }}</summary>{{ mark(none,true,"Crédit" if group=="Crédits" else "Dette personnelle") }}</details>{% endif %}
 {% for a in manual.rows if (group=="Comptes" and a.kind not in ("Dette","Crédit","Dette personnelle")) or (group=="Crédits" and a.kind=="Crédit") or (group=="Dettes personnelles" and a.kind=="Dette personnelle") or (group=="Dettes à classer" and a.kind=="Dette") %}
-<details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
+<details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ (a.latest.valued)|fr_date }} {% if a.archived %} (archivé){% endif %}</summary>
 {% if not a.archived %}
 <details><summary>Modifier ou actualiser le solde</summary>{{ mark(a) }}</details>
 <form method="post">{{ token('account_archive') }}
@@ -41,6 +41,6 @@ Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
 <input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>
 {% endif %}
 <h3>Relevés du plus récent au plus ancien</h3>
-{% for m in a.history %}<p>{{ m.valued }} · {{ m.balance }} {{ a.currency }} · part {{ m.share }} % · taux {{ m.rate or '—' }} %</p>{% endfor %}
+{% for m in a.history %}<p>{{ (m.valued)|fr_date }} · {{ m.balance }} {{ a.currency }} · part {{ m.share }} % · taux {{ m.rate or '—' }} %</p>{% endfor %}
 </details>
 {% endfor %}{% endfor %}</section>
