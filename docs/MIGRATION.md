@@ -21,14 +21,11 @@ docker compose -p meridian-reprise run --rm --no-deps app python -m portfolio.ad
 
 Vérifier comptes, profils, positions et lots avant toute bascule. Conserver les volumes originaux. Une ancienne version ne sait pas lire les archives plus récentes.
 
-M4 — création additive de manual_account et manual_mark dans v3. Une base de recette v3 sans manual_account déclenche également une copie préalable. Garder les copies sous contrôle d’accès strict. Ne pas importer de données réelles tant que le partage entre administrateurs ne convient pas.
-M5 — Copie préalable v3 si bank_batch manque. Les nouvelles tables sont incluses dans les archives SQLite.
-M10 — Les copies v3 antérieures à la table reminder sont également sauvegardées avant ajout des tables. Les modèles M5 à M10 restent dans la même archive SQLite.
 
-M11 — wealth_mark sert désormais de repère de migration additive pour la copie préalable v3. Les relevés du tableau de bord sont inclus dans la sauvegarde de la base.
-M12 — La présence de watch_item indique désormais que les ajouts cumulés M5 à M12 sont installés. Copie avant création pour les bases v3 précédentes.
-M14 — Le repère cumulatif v3 devient plan_fill. Copie avant création du module de plans. Tables incluses dans les archives SQLite, restauration spécifique à requalifier.
-M15 — performance_mark devient le repère de sauvegarde préalable v3. Les relevés déclaratifs sont distincts des positions et du patrimoine.
-M16 — goal_source sert de repère de sauvegarde v3. Les associations et objectifs ont été vérifiés après transfert.
-M17 — target_weight est le repère v3 de la copie cumulative avant migration.
-M19 — Copie cumulative avant création de market_bar. Réactiver les recherches de métadonnées uniquement après accord dans Sources de données.
+## Évolution additive après M2
+
+Les ajouts M4 à M24 restent dans la version SQLite 3. Sur cette branche, une base v3 sans table market_bar déclenche aussi une copie avant migration. Les tables des comptes, du journal, des rappels, des objectifs, des plans, des cotations et des performances sont créées dans la transaction de démarrage. Aucun historique de soldes, de flux ou de cours manquant n’est reconstitué. Les restaurations régénèrent le secret de session. Les clés des comptes de service Google transmises ponctuellement ne font pas partie des archives.
+
+Après migration, vérifier le profil actif, les valorisations et la séparation entre comptes complémentaires et anciens portefeuilles. Dans Sources de données, les recherches OpenFIGI et la conservation des séries demandent un accord explicite. Contrôler les planifications Sheets et les autorisations avant de les reprendre.
+
+Les archives locales de migration restent sensibles et ne remplacent pas une sauvegarde chiffrée hors machine. Le fichier transfer.bin est remplacé par la sauvegarde suivante. Copier chaque version à conserver dans un emplacement distinct avant de relancer la commande.

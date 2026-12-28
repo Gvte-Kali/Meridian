@@ -1,5 +1,9 @@
 # Historique
 
+## Personal Wealth Intelligence — branche de recette non publiée
+
+Comptes complémentaires, mouvements bancaires, budgets, échéances et rappels locaux. Suivi du patrimoine, fiches, plans, objectifs, performances, diversification, rééquilibrage et simulations. Export sélectif Sheets et demandes d’analyse manuelles. Sauvegarde avant migration et autorisation des recherches de métadonnées. Consulter [les limites](docs/DEVELOPMENT_STATUS.md) avant toute bascule.
+
 ## M00 — En attente de validation humaine
 
 Nouvelle orientation Portfolio & Investment Management. Audit du dépôt, architecture Lite proposée, premier calcul de revente et essai SQLite sur données synthétiques. L’ancienne édition reste accessible au commit 30ecb67.

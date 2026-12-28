@@ -1,3 +1,5 @@
+> Refonte en cours — suivre [la feuille de route M0–M29](docs/ROADMAP.md). Le tableau ci-dessous décrit la version antérieure.
+
 # Meridian Lite — état de la version de recette
 
 Les phases sont regroupées pour la recette demandée. La validation humaine et matérielle reste ouverte.

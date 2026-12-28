@@ -1,4 +1,21 @@
-# Suivi de refonte
+# État de la refonte
+
+## Situation actuelle
+
+| Statut | Modules et portée |
+|---|---|
+| IMPLEMENTED | M0 audit, M29 documentation de recette |
+| TESTED | M1–M2 sur AMD64, M4–M10 sur données synthétiques, M12, M14–M16, M18, M20, M22 hors ligne, M23–M25, M28 |
+| IN_PROGRESS | M3 revue ergonomique, M11 rapprochement automatique des variations et apports, M13 devises et opérations sur titres, M17 exposition ETF détaillée, M19 fournisseurs, M21 fondamentaux, M26 isolation et sécurité, M27 déploiement matériel |
+| BLOCKED | Validation sur exports réels autorisés, Google Sheets réel, matériel ARM64 et autres systèmes absents de la recette |
+| NOT_STARTED | Recette humaine finale et mise en production |
+| VALIDATED | Aucun module déclaré validé par l’utilisateur |
+
+Tous les accès de connexion historiques sont administrateurs. Les profils séparent les données financières logiquement. Les préférences, autorisations de synchronisation et rappels sont individuels. Ne pas utiliser cette version pour isoler des personnes qui ne doivent pas accéder aux mêmes patrimoines. Les adaptateurs bancaires et les calculs doivent être confrontés à des relevés autorisés avant toute bascule.
+
+Priorité de reprise — compléter les limites des modules en cours, notamment la séparation des accès, les historiques de portefeuille et les titres non EUR. Ne pas demander de recette intermédiaire. Voir [preuves](TEST_REPORT.md) et [protocole](VALIDATION.md).
+
+## Journal chronologique
 
 M0 IMPLEMENTED — audit de la base distante 1874a44. Les preuves automatisées sont consignées dans TEST_REPORT.md. Aucune validation humaine.
 
@@ -63,3 +80,5 @@ M27 IN_PROGRESS — mise à jour Docker AMD64 testée. ARM64, UmbrelOS, migratio
 M28 TESTED — 104 tests et microtest XIRR sur AMD64. Charge en conditions réelles sur Pi à qualifier.
 
 M26 IN_PROGRESS — audit pip-audit des 20 paquets Python sans avis connu après correction. Politique de partage des administrateurs inchangée.
+
+M29 IMPLEMENTED — liens relatifs vérifiés dans 10 documents. Simulateur public inchangé. Pas de publication ni de validation humaine.
