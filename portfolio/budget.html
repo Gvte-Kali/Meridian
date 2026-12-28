@@ -27,7 +27,7 @@
 <small>Référence : {{ a.reference|fr_date }}</small>
 {% if a.shortfall %}<p class="current-warning">Risque de découvert le {{ a.shortfall_date|fr_date }}</p>{% endif %}
 <h4>Échéances restantes</h4>
-<ul class="current-events">{% for e in a.events if e.amount<0 %}<li><div><span>{{ e.name }}</span><small>{{ e.when|fr_date }}{% if e.overdue %} · À vérifier{% endif %}</small></div><b>−{{ cash(-e.amount,a.currency) }}</b></li>{% else %}<li><small>Aucune sortie prévue.</small></li>{% endfor %}</ul>
-</article>{% else %}<p>Aucun compte disponible.</p>{% endfor %}
+<ul class="current-events">{% for e in a.events if e.amount<0 and e.kind!="Virement interne" %}<li><div><span>{{ e.name }}</span><small>{{ e.when|fr_date }}{% if e.overdue %} · À vérifier{% endif %}</small></div><b>−{{ cash(-e.amount,a.currency) }}</b></li>{% else %}<li><small>Aucune sortie prévue.</small></li>{% endfor %}</ul>
+{% if a.income %}<h4>Entrées attendues</h4><ul class="current-events">{% for e in a.events if e.amount>0 %}<li><div><span>{{ e.name }}</span><small>{{ e.when|fr_date }}</small></div><b>+{{ cash(e.amount,a.currency) }}</b></li>{% endfor %}</ul>{% endif %}{% if a.transfers %}<h4>Virements à effectuer</h4><ul class="current-events">{% for e in a.events if e.amount<0 and e.kind=="Virement interne" %}<li><div><span>{{ e.name }}</span><small>{{ e.when|fr_date }}</small></div><b>−{{ cash(-e.amount,a.currency) }}</b></li>{% endfor %}</ul>{% endif %}<dl class="current-summary"><div><dt>Fin de cycle estimée</dt><dd>{{ cash(a.closing,a.currency) }}</dd></div></dl></article>{% else %}<p>Aucun compte disponible.</p>{% endfor %}
 </div><p class="current-note">Estimations fondées sur les soldes connus et les échéances non rapprochées. Les entrées futures ne sont pas incluses dans le disponible.</p></div>
 {% endif %}{% endif %}
