@@ -29,7 +29,7 @@ def currencies(db, owner):
         r[0]
         for r in db.execute(
             """SELECT DISTINCT currency FROM manual_account
-        WHERE owner=? AND kind!='Dette' ORDER BY currency""",
+        WHERE owner=? AND kind NOT IN ('Dette','Crédit','Dette personnelle') ORDER BY currency""",
             (owner,),
         )
     ]
