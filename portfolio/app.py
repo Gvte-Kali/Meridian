@@ -842,6 +842,8 @@ async def index(request: Request, page: str = "patrimoine"):
             if page=="patrimoine" and context["tab"]=="analysis":
                 from . import performance
                 context["returns"] = performance.view(db,owner)
+                from . import budget
+                context["analysis_budget"] = budget.view(db,owner,request.query_params.get("month",""))
             if page=="patrimoine" and context["tab"]=="projection":
                 from . import plans
                 context["saving"] = plans.view(db,owner,datetime.now(UTC).date())
@@ -997,6 +999,9 @@ async def index(request: Request, page: str = "patrimoine"):
             selected_group=next((g for g in savings_groups if str(g["book"]["id"])==context["selected_book"]),None)
             if selected_group is None and (request.query_params.get("tab")=="epargne" or request.query_params.get("kind")):
                 selected_group=next((g for g in savings_groups if g["book"]["kind"]==context["envelope"] or (context["envelope"]=="OTHER" and g["book"]["kind"] not in ("CTO","PEA","LIVRET_A"))),None)
+            if page=="patrimoine" and context["tab"]=="analysis":
+                from . import wealth
+                context["wealth"] = wealth.view(db,owner,rows,request.query_params.get("period","all"))
             if page=="patrimoine" and context["tab"]=="dashboard" and selected_group is None:
                 from . import wealth
                 from . import accounts, schedule
