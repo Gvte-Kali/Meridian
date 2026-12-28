@@ -263,3 +263,39 @@ for (const form of document.querySelectorAll('.budget-month')) {
   for (const select of [month, year]) select.addEventListener('change', () => { update(); form.requestSubmit(); });
   form.querySelector('[data-budget-submit]').hidden = true;
 }
+
+
+for (const table of document.querySelectorAll('[data-finance-table]')) {
+  const body = table.tBodies[0], headers = Array.from(table.tHead.rows[0].cells);
+  const rows = Array.from(body.rows).filter(r => !r.hasAttribute('data-empty'));
+  const toolbar = document.createElement('div'); toolbar.className = 'finance-toolbar';
+  const search = document.createElement('input'); search.type='search'; search.placeholder='Rechercher…'; search.setAttribute('aria-label','Rechercher dans le tableau'); toolbar.append(search);
+  const filters = [];
+  const value = (r,i) => r.cells[i].dataset.value ?? r.cells[i].textContent.trim();
+  headers.forEach((h,i) => {
+    const label=h.textContent.trim();
+    if(h.hasAttribute('data-filter')){
+      const select=document.createElement('select'); select.setAttribute('aria-label',label);
+      select.add(new Option(label+' : tous',''));
+      for(const v of [...new Set(rows.map(r=>value(r,i)))].sort((a,b)=>a.localeCompare(b,'fr'))) if(v) select.add(new Option(v,v));
+      filters.push([i,select]); toolbar.append(select);
+    }
+    if(!h.dataset.sort)return;
+    const b=document.createElement('button'); b.type='button'; b.className='finance-sort'; b.textContent=label+' ↕'; h.replaceChildren(b);
+    b.addEventListener('click',()=>{
+      const asc=h.getAttribute('aria-sort')!=='ascending';
+      headers.forEach(x=>{x.removeAttribute('aria-sort'); const btn=x.querySelector('.finance-sort'); if(btn)btn.textContent=btn.textContent.replace(/ [↕↑↓]$/,' ↕');});
+      h.setAttribute('aria-sort',asc?'ascending':'descending'); b.textContent=label+(asc?' ↑':' ↓');
+      rows.sort((a,b)=>{const x=value(a,i),y=value(b,i);return (asc?1:-1)*(h.dataset.sort==='number'?Number(x)-Number(y):x.localeCompare(y,'fr',{numeric:true}));});
+      rows.forEach(r=>body.append(r));
+    });
+  });
+  const count=document.createElement('span'); count.className='finance-count'; toolbar.append(count);
+  const reset=document.createElement('button');reset.type='button';reset.textContent='Réinitialiser';toolbar.append(reset);
+  table.closest('.finance-table').prepend(toolbar);
+  const apply=()=>{let n=0;for(const r of rows){r.hidden=!r.textContent.toLocaleLowerCase('fr').includes(search.value.trim().toLocaleLowerCase('fr'))||filters.some(([i,s])=>s.value&&value(r,i)!==s.value);if(!r.hidden)n++;}count.textContent=n+' / '+rows.length;};
+  const initial=()=>{rows.sort((a,b)=>Number(a.dataset.priority)-Number(b.dataset.priority)||value(a,0).localeCompare(value(b,0)));rows.forEach(r=>body.append(r));};
+  search.addEventListener('input',apply);filters.forEach(([,s])=>s.addEventListener('change',apply));
+  reset.addEventListener('click',()=>{search.value='';filters.forEach(([,s])=>s.value='');headers.forEach(h=>{h.removeAttribute('aria-sort');const b=h.querySelector('.finance-sort');if(b)b.textContent=b.textContent.replace(/ [↕↑↓]$/,' ↕');});initial();apply();});
+  initial();apply();
+}
