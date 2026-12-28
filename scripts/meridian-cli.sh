@@ -57,6 +57,7 @@ usage() {
   section 'ACCÈS ET PATRIMOINES'
   row url 'Afficher l’URL Tailscale Serve de Meridian'
   row code 'Afficher le code confidentiel de première activation'
+  row api-keys 'Afficher les clés API (confidentiel)'
   row accounts 'Lister les comptes et les patrimoines'
   row users 'Lister les administrateurs et leur état'
   actions
@@ -196,6 +197,17 @@ case "$1" in
     sudo -k
     printf '\n%s\n\n' "Code confidentiel d'initialisation — ne pas partager."
     sudo docker compose -p meridian-lite exec -T app python -m portfolio.admin setup
+    ;;
+  api-keys)
+    if [[ ! -t 0 || ! -t 1 ]]; then
+      echo "Terminal interactif obligatoire." >&2
+      exit 1
+    fi
+    cd /opt/meridian-lite
+    sudo -k
+    sudo -v
+    printf 'Clés API confidentielles — ne pas partager.\n'
+    sudo docker compose -p meridian-lite exec app python -m portfolio.admin api-keys
     ;;
   accounts)
     cd /opt/meridian-lite
