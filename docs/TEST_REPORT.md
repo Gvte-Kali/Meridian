@@ -18,3 +18,4 @@ M10 TESTED — 59 + 33 tests, ASGI et Chromium 375 px. Image AMD64 isolée sans 
 M11 IN_PROGRESS — 59 + 34 tests et contrôle ASGI de création et lecture de relevé. Attribution des variations entre flux et performance en attente de M15.
 M12 TESTED — 59 + 35 tests et parcours ASGI. Deux places distinctes, source PEA requise et liste de suivi isolée. Cours actifs limités à la référence EUR existante.
 M13 IN_PROGRESS — 59 + 36 tests et vente partielle ASGI sur 2,5 titres. Conversion multidevise, contraintes de lots entiers et opérations sur titres restent ouvertes.
+M14 TESTED — 59 + 38 tests, achats simulés et création ASGI. Première attente hebdomadaire erronée corrigée après vérification des quatre mercredis de février 2024. Aucun courtier contacté.
