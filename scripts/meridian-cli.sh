@@ -45,37 +45,20 @@ actions() {
 }
 
 usage() {
-  printf '\n  %s◆ MERIDIAN%s\n  %sPersonal Wealth Intelligence%s\n' "$cyan" "$reset" "$gray" "$reset"
-  section UTILISATION
-  printf '    meridian %s<commande> [arguments]%s\n' "$gold" "$reset"
-  printf '    meridian user %s<action> <identifiant> [nouvel_identifiant]%s\n' "$gold" "$reset"
-  section SERVICES
-  row start 'Démarrer Meridian'
-  row stop 'Arrêter Meridian'
-  row restart 'Redémarrer Meridian'
-  row status 'Afficher l’état du service'
-  section 'ACCÈS ET PATRIMOINES'
-  row url 'Afficher l’URL Tailscale Serve de Meridian'
-  row code 'Afficher le code confidentiel de première activation'
-  row api-keys 'Afficher les clés API (confidentiel)'
-  row accounts 'Lister les comptes et les patrimoines'
-  row users 'Lister les administrateurs et leur état'
-  actions
-  section MAINTENANCE
-  row update 'Mettre à jour sans effacer les données (sans sudo)'
-  row uninstall 'Ouvrir le menu de désinstallation'
-  section AIDE
-  row 'help, -h, --help' 'Afficher cette aide'
-  row 'user --help' 'Afficher l’aide des comptes de connexion'
-  row '--version' 'Afficher la révision Git locale'
-  section EXEMPLES
-  example status
-  example url
-  example 'user add steve'
-  example 'user passwd steve'
-  example 'user rename steve steve_admin'
-  example 'user disable steve'
-  example update
+  printf '\n  %s◆ MERIDIAN%s — meridian <commande> [arguments]\n\n' "$cyan" "$reset"
+  row 'start / stop' 'Démarrer / arrêter'
+  row restart 'Redémarrer'
+  row status 'État du conteneur'
+  row 'logs [-f] [N]' 'Logs Uvicorn (100 lignes par défaut)'
+  row 'url / code' 'URL Tailscale / code d’activation'
+  row api-keys 'Clés API (confidentiel)'
+  row accounts 'Comptes et patrimoines'
+  row users 'Administrateurs'
+  row 'user --help' 'Gestion des administrateurs'
+  row update 'Mettre à jour (sans sudo)'
+  row uninstall 'Désinstaller'
+  row '--version' 'Révision Git'
+  row '--help' 'Aide'
   printf '\n'
 }
 
@@ -133,6 +116,31 @@ if [[ $1 == user || $1 == users ]]; then
   sudo -v
   # A one-shot container can recover accounts even when the web service is stopped.
   exec sudo docker compose -p meridian-lite run --rm --no-deps app python -m portfolio.users "$@"
+fi
+if [[ $1 == logs ]]; then
+  shift
+  follow=0
+  lines=100
+  seen_lines=0
+  for arg in "$@"; do
+    case "$arg" in
+      -f|--follow) follow=1 ;;
+      -h|--help) printf 'Usage : meridian logs [-f|--follow] [N]\nN : nombre de lignes (100 par défaut).\n'; exit 0 ;;
+      *)
+        if [[ ! $arg =~ ^[1-9][0-9]{0,5}$ || $seen_lines == 1 ]]; then
+          printf 'Usage : meridian logs [-f] [N]\n' >&2
+          exit 2
+        fi
+        lines=$arg
+        seen_lines=1
+        ;;
+    esac
+  done
+  cd /opt/meridian-lite
+  if (( follow )); then
+    exec sudo docker compose -p meridian-lite logs --tail "$lines" --timestamps --follow app
+  fi
+  exec sudo docker compose -p meridian-lite logs --tail "$lines" --timestamps app
 fi
 if [[ $# -ne 1 ]]; then
   usage >&2
