@@ -249,3 +249,7 @@ main section>:last-child {margin-bottom:0}
 .hero .net-total span:first-child {color:var(--sub)}
 main .table-wrap {max-width:100%;overflow-x:auto}
 :focus-visible {outline-offset:2px}
+.dock details>nav {z-index:30}
+.dock details>nav a {min-height:44px}
+.topbar .profile-popover {max-height:60dvh;overflow-y:auto}
+@media(max-width:370px){.topbar h1{width:100%}.topbar .header-controls{width:100%}.topbar .upload{margin-right:auto}}
