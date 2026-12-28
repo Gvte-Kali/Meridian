@@ -53,10 +53,10 @@ def statement_preview(db, owner, actor, form, context):
         raise ValueError("Profil modifié. Rechargez la page.")
     upload = form.get("file")
     if not hasattr(upload, "file"):
-        raise ValueError("Sélectionnez un relevé CSV.")
+        raise ValueError("Sélectionnez un relevé CSV ou XLSX.")
     head = upload.file.readline(4096)
     upload.file.seek(0)
-    if head.startswith(b"PK") or b"\x00" in head:
+    if not head.startswith(b"PK") and b"\x00" in head:
         raise ValueError("Ce format binaire n’est pas encore pris en charge.")
     if all(key in head for key in (b"datetime", b"account_type", b"asset_class", b"transaction_id")):
         return preview(db, owner, actor, form, context)
