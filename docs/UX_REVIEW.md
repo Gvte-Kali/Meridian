@@ -12,3 +12,5 @@ M5 TESTED sur un CSV à la fois. Un seul champ de fichier, détection locale ind
 
 M6 et M7 BLOCKED pour la validation des véritables formats. Aucun classeur comptes_credit_mutuel.xlsx ni relevé_revolut.csv dans les pièces jointes disponibles. Ne pas déduire le traitement des frais depuis les tests synthétiques. Aucun relevé à déposer dans Git.
 M8 TESTED pour l’aperçu de la fixture native uniquement. Pas de changement de politique pour les opérations inconnues.
+
+M9–M13 — Parcours ASGI verify_wealth réussi. Journal et rapprochements dans Budget, vues mensuelle et réelle séparées. Positions avant instruments. Projection repliée, rappels personnalisables avec suggestions. Fréquences de charges non mensuelles et notifications téléphoniques non validées. Calculs existants conservés.

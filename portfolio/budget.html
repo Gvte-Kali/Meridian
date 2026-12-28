@@ -1,7 +1,16 @@
-<a href="#monthly">Dépenses mensuelles ↓</a>
+<div class="tabs" aria-label="Budget">
+{% for key,label in [('actual','Ce mois-ci'),('monthly','Dépenses mensuelles'),('journal','Transactions')] %}
+<a href="?tab=budget&amp;view={{ key }}&amp;month={{ budget.month }}" {% if budget_view==key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</div>
+{% if budget_view=='journal' %}
+{% include 'banking.html' %}
+{% else %}
 <form method="get"><input type="hidden" name="tab" value="budget">
-<label>Mois<input type="month" name="month" value="{{ budget.month }}" required></label><button>Afficher</button></form>
-<p>Journal bancaire du profil, montants entiers des comptes joints, hors registre Trade Republic. Les virements et investissements sont exclus. <a href="?tab=courant">Classer les opérations →</a></p>
+<input type="hidden" name="view" value="{{ budget_view }}"><label>Mois<input type="month" name="month" value="{{ budget.month }}" required></label><button>Afficher</button></form>
+{% if budget_view=='monthly' %}
+{% include 'schedule.html' %}
+{% else %}
+<p>Journal bancaire du profil, montants entiers des comptes joints, hors registre Trade Republic. Les virements et investissements sont exclus. <a href="?tab=budget&amp;view=journal">Classer les opérations →</a></p>
 {% for g in budget.groups %}
 <section><h2>{{ g.currency }} · {{ g.now.month }}</h2>
 {% for s in [g.now,g.before] %}
@@ -25,4 +34,4 @@
 {{ field('Plafond mensuel','amount') }}<button>Enregistrer le plafond</button></form></details>
 </section>
 {% else %}<p>Ajoutez un compte dans <a href="?tab=courant">Comptes</a> pour établir un budget.</p>{% endfor %}
-<div id="monthly">{% include "schedule.html" %}</div>
+{% endif %}{% endif %}

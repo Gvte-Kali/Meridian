@@ -9,6 +9,6 @@
 <b>{{ n.name }} · {{ n.amount }} {{ n.currency }}</b> {{ n.bank }} · {{ n.due }} · J−{{ n.left }}
 <button>Marquer comme lu</button></form>
 {% else %}<p>Aucun rappel en attente.</p>{% endfor %}
-<h3>Préférences personnelles pour ce profil</h3>
+<details><summary>Préférences personnelles pour ce profil</summary>
 <p>Activer ici avant de personnaliser chaque échéance dans Budget. Délais séparés par des virgules, de 0 à 90 jours. Seul le dernier rappel échu reste visible.</p>
-{{ rule(0,inbox.default,active.id,csrf) }}</section>
+{{ rule(0,inbox.default,active.id,csrf) }}</details></section>

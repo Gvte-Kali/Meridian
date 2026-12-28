@@ -781,17 +781,19 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["saving"] = plans.view(db,owner,datetime.now(UTC).date())
             context["inbox"] = reminders.view(db,owner,actor["id"],datetime.now(UTC))
             if page=="patrimoine" and context["tab"]=="budget":
-                from . import budget
+                from . import budget, schedule
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
-                from . import schedule
-                context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"])
-            if page == "patrimoine" and context["tab"] == "courant":
-                from . import accounts
+                view = request.query_params.get("view")
+                context["budget_view"] = view if view in ("monthly", "journal") else "actual"
+                if view == "monthly":
+                    context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"])
+            if page == "patrimoine" and (context["tab"] == "courant" or context.get("budget_view") == "journal"):
+                from . import accounts, banking, journal
                 context["manual"] = accounts.overview(db, owner)
-                from . import banking
-                context["bank_history"] = banking.history(db,owner)
-                from . import journal
-                context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"))
+                if context["tab"] == "courant":
+                    context["bank_history"] = banking.history(db,owner)
+                else:
+                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"))
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")

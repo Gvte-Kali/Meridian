@@ -16,7 +16,7 @@
 <div class="item-row">Capacité d’épargne <b>{{ g.budget.capacity|plain_decimal }}</b></div>
 {% else %}<p>Aucune opération bancaire ce mois.</p>{% endfor %}
 {% for code,t in upcoming.totals.items() %}<p>À provisionner · {{ t.remaining|plain_decimal }} {{ code }}</p>{% endfor %}
-<h3>Prochains prélèvements du mois</h3>
+<h3><a href="?tab=budget&amp;view=monthly">Prochains prélèvements du mois →</a></h3>
 {% for r in upcoming.lines if r.enabled and not r.entry and r.kind!='Salaire' and r.when>=accounts_home.today %}
 {% if loop.index<=5 %}<div class="item-row"><span>{{ r.name }}<small>{{ r.when }} · {{ r.bank }}</small></span><b>{{ r.amount }} {{ r.currency }}</b></div>{% endif %}
 {% else %}<p>Aucune échéance à venir ce mois.</p>{% endfor %}

@@ -1,5 +1,5 @@
 {% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}">{% endmacro %}
-{% include "bank_report.html" %}
+
 <section><h2>Journal bancaire</h2>
 <details><summary>Saisir une opération</summary>
 <form method="post">{{ scope('entry_manual') }}
@@ -21,6 +21,6 @@
 {% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ c.booked }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
 </select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></details>
 {% else %}<p>Aucune opération sur cette page.</p>{% endfor %}
-{% if journal.index %}<a href="?tab=courant&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
-{% if journal.more %}<a href="?tab=courant&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
+{% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
+{% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
 </section>
