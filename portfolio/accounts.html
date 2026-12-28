@@ -24,19 +24,19 @@
 {% macro amount(v,c) %}{{ v|eur if c=="EUR" else (v|plain_decimal ~ " " ~ c) }}{% endmacro %}
 <div class="accounts-page">
 <div class="accounts-heading"><div><h2>Mes comptes</h2><p>Vos soldes, crédits et dettes personnelles.</p></div><button type="button" data-account-open="new-account">+ Ajouter un compte</button></div>
-{% for currency,t in manual.totals.items() %}
-<div class="accounts-totals"><article><small>Solde net</small><h3>{{ amount(t.net,currency) }}</h3></article><article><small>Actifs</small><h3>{{ amount(t.gross,currency) }}</h3></article><article><small>Passifs</small><h3>{{ amount(t.debt,currency) }}</h3></article></div>
-{% endfor %}
-<dialog class="account-dialog" id="new-account"><div class="accounts-heading"><h3>Ajouter un compte</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>{{ mark() }}</dialog>
-{% for group,kind in (("Comptes",""),("Crédits","Crédit"),("Dettes personnelles","Dette personnelle"),("Dettes à classer","Dette")) %}
-{% set items = manual.rows|selectattr("kind","equalto",kind)|list if kind else manual.rows|rejectattr("kind","in",("Dette","Crédit","Dette personnelle"))|list %}
+{% set account_view = account_view|default('current') %}
+<nav class="tabs" aria-label="Types de comptes">{% for k,n in [('current','Courants'),('savings','Épargne'),('debts','Crédits et dettes')] %}<a href="?tab=courant&amp;account_view={{ k }}" {% if account_view==k %}aria-current="page" class="active"{% endif %}>{{ n }}</a>{% endfor %}</nav>
+
+<dialog class="account-dialog" id="new-account"><div class="accounts-heading"><h3>Ajouter un compte</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>{{ mark(none,account_view=="debts","Livret A" if account_view=="savings" else "Courant" if account_view=="current" else "Crédit") }}</dialog>
+{% for group,kind in (("Comptes courants","current"),("Livrets et assurance-vie","savings"),("Crédits","Crédit"),("Dettes personnelles","Dette personnelle"),("Dettes à classer","Dette")) if (account_view==kind or (account_view=="debts" and kind in ("Crédit","Dette personnelle","Dette"))) %}
+{% set items = manual.rows|selectattr("kind","in",("Courant","Joint"))|list if kind=="current" else manual.rows|rejectattr("kind","in",("Courant","Joint","Dette","Crédit","Dette personnelle"))|list if kind=="savings" else manual.rows|selectattr("kind","equalto",kind)|list %}
 {% if kind!="Dette" or items %}
 <div class="accounts-heading"><h3>{{ group }}</h3>{% if kind in ("Crédit","Dette personnelle") %}<button type="button" class="account-secondary" data-account-open="new-debt-{{ loop.index }}">+ Ajouter</button>{% endif %}</div>
 {% if kind in ("Crédit","Dette personnelle") %}<dialog class="account-dialog" id="new-debt-{{ loop.index }}"><div class="accounts-heading"><h3>Ajouter : {{ kind }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>{{ mark(none,true,kind) }}</dialog>{% endif %}
 <div class="account-grid">
 {% for a in items %}
 <article class="account-card">
-<div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if kind else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div>{% if not a.archived and a.kind in ("Courant","Joint") %}<form method="post" class="payment-favorite">{{ token("account_payment_default") }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}"><button class="account-secondary" aria-label="{{ 'Compte de paiement par défaut' if a.payment_default else 'Définir comme compte de paiement par défaut' }}" title="{{ 'Compte de paiement par défaut' if a.payment_default else 'Définir comme compte de paiement par défaut' }}" {% if a.payment_default %}disabled{% endif %}>{{ "★" if a.payment_default else "☆" }}</button></form>{% endif %}</div>{% if a.payment_default and not a.archived %}<small>Compte de paiement par défaut</small>{% endif %}
+<div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if account_view=="debts" else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div>{% if not a.archived and a.kind in ("Courant","Joint") %}<form method="post" class="payment-favorite">{{ token("account_payment_default") }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}"><button class="account-secondary" aria-label="{{ 'Compte de paiement par défaut' if a.payment_default else 'Définir comme compte de paiement par défaut' }}" title="{{ 'Compte de paiement par défaut' if a.payment_default else 'Définir comme compte de paiement par défaut' }}" {% if a.payment_default %}disabled{% endif %}>{{ "★" if a.payment_default else "☆" }}</button></form>{% endif %}</div>{% if a.payment_default and not a.archived %}<small>Compte de paiement par défaut</small>{% endif %}
 <div class="quick-balance"><div class="account-balance">{{ amount(a.balance,a.currency) }}</div>{% if not a.archived %}<button type="button" class="account-secondary balance-pencil" data-account-open="balance-{{ a.id }}" aria-label="Modifier le solde de {{ a.name }}" title="Modifier le solde"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 3 5 5-13 13H3v-5zM13 6l5 5"/></svg></button>{% endif %}</div>{% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<small>Solde calculé · {{ a.movement_count }} opération(s) depuis la référence</small>{% endif %}
 <small>Référence au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
 <button type="button" class="account-secondary" data-account-open="account-{{ a.id }}">Voir le compte →</button>
@@ -52,4 +52,11 @@
 </dialog>
 {% else %}<p class="account-empty">Aucun élément enregistré.</p>{% endfor %}
 </div>{% endif %}{% endfor %}
+{% if account_view=="savings" %}
+<h3>Portefeuilles et livrets existants</h3><div class="account-grid">
+{% for g in savings_groups if g.book.kind in ('PEA','CTO','LIVRET_A') %}
+<article class="account-card"><h4>{{ g.book.name }}</h4><small>{{ g.book.kind }}</small><div class="account-balance">{{ g.value|eur if g.value is not none else 'Solde inconnu' }}</div>
+{% if g.book.kind=='LIVRET_A' %}<form method="post">{{ token('cash_balance') }}<input type="hidden" name="book" value="{{ g.book.id }}">{{ field('Nouveau solde (€)','balance',g.value if g.value is not none else '') }}<button>Actualiser le solde</button></form>{% else %}<a href="?tab=dashboard&amp;book={{ g.book.id }}">Voir les positions</a>{% endif %}</article>
+{% else %}<p>Aucun portefeuille existant.</p>{% endfor %}</div>
+{% endif %}
 </div>
