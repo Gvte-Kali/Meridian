@@ -268,6 +268,9 @@ def write(db, session, form, owner, context):
         from . import schedule
         return schedule.handle(db,owner,form)
 
+    if action in ("envelope_new","envelope_edit"):
+        from . import envelopes
+        return envelopes.handle(db,owner,form)
     if action=="budget_limit":
         from . import budget
         return budget.save(db,owner,form)
@@ -802,10 +805,16 @@ async def index(request: Request, page: str = "patrimoine"):
                 from . import budget, schedule
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
                 view = request.query_params.get("view")
-                context["budget_view"] = view if view in ("monthly", "journal") else "actual"
+                context["budget_view"] = view if view in ("monthly", "journal", "expenses") else "actual"
                 if context["budget_view"] == "actual":
                     today = datetime.now(UTC).date()
                     context["calendar"] = schedule.calendar_view(db,owner,schedule.cycle_month(today,schedule.cycle_settings(db,owner)),use_cycle=True)
+                if view == "expenses":
+                    from . import envelopes, accounts, journal
+                    period = request.query_params.get("month") or schedule.cycle_month(datetime.now(UTC).date(),schedule.cycle_settings(db,owner))
+                    context["envelopes"] = envelopes.view(db,owner,budget.period(period))
+                    context["manual"] = accounts.overview(db,owner)
+                    context["expense_categories"] = journal.expense_categories(db,owner)
                 if view == "monthly":
                     context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"],use_cycle=True)
             if page == "patrimoine" and (context["tab"] == "courant" or context.get("budget_view") == "journal"):
