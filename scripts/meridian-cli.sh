@@ -45,7 +45,7 @@ actions() {
 }
 
 usage() {
-  printf '\n  %s◆ MERIDIAN%s\n  %sInvestment Intelligence%s\n' "$cyan" "$reset" "$gray" "$reset"
+  printf '\n  %s◆ MERIDIAN%s\n  %sPersonal Wealth Intelligence%s\n' "$cyan" "$reset" "$gray" "$reset"
   section UTILISATION
   printf '    meridian %s<commande> [arguments]%s\n' "$gold" "$reset"
   printf '    meridian user %s<action> <identifiant> [nouvel_identifiant]%s\n' "$gold" "$reset"

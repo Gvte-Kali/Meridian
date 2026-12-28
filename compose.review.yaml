@@ -1,0 +1,11 @@
+services:
+  app:
+    init: true
+    stop_grace_period: 30s
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+    volumes:
+      - review_backups:/backups
+volumes:
+  review_backups:
