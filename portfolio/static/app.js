@@ -472,7 +472,7 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  if(d && d.querySelector('[data-wizard-choose]')){
  const choose=d.querySelector('[data-wizard-choose]'),fields=d.querySelector('[data-wizard-fields]'),review=d.querySelector('[data-wizard-review]'),progress=d.querySelector('[data-wizard-progress]');
  let type='',form=null,approved=false;
- const titles={expense:'Nouvelle dépense',refund:'Remboursement lié à une enveloppe',transfer:'Virement interne'};
+ const titles={expense:'Nouvelle dépense',refund:'Remboursement d’une dépense avancée',transfer:'Virement interne'};
  const stage=n=>{choose.hidden=n!==1;fields.hidden=n!==2;review.hidden=n!==3;progress.textContent='Étape '+n+' sur 3';};
  const reset=()=>{approved=false;form=null;stage(1);};
  d.addEventListener('close',reset);
@@ -481,6 +481,7 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  for(const p of d.querySelectorAll('[data-operation-panel]'))p.hidden=p.dataset.operationPanel!==(type==='expense'?'expense':'transfer');
  form=d.querySelector('[data-operation-panel="'+(type==='expense'?'expense':'transfer')+'"] form');
  d.querySelector('[data-wizard-heading]').textContent=titles[type];
+ for(const [key,normal,refundLabel] of [['source','Compte source','Compte qui est censé financer la dépense'],['dest','Compte destinataire','Compte ayant avancé la dépense'],['amount','Montant','Montant à rembourser']]){const el=d.querySelector('[data-wizard-'+key+'-label]');if(el)el.textContent=type==='refund'?refundLabel:normal;}
  const refund=d.querySelector('[name=refund_envelope]');
  if(refund){refund.required=type==='refund';refund.disabled=type!=='refund';if(type!=='refund')refund.value='';}
  for(const el of d.querySelectorAll('[data-wizard-refund]'))el.hidden=type!=='refund';
