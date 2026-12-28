@@ -55,7 +55,7 @@ usage() {
   row restart 'Redémarrer Meridian'
   row status 'Afficher l’état du service'
   section 'ACCÈS ET PATRIMOINES'
-  row url 'Afficher les adresses de connexion au service'
+  row url 'Afficher l’URL Tailscale Serve de Meridian'
   row code 'Afficher le code confidentiel de première activation'
   row accounts 'Lister les comptes et les patrimoines'
   row users 'Lister les administrateurs et leur état'
@@ -143,37 +143,38 @@ case "$1" in
     printf 'Meridian · révision Git %s\n' "$revision"
     ;;
   url)
-    cd /opt/meridian-lite
-    if ! bindings=$(sudo docker compose -p meridian-lite port app 8000) || [[ -z $bindings ]]; then
-      echo "Aucune adresse publiée : démarrez Meridian avec meridian start." >&2
+    if ! command -v tailscale >/dev/null; then
+      echo "Tailscale est introuvable." >&2
       exit 1
     fi
-    section 'ADRESSES DE CONNEXION'
-    while IFS= read -r binding; do
-      [[ -n $binding ]] || continue
-      host=${binding%:*}
-      port=${binding##*:}
-      case "$host" in
-        0.0.0.0|'[::]'|::)
-          printf '    http://localhost:%s\n' "$port"
-          if command -v hostname >/dev/null; then
-            for addr in $(hostname -I 2>/dev/null || true); do
-              [[ $addr == *:* ]] && addr="[$addr]"
-              printf '    http://%s:%s\n' "$addr" "$port"
-            done
-          fi
-          ;;
-        *)
-          printf '    http://%s\n' "$binding"
-          case "$host" in
-            127.*|'[::1]'|::1)
-              printf '    Accès local uniquement ; utilisez votre tunnel ou proxy habituel depuis un autre appareil.\n'
-              ;;
-          esac
-          ;;
-      esac
-    done <<< "$bindings"
-    printf '\n    Les URL de proxy HTTPS externes ne sont pas détectées automatiquement.\n\n'
+    cd /opt/meridian-lite
+    if ! binding=$(sudo docker compose -p meridian-lite port app 8000); then
+      echo "Impossible de déterminer le port Meridian." >&2
+      exit 1
+    fi
+    port=${binding##*:}
+    if ! serve_status=$(sudo tailscale serve status); then
+      echo "Impossible de lire la configuration Tailscale Serve." >&2
+      exit 1
+    fi
+    urls=$(printf '%s\n' "$serve_status" | awk -v port="$port" '
+      /^https?:\/\// { url=$1 }
+      /proxy / && url != "" {
+        target=$NF
+        if (target ~ (":" port "(/|$)")) {
+          path=""
+          for(i=1;i<=NF;i++) if($i ~ /^\//) {path=$i;break}
+          if(path=="/") path=""
+          print url path
+        }
+      }' | sort -u)
+    if [[ -z $urls ]]; then
+      echo "Aucune URL Tailscale Serve trouvée pour le port Meridian $port." >&2
+      printf '%s\n' "$serve_status" >&2
+      exit 1
+    fi
+    section 'URL TAILSCALE SERVE'
+    printf '%s\n\n' "$urls"
     ;;
   code)
     if [[ ! -t 0 || ! -t 1 ]]; then
