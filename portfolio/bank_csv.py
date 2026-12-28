@@ -83,7 +83,69 @@ def digest(*values):
     return hashlib.sha256("\0".join(values).encode()).hexdigest()
 
 
+def excel_csv(raw):
+    """Convert a single visible Crédit Mutuel transaction sheet to canonical CSV."""
+    from zipfile import ZipFile, BadZipFile
+    from openpyxl import load_workbook
+    from openpyxl.utils.exceptions import InvalidFileException
+    try:
+        with ZipFile(io.BytesIO(raw)) as archive:
+            entries = archive.infolist()
+            if len(entries) > 1000 or sum(x.file_size for x in entries) > 32 * 1024 * 1024:
+                raise ValueError("Classeur Excel trop volumineux après décompression.")
+        book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True, keep_links=False)
+    except (BadZipFile, InvalidFileException, OSError, KeyError) as exc:
+        raise ValueError("Classeur XLSX illisible.") from exc
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["date", "débit", "crédit", "devise", "libellé"])
+    found = 0
+    count = 0
+    try:
+        for sheet in book:
+            if sheet.sheet_state != "visible":
+                continue
+            if (sheet.max_row or 0) > 20000 or (sheet.max_column or 0) > 100:
+                raise ValueError("Dimensions Excel excessives.")
+            header = None
+            for cells in sheet.iter_rows(values_only=True):
+                if header is None:
+                    keys = [str(x or "").strip().casefold() for x in cells]
+                    if {"date", "débit", "crédit", "libellé", "dev"} <= set(keys):
+                        header = {k: keys.index(k) for k in ("date","débit","crédit","libellé","dev")}
+                        found += 1
+                        if found > 1:
+                            raise ValueError("Plusieurs comptes dans ce classeur : importez un compte à la fois.")
+                    continue
+                stamp = cells[header["date"]]
+                if stamp is None:
+                    continue
+                if isinstance(stamp, datetime):
+                    stamp = stamp.date().isoformat()
+                else:
+                    stamp = str(stamp).strip()
+                    day(stamp)
+                def cell(key):
+                    v = cells[header[key]]
+                    return "" if v is None else str(v)
+                writer.writerow([stamp, cell("débit"), cell("crédit"), cell("dev"), cell("libellé")])
+                count += 1
+                if count > 10000:
+                    raise ValueError("Limite de 10 000 opérations.")
+    finally:
+        book.close()
+    if not found or not count:
+        raise ValueError("Aucune feuille d’opérations Crédit Mutuel reconnue.")
+    return output.getvalue().encode("utf-8")
+
+
 def parse(raw, currency):
+    if raw.startswith(b"PK"):
+        if len(raw) > LIMIT:
+            raise ValueError("Classeur supérieur à 4 Mio.")
+        source, rows = parse(excel_csv(raw), currency)
+        return "Crédit Mutuel XLSX", rows
+
     if not raw or len(raw) > LIMIT or b"\0" in raw:
         raise ValueError("CSV vide, binaire ou supérieur à 4 Mio.")
     try:
