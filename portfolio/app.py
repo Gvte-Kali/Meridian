@@ -188,6 +188,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("bank_preview","bank_confirm","bank_void"):
+        from . import banking
+        return banking.handle(db,owner,actor["id"],form,context)
+
     if action in ("account_mark", "account_archive"):
         from . import accounts
         if form.get("scope_profile") != str(owner):
@@ -625,7 +629,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if action == "confirm":
                     return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview")
                 ):
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
@@ -654,6 +658,8 @@ async def index(request: Request, page: str = "patrimoine"):
             if page == "patrimoine" and context["tab"] == "courant":
                 from . import accounts
                 context["manual"] = accounts.overview(db, owner)
+                from . import banking
+                context["bank_history"] = banking.history(db,owner)
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")

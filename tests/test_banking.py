@@ -1,0 +1,67 @@
+import io
+import sqlite3
+import unittest
+from types import SimpleNamespace
+from portfolio import accounts, banking, bank_csv
+
+HEADER = 'Date;Montant;Devise;ID;Libellé\n'
+A = '01/02/2025;-1,20;EUR;a;Privé\n'
+B = '2025-01-30;1 024,03;EUR;b;=SUM(1)\n'
+
+
+class Banking(unittest.TestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(':memory:')
+        self.addCleanup(self.db.close)
+        self.db.row_factory = sqlite3.Row
+        self.db.executescript('PRAGMA foreign_keys=ON; CREATE TABLE profile(id INTEGER PRIMARY KEY); INSERT INTO profile VALUES(1),(2);')
+        accounts.migrate(self.db)
+        banking.migrate(self.db)
+        accounts.save(self.db,1,dict(name='Test',kind='Courant',currency='EUR',balance='1',
+                                     share='100',valued='2024-01-01'))
+        self.db.commit()
+
+    def run_form(self,action,actor=1,owner=1,**kw):
+        context = {}
+        with self.db:
+            banking.handle(self.db,owner,actor,dict(action=action,account='1',scope_profile=str(owner),**kw),context)
+        return context.get('bank_preview')
+
+    def preview(self,text):
+        return self.run_form('bank_preview',statement=SimpleNamespace(file=io.BytesIO((HEADER+text).encode())))
+
+    def test_overlap_void_and_privacy(self):
+        p = self.preview(A)
+        self.assertNotIn('Privé',self.db.execute('SELECT payload FROM bank_batch').fetchone()[0])
+        self.run_form('bank_confirm',review=p['token'])
+        self.assertEqual(self.preview(A)['added'],0)
+        p = self.preview(A+B)
+        self.assertEqual(p['added'],1)
+        self.run_form('bank_confirm',review=p['token'])
+        self.run_form('bank_void',batch=banking.history(self.db,1)[0]['id'],agree='yes')
+        self.assertEqual(self.preview(A+B)['added'],1)
+        self.assertFalse(banking.history(self.db,2))
+
+    def test_conflict_replay_and_scope(self):
+        p = self.preview(A)
+        for args in [dict(actor=2),dict(owner=2)]:
+            with self.assertRaises(ValueError):
+                self.run_form('bank_confirm',review=p['token'],**args)
+        self.run_form('bank_confirm',review=p['token'])
+        with self.assertRaises(ValueError):
+            self.run_form('bank_confirm',review=p['token'])
+        with self.assertRaises(ValueError):
+            self.preview(A.replace('1,20','1,21'))
+
+    def test_formats(self):
+        for sep in (';', '\t'):
+            rows = bank_csv.parse((HEADER+A+B).replace(';',sep).encode('cp1252'),'EUR')[1]
+            self.assertEqual([r['amount'] for r in rows],['1024.03','-1.20'])
+        raw = b'Date,Montant,Devise\n2025-01-01,"1,234.50",EUR\n'
+        self.assertEqual(bank_csv.parse(raw,'EUR')[1][0]['amount'],'1234.50')
+
+    def test_invalid(self):
+        for text in ('',HEADER,HEADER+A+A,HEADER+A.replace('EUR','USD'),HEADER+A.replace('1,20','NaN'),
+                     HEADER+A.replace('01/02','30/02'),HEADER+'x', 'x'*(bank_csv.LIMIT+1)):
+            with self.assertRaises(ValueError):
+                bank_csv.parse(text.encode(),'EUR')

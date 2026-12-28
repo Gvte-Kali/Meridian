@@ -7,3 +7,4 @@ M2 — verrou immédiat et copie SQLite par une seconde connexion avant migratio
 M3 — conserver les routes et les graphiques existants. Budget et cloche seront ajoutés avec M8 et M10 pour éviter les liens inactifs.
 
 M4 — manual_account appartient au profil financier et manual_mark garde chaque relevé daté, quote-part et taux compris. Les livres de titres existants ne sont pas dupliqués. Par devise, le dernier solde multiplié par la part est arrondi au centième (Decimal ROUND_HALF_UP). Un découvert et une dette diminuent le net. Le taux est informatif. Pas de conversion implicite. La devise est un code de trois lettres sans vérification du référentiel ISO. Les devises à précision différente restent à qualifier.
+M5 — Séparer le registre bancaire des lots de titres dont la reconstruction et les règles dépendent du format Trade Republic. Copie avant création de bank_batch sur les bases v3. Les confirmations passent dans la transaction immédiate existante.

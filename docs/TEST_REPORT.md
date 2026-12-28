@@ -9,3 +9,4 @@ M2 — 59 + 21 tests réussis, dont échec simulé de copie, reprise v1, second 
 M3 — 59 + 21 tests et contrôle ASGI temporaire avec initialisation, connexion et cinq vues du patrimoine sous localhost. Affichage mobile à qualifier.
 
 M4 — 59 + 24 tests réussis, dont quote-part, dette, devises séparées, relevés antidatés, archivage, contrôle du profil et entrées invalides. Contrôle ASGI temporaire avec échappement du nom et création de compte. Après reconstruction Docker AMD64, Playwright Chromium 375 × 812 sur localhost, création du premier accès, Menu → Comptes → saisie synthétique jointe, net 60,25 EUR. Après restart, nouvelle connexion et lecture réussies, un seul relevé en base, largeur de document 375 pixels. Contrôles navigateur ponctuels hors CI, aucun téléphone physique testé.
+M5 TESTED — 59 + 28 tests et parcours ASGI synthétique de confirmation. Limites de déduplication sans ID dans BANKING.md.
