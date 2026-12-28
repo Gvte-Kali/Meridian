@@ -24,7 +24,7 @@ CATEGORIES = (
     "Round-up",
 )
 
-QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.batch,a.id account,a.name,a.currency
+QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.expense_category,e.batch,a.id account,a.name,a.currency
  FROM bank_entry e JOIN bank_batch b ON e.batch=b.id JOIN manual_account a ON a.id=b.account
  WHERE b.state='active' AND a.owner=?"""
 
@@ -34,6 +34,31 @@ TRACKING = " AND (a.tracking_start='' OR e.booked>=a.tracking_start)"
 
 def entries(db, owner, clause="", params=(), tracked=False):
     return db.execute(QUERY + (TRACKING if tracked else "") + clause, (owner, *params)).fetchall()
+
+
+def expense_categories(db, owner):
+    return db.execute("SELECT * FROM expense_category WHERE owner=? ORDER BY archived,name",(owner,)).fetchall()
+
+
+def category_handle(db, owner, form):
+    if str(owner)!=form.get("scope_profile"):
+        raise ValueError("Profil modifié.")
+    ident=form.get("category_id")
+    action=form["action"]
+    if action=="expense_category_toggle":
+        if not db.execute("UPDATE expense_category SET archived=1-archived WHERE id=? AND owner=?",(ident,owner)).rowcount:
+            raise ValueError("Catégorie indisponible.")
+        return
+    name=" ".join(form.get("name","").split())
+    if not name or len(name)>80:
+        raise ValueError("Nom de catégorie invalide.")
+    if db.execute("SELECT 1 FROM expense_category WHERE owner=? AND name=? AND id!=?",(owner,name,ident or 0)).fetchone():
+        raise ValueError("Cette catégorie existe déjà.")
+    if ident:
+        if not db.execute("UPDATE expense_category SET name=? WHERE id=? AND owner=?",(name,ident,owner)).rowcount:
+            raise ValueError("Catégorie indisponible.")
+    else:
+        db.execute("INSERT INTO expense_category(owner,name) VALUES(?,?)",(owner,name))
 
 
 def manual(db, owner, actor, form):
@@ -106,12 +131,17 @@ def handle(db, owner, actor, form):
             raise ValueError("Rapprochement indisponible.")
         category = f"Interne #{partner['id']}"
         db.execute(
-            "UPDATE bank_entry SET category=? WHERE id=?",
+            "UPDATE bank_entry SET category=?,expense_category=NULL WHERE id=?",
             (f"Interne #{row['id']}", partner["id"]),
         )
     elif category not in CATEGORIES:
         raise ValueError("Catégorie invalide.")
-    db.execute("UPDATE bank_entry SET category=? WHERE id=?", (category, row["id"]))
+    expense = form.get("expense_category") or None
+    if category not in ("Dépense fixe","Dépense variable","Prélèvement","Frais") or Decimal(row["amount"])>=0:
+        expense=None
+    if expense and not db.execute("SELECT 1 FROM expense_category WHERE id=? AND owner=? AND (archived=0 OR id=?)",(expense,owner,row["expense_category"])).fetchone():
+        raise ValueError("Catégorie de dépenses indisponible.")
+    db.execute("UPDATE bank_entry SET category=?,expense_category=? WHERE id=?", (category,expense,row["id"]))
 
 
 def page(db, owner, index, classified=False):
@@ -125,4 +155,4 @@ def page(db, owner, index, classified=False):
         items.append(
             dict(r, linked=linked, choices=[] if linked else candidates(db, owner, r))
         )
-    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + TRACKING + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
+    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, expense_categories=expense_categories(db,owner), classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + TRACKING + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
