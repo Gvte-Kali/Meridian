@@ -57,12 +57,14 @@ def save(db, owner, form):
     )
 
 
-def summary(db, owner, month, currency):
+def summary(db, owner, month, currency, settings=None):
+    from .schedule import cycle_bounds
+    start,end = cycle_bounds(month, settings or dict(mode="civil",day=1))
     rows = journal.entries(
         db,
         owner,
-        " AND e.booked BETWEEN ? AND ? AND a.currency=?",
-        (month + "-01", month + "-31", currency),
+        " AND e.booked >= ? AND e.booked < ? AND a.currency=?",
+        (start.isoformat(), end.isoformat(), currency),
     )
     limits = {
         r[0]: Decimal(r[1])
@@ -107,6 +109,7 @@ def summary(db, owner, month, currency):
     ]
     return dict(
         month=month,
+        start=start.isoformat(), end=date.fromordinal(end.toordinal()-1).isoformat(),
         lines=lines,
         revenue=revenue,
         refunds=refunds,
@@ -121,12 +124,14 @@ def summary(db, owner, month, currency):
 
 
 def view(db, owner, requested):
+    from .schedule import cycle_settings, cycle_month
+    settings = cycle_settings(db,owner)
     try:
         current = period(requested)
-        if current == "0001-01":
+        if current < "0002-01" or current > "9998-12":
             raise ValueError
     except ValueError:
-        current = date.today().isoformat()[:7]
+        current = cycle_month(date.today(),settings)
     previous = date.fromordinal(
         date.fromisoformat(current + "-01").toordinal() - 1
     ).isoformat()[:7]
@@ -136,8 +141,8 @@ def view(db, owner, requested):
         groups=[
             dict(
                 currency=c,
-                now=summary(db, owner, current, c),
-                before=summary(db, owner, previous, c),
+                now=summary(db, owner, current, c, settings),
+                before=summary(db, owner, previous, c, settings),
             )
             for c in currencies(db, owner)
         ],
