@@ -64,7 +64,7 @@ def summary(db, owner, month, currency, settings=None):
         db,
         owner,
         " AND e.booked >= ? AND e.booked < ? AND a.currency=?",
-        (start.isoformat(), end.isoformat(), currency),
+        (start.isoformat(), end.isoformat(), currency), tracked=True,
     )
     limits = {
         r[0]: Decimal(r[1])
