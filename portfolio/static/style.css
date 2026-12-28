@@ -374,3 +374,17 @@ main .current-available:not(.negative){color:#1257bb;border-left-color:#1257bb;p
 main .current-available.negative{color:#a64100;padding-left:10px}
 :root.dark main .current-available.negative{color:#ffb86b}
 main .current-available strong{color:inherit}
+
+.current-meter.reserve-segments{display:flex;height:12px;background:var(--line);gap:0}
+.current-meter.reserve-segments span{flex:none;border-radius:0}
+.reserve-legend dt{display:flex;align-items:center;gap:7px}
+.reserve-legend i{width:10px;height:10px;border-radius:2px;flex:none}
+.current-meter .reserve-due,.reserve-legend .reserve-due{background:#818cf8}
+.current-meter .reserve-envelope,.reserve-legend .reserve-envelope,.current-envelope-meter span{background:#f0b44c}
+.current-meter .reserve-free,.reserve-legend .reserve-free{background:#38bdf8}
+.current-envelope-list .accounts-heading{align-items:center}
+.current-envelope-list .accounts-heading h4{border:0;padding:0;margin:8px 0}
+.current-envelope{display:grid;gap:5px;margin:10px 0;font-size:.82rem}
+.current-envelope>div:first-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.current-envelope-meter{height:7px;background:var(--line);border-radius:8px;overflow:hidden}
+.current-envelope-meter span{display:block;height:100%}

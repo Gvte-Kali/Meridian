@@ -468,14 +468,16 @@ def treasury(db, owner, lines, start, end, today=None):
     from . import envelopes
     period=cycle_month(date.fromisoformat(today),cycle_settings(db,owner))
     provisions={}
+    envelope_rows={}
     for e in envelopes.view(db,owner,period)["rows"]:
+        envelope_rows.setdefault(e["account"], []).append(e)
         provisions[e["account"]]=provisions.get(e["account"],Decimal(0))+e["provision"]
     result = {}
     for a in overview(db,owner)["rows"]:
         if a["archived"] or a["kind"] in LIABILITIES:
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
-            balance=a["estimated_balance"],bank_balance=a["balance"],pending_expenses=a["pending_expenses"],envelope_provision=provisions.get(a["id"],Decimal(0)),reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
+            balance=a["estimated_balance"],bank_balance=a["balance"],pending_expenses=a["pending_expenses"],envelope_provision=provisions.get(a["id"],Decimal(0)),envelope_rows=envelope_rows.get(a["id"],[]),reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
             saving=Decimal(0),plans=Decimal(0),fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
     for r in lines:
         if not r["enabled"] or r["account"] not in result:
