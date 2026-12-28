@@ -466,3 +466,45 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  dialog.querySelector('[data-execution-submit]').addEventListener('click',()=>{const form=pending;if(form){pending=null;dialog.close();form.requestSubmit();}});
  }
 }
+
+{
+ const d=document.getElementById('quick-expense');
+ if(d && d.querySelector('[data-wizard-choose]')){
+ const choose=d.querySelector('[data-wizard-choose]'),fields=d.querySelector('[data-wizard-fields]'),review=d.querySelector('[data-wizard-review]'),progress=d.querySelector('[data-wizard-progress]');
+ let type='',form=null,approved=false;
+ const titles={expense:'Nouvelle dépense',refund:'Remboursement lié à une enveloppe',transfer:'Virement interne'};
+ const stage=n=>{choose.hidden=n!==1;fields.hidden=n!==2;review.hidden=n!==3;progress.textContent='Étape '+n+' sur 3';};
+ const reset=()=>{approved=false;form=null;stage(1);};
+ d.addEventListener('close',reset);
+ for(const button of d.querySelectorAll('[data-wizard-type]'))button.addEventListener('click',()=>{
+ type=button.dataset.wizardType;approved=false;
+ for(const p of d.querySelectorAll('[data-operation-panel]'))p.hidden=p.dataset.operationPanel!==(type==='expense'?'expense':'transfer');
+ form=d.querySelector('[data-operation-panel="'+(type==='expense'?'expense':'transfer')+'"] form');
+ d.querySelector('[data-wizard-heading]').textContent=titles[type];
+ const refund=d.querySelector('[name=refund_envelope]');
+ if(refund){refund.required=type==='refund';refund.disabled=type!=='refund';if(type!=='refund')refund.value='';}
+ for(const el of d.querySelectorAll('[data-wizard-refund]'))el.hidden=type!=='refund';
+ stage(2);
+ });
+ d.querySelector('[data-wizard-back]').addEventListener('click',reset);
+ d.querySelector('[data-wizard-edit]').addEventListener('click',()=>stage(2));
+ for(const f of d.querySelectorAll('form'))f.addEventListener('submit',event=>{
+ if(approved&&f===form)return;
+ event.preventDefault();if(f!==form)return;
+ const source=f.elements.account,dest=f.elements.destination;
+ if(source&&dest&&source.value===dest.value){dest.setCustomValidity('Choisissez un compte différent du compte source.');dest.reportValidity();return;}
+ const summary=d.querySelector('[data-wizard-summary]');summary.replaceChildren();
+ const add=(label,value)=>{const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=value;summary.append(dt,dd);};
+ const selected=el=>el?.selectedOptions?.[0]?.textContent?.trim()||'';
+ add('Type',titles[type]);add('Compte',selected(source||f.querySelector('[data-expense-account]')));
+ if(dest)add('Destination',selected(dest));
+ if(type!=='transfer')add('Enveloppe',selected(f.elements.envelope||f.elements.refund_envelope));
+ add('Montant',f.elements.amount.value);add('Date',f.elements.booked.value);
+ const label=f.elements.label||f.elements.name;if(label?.value)add('Libellé',label.value);
+ stage(3);
+ });
+ for(const el of d.querySelectorAll('[name=destination],[name=account]'))el.addEventListener('change',()=>{const dest=el.form.elements.destination;if(dest)dest.setCustomValidity('');});
+ d.querySelector('[data-wizard-save]').addEventListener('click',()=>{if(form){approved=true;form.requestSubmit();approved=false;}});
+ reset();
+ }
+}
