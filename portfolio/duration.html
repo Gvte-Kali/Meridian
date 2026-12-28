@@ -1,0 +1,13 @@
+{% macro duration(row=none) %}
+{% set finish = row.ends if row else none %}
+<fieldset data-duration data-start="{{ row.starts if row else '' }}"
+ data-frequency="{{ row.frequency if row and row.frequency is defined else '' }}"
+ data-timing='{{ (row.timing if row and row.timing is defined else [])|tojson }}'>
+{% if row %}<input type="hidden" name="previous_end" value="{{ finish or '' }}">{% endif %}
+<label>Dernier mois de prélèvement (inclus)
+<input type="month" name="end_month" value="{{ finish[:7] if finish else '' }}" min="{{ row.starts[:7] if row else '0001-01' }}" max="9999-12"></label>
+<label><input type="checkbox" name="unlimited" value="yes" {% if not finish %}checked{% endif %}>Sans date de fin</label>
+<small>Mois civil, indépendamment du cycle de salaire.</small>
+<output aria-live="polite"></output>
+</fieldset>
+{% endmacro %}

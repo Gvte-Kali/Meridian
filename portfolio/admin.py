@@ -87,7 +87,7 @@ def initialize():
             before_migration(4)
         elif version == 4 and (db.execute("""SELECT count(*) FROM sqlite_master WHERE type='table'
                 AND name IN ('share_split','bank_balance_mark','partial_payment',
-                             'recurrence_override','budget_cycle')""").fetchone()[0] != 5 or
+                             'recurrence_override','budget_cycle','recurring_end_migration','saving_plan_end_migration')""").fetchone()[0] != 7 or
                 "after_mark" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}):
             before_migration(4)
         if version == 0:

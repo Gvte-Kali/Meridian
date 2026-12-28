@@ -2,7 +2,7 @@ const {chromium}=require('playwright'),fs=require('fs');
 (async()=>{
 const browser=await chromium.launch({executablePath:'/usr/bin/chromium',args:['--no-sandbox']});
 try {
-const p=await browser.newPage({viewport:{width:375,height:812}});
+const p=await browser.newPage({locale:"fr-FR",viewport:{width:375,height:812}});
 const errors=[]; p.on('pageerror',()=>errors.push('JS')); p.on('response',r=>{if(r.status()>=500)errors.push('HTTP '+r.status())});
 p.setDefaultTimeout(3500);
 await p.goto('http://127.0.0.1:8108/');
@@ -17,7 +17,7 @@ if(await p.locator('html.dark').count()){
 }
 const go=async path=>{let r=await p.goto('http://127.0.0.1:8108'+path);if(r.status()!=200)throw Error(path)};
 fs.mkdirSync('/tmp/budgetpics',{recursive:true});
-const snap=async name=>p.screenshot({path:'/tmp/budgetpics/'+name+'.png'});
+const snap=async name=>{await p.waitForLoadState('networkidle');await p.screenshot({path:'/tmp/budgetpics/'+name+'.png',animations:'disabled'})};
 for(const width of [320,360,375,390,430,768,1024,1440,1920]){
 await p.setViewportSize({width,height:830});
 for(const [i,path] of ['/patrimoine','/patrimoine?tab=courant','/patrimoine?tab=budget','/patrimoine?tab=investments','/patrimoine?tab=projection','/patrimoine?tab=analysis','/simulateur','/activite','/parametres','/activite?tab=import','/patrimoine?tab=budget&view=monthly','/patrimoine?tab=budget&view=journal','/patrimoine?tab=budget&view=expenses'].entries()){
@@ -99,6 +99,27 @@ await snap('expenses');
 await openDialog('expense-edit-1');
 await submit('Supprimer la dépense déclarée');
 if(await p.locator('[data-account-open^="expense-edit-"]').count())throw Error('expense deletion');
+await go('/patrimoine?tab=budget&view=monthly&panel=deadlines');
+await p.locator('[data-account-open="new-plan"]').click();
+const newPlan=p.locator('#new-plan');
+await newPlan.locator('[name=due]').fill('31');
+await newPlan.locator('[name=end_month]').fill('2028-02');
+await newPlan.getByText(/29\/02\/2028/).waitFor();
+await snap('term');
+await p.keyboard.press('Escape');
+const manage=()=>p.getByRole('button',{name:'Gérer',exact:true}).first().click();
+await manage();
+const duration=p.locator('dialog[open] [data-duration]');
+await duration.locator('[name=end_month]').fill('2099-03');
+await duration.getByText(/02\/03\/2099/).waitFor();
+await submit('Modifier la durée');
+await manage();
+if(await duration.locator('[name=end_month]').inputValue()!=='2099-03')throw Error('term not saved');
+await duration.locator('[name=unlimited]').check();
+await submit('Modifier la durée');
+await manage();
+if(!await duration.locator('[name=unlimited]').isChecked())throw Error('unlimited not saved');
+await p.keyboard.press('Escape');
 if(errors.length)throw Error(errors.join(','));
 await p.locator('.profile-picker summary').click();
 await p.locator('.theme-icon').click();
