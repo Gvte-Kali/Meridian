@@ -837,7 +837,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if context["tab"] == "courant":
                     context["bank_history"] = banking.history(db,owner)
                 else:
-                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"),request.query_params.get("classified")=="1")
+                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"),request.query_params.get("classified")=="1",dict(request.query_params))
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")
