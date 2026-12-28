@@ -6,3 +6,4 @@ Après correction du repli sur le type de portefeuille sans nom et de l’expres
 
 M1 — Docker Linux x86_64, démarrage du projet meridian-review, health HTTP 200, UID 10001, écriture possible dans /data et /backups, commande accounts réussie. Le proxy Cloud nécessite le certificat CA local transmis à BuildKit par secret proxy_ca. ARM64, UmbrelOS, NAS et Docker Desktop à tester.
 M2 — 59 + 21 tests réussis, dont échec simulé de copie, reprise v1, second démarrage et intégrité des clés étrangères.
+M3 — 59 + 21 tests et contrôle ASGI temporaire avec initialisation, connexion et cinq vues du patrimoine sous localhost. Affichage mobile à qualifier.

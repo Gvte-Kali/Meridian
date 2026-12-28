@@ -194,3 +194,7 @@ label:has(>input[type=checkbox]),label.check{display:flex;align-items:flex-start
   .mobile-tools.left-handed > .mobile-actions{grid-column:2;grid-row:1}
   .mobile-tools.left-handed > details:not(.mobile-actions){grid-column:1;grid-row:1}
 }
+
+nav a[aria-current="page"] {font-weight:750;text-decoration:underline;text-underline-offset:.35em}
+:focus-visible {outline:3px solid #d99014;outline-offset:3px}
+.mobile-tools details[open] > nav {max-height:70dvh;overflow-y:auto}
