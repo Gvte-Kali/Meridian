@@ -214,7 +214,7 @@ class Banking(unittest.TestCase):
         self.assertEqual(str(now["lines"][0]["gap"]), "4.45")
         self.assertFalse(budget.view(self.db, 2, "2024-01")["groups"])
 
-    def plan(self):
+    def plan(self, variable="yes"):
         from portfolio import schedule
 
         schedule.handle(
@@ -233,7 +233,7 @@ class Banking(unittest.TestCase):
                 due="31",
                 amount="100",
                 enabled="yes",
-                variable="yes",
+                variable=variable,
             ),
         )
 
@@ -243,7 +243,7 @@ class Banking(unittest.TestCase):
         for day in (29, 30, 31):
             self.assertEqual(schedule.due("2024-02", day).day, 29)
             self.assertEqual(schedule.due("2025-02", day).day, 28)
-        self.plan()
+        self.plan(variable="")  # Fixed debit paid at a different amount
         journal.manual(
             self.db, 1, 1, dict(account="1", booked="2024-02-25", amount="-92.50")
         )

@@ -94,8 +94,10 @@ def current_balance(db, owner, account, latest, kind, today=None):
         for entry in db.execute("""SELECT e.amount FROM bank_entry e
             JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account
             WHERE a.owner=? AND a.id=? AND b.state='active'
-            AND e.booked>? AND e.booked<=?""",
-            (owner,account,latest["valued"],today)):
+            AND (e.booked>? OR (e.booked=? AND EXISTS(
+                SELECT 1 FROM declared_expense d WHERE d.entry=e.id AND d.after_mark=?)))
+            AND e.booked<=?""",
+            (owner,account,latest["valued"],latest["valued"],latest["id"],today)):
             movements += Decimal(entry["amount"])
             count += 1
     return Decimal(latest["balance"])+movements, movements, count
@@ -116,8 +118,8 @@ def overview(db, owner):
         if row["kind"] not in LIABILITIES:
             pending=sum((Decimal(d[0]) for d in db.execute("""SELECT d.amount FROM declared_expense d
                 JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
-                AND d.entry IS NULL AND d.booked>? AND d.booked<=?""",
-                (owner,row["id"],latest["valued"],date.today().isoformat()))),Decimal(0))
+                AND d.entry IS NULL AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
+                (owner,row["id"],latest["valued"],latest["id"],date.today().isoformat()))),Decimal(0))
         estimated=balance-pending
         amount = (balance*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)

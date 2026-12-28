@@ -18,7 +18,7 @@
 {% endfor %}</div>
 {% endif %}
 {% if b.missing %}<p>{{ b.missing }} valeur(s) indisponible(s) exclue(s) du total.</p>{% endif %}
-{% if b.capacity is not none %}<p>Capacité d’épargne du journal · {{ month }} · {{ b.capacity|plain_decimal }} {{ b.currency }}{% if b.partial %} (partielle){% endif %}</p>{% endif %}
+{% if b.capacity is not none %}<p>Capacité d’épargne du journal · {{ start|fr_date }} au {{ end|fr_date }} · {{ b.capacity|plain_decimal }} {{ b.currency }}{% if b.partial %} (partielle){% endif %}</p>{% endif %}
 </section>
 {% else %}<section>Aucun solde disponible.</section>{% endfor %}
 <section><h2>Titres détenus</h2>

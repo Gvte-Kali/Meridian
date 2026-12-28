@@ -15,12 +15,12 @@
 {% else %}<a href="/parametres?tab=registry">Ajouter un instrument pour créer un plan</a>{% endif %}
 {% for p in saving.plans %}
 <details><summary>{{ p.name }} · {{ p.isin }} · {{ p.kind }} · {{ p.frequency }} · {{ p.current.amount }} € · {{ 'Actif' if p.current.enabled else 'Suspendu' }}</summary>
-<p>Du {{ p.starts }} au {{ p.ends or 'terme non fixé' }} · prochaine échéance {{ (p.next_due or '—')|fr_date }}</p>
-<p>Reste prévu ce mois {{ p.month }} € · du {{ saving.today }} au {{ saving.until }} inclus {{ p.year }} €</p>
+<p>Du {{ (p.starts)|fr_date }} au {{ (p.ends or 'terme non fixé')|fr_date }} · prochaine échéance {{ (p.next_due or '—')|fr_date }}</p>
+<p>Reste prévu ce mois {{ p.month }} € · du {{ (saving.today)|fr_date }} au {{ (saving.until)|fr_date }} inclus {{ p.year }} €</p>
 <form method="post">{{ plan('saving_change',p.id) }}{{ terms(p.current) }}<button>Actualiser</button></form>
 <h3>Achats importés</h3>
 {% for d,e in p.fills %}<form method="post">{{ plan('saving_unlink',p.id) }}<input type="hidden" name="due" value="{{ d }}">
-{{ d }} · {% if e %}{{ (e.date)|fr_date }} · {{ e.shares }} titres · {{ e.amount }} €{% else %}Import indisponible{% endif %}<button>Dissocier</button></form>{% endfor %}
+{{ d|fr_date }} · {% if e %}{{ (e.date)|fr_date }} · {{ e.shares }} titres · {{ e.amount }} €{% else %}Import indisponible{% endif %}<button>Dissocier</button></form>{% endfor %}
 {% for o in p.options %}<form method="post">{{ plan('saving_link',p.id) }}
 <input type="hidden" name="due" value="{{ o.due }}"><input type="hidden" name="uid" value="{{ o.uid }}">
 Échéance {{ (o.due)|fr_date }} · achat {{ (o.order.date)|fr_date }} · {{ o.order.amount }} €<button>Rapprocher</button></form>{% endfor %}

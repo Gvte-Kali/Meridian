@@ -84,6 +84,16 @@ def digest(*values):
 
 
 def excel_csv(raw):
+    from zipfile import BadZipFile
+    from defusedxml.common import DefusedXmlException
+    try:
+        return _read_excel(raw)
+    except (BadZipFile, SyntaxError, DefusedXmlException, KeyError, IndexError,
+            TypeError, OSError, OverflowError, EOFError) as exc:
+        raise ValueError("Classeur XLSX illisible.") from exc
+
+
+def _read_excel(raw):
     """Convert a single visible Crédit Mutuel transaction sheet to canonical CSV."""
     from zipfile import ZipFile, BadZipFile
     from openpyxl import load_workbook
@@ -93,7 +103,12 @@ def excel_csv(raw):
             entries = archive.infolist()
             if len(entries) > 1000 or sum(x.file_size for x in entries) > 32 * 1024 * 1024:
                 raise ValueError("Classeur Excel trop volumineux après décompression.")
-        book = load_workbook(io.BytesIO(raw), read_only=True, data_only=True, keep_links=False)
+            if len({x.filename for x in entries}) != len(entries) or any(
+                x.flag_bits & 1 or x.compress_type not in (0, 8)
+                or x.filename.lower().endswith("vbaproject.bin") for x in entries
+            ):
+                raise ValueError("Classeur ambigu, protégé ou avec macros.")
+        book = load_workbook(io.BytesIO(raw), read_only=True, data_only=False, keep_links=False)
     except (BadZipFile, InvalidFileException, OSError, KeyError) as exc:
         raise ValueError("Classeur XLSX illisible.") from exc
     output = io.StringIO()
@@ -108,16 +123,25 @@ def excel_csv(raw):
             if (sheet.max_row or 0) > 20000 or (sheet.max_column or 0) > 100:
                 raise ValueError("Dimensions Excel excessives.")
             header = None
-            for cells in sheet.iter_rows(values_only=True):
+            for index, cells in enumerate(sheet.iter_rows(values_only=True),1):
+                if index > 20000 or len(cells)>100:
+                    raise ValueError("Dimensions Excel excessives.")
+                if any(isinstance(v,str) and v.startswith("=") for v in cells):
+                    raise ValueError("Formule Excel non prise en charge.")
                 if header is None:
                     keys = [str(x or "").strip().casefold() for x in cells]
+                    keys = ["dev" if k=="devise" else k for k in keys]
                     if {"date", "débit", "crédit", "libellé", "dev"} <= set(keys):
+                        if any(keys.count(k)!=1 for k in ("date","débit","crédit","libellé","dev")):
+                            raise ValueError("Colonnes Excel ambiguës.")
                         header = {k: keys.index(k) for k in ("date","débit","crédit","libellé","dev")}
                         found += 1
                         if found > 1:
                             raise ValueError("Plusieurs comptes dans ce classeur : importez un compte à la fois.")
                     continue
                 stamp = cells[header["date"]]
+                if stamp is None and any(cells[header[k]] is not None for k in ("débit","crédit")):
+                    raise ValueError("Montant Excel sans date.")
                 if stamp is None or stamp == "Liste de vos comptes":
                     continue
                 if isinstance(stamp, datetime):
@@ -167,6 +191,8 @@ def parse(raw, currency):
                 "montant": "amount", "devise": "currency", "description": "description",
                 "état": "state", "statut": "state", "frais": "fee",
             }
+            if "débit" in header and "crédit" in header:
+                header = ["devise" if k=="dev" else k for k in header]
             if ("état" in header or "statut" in header) and "frais" in header:
                 header = [aliases.get(k, k) for k in header]
         except (csv.Error, StopIteration):
@@ -187,10 +213,10 @@ def parse(raw, currency):
     source, adapt = matches[0]
     rows, counts, seen = [], Counter(), {}
     try:
-        for cells in reader:
+        for number, cells in enumerate(reader, 1):
             if not cells:
                 continue
-            if len(cells) != len(header) or len(rows) >= 10000:
+            if len(cells) != len(header) or number > 10000:
                 raise ValueError(
                     "nombre de colonnes incorrect ou limite de 10 000 opérations"
                 )
@@ -208,6 +234,9 @@ def parse(raw, currency):
             if key in seen:
                 raise ValueError("identifiant répété dans le fichier")
             seen[key] = content
+            statement_balance = (row.get("balance") or row.get("solde") or "") if adapt is revolut else ""
+            if statement_balance:
+                money(statement_balance)
             rows.append(
                 dict(
                     uid=key,
@@ -216,7 +245,7 @@ def parse(raw, currency):
                     label=" ".join(label.split())[:250],
                     amount=value,
                     inferred=not ref,
-                    statement_balance=(row.get("balance") or row.get("solde") or "") if adapt is revolut else "",
+                    statement_balance=statement_balance,
                     statement_stamp=stamp,
                 )
             )

@@ -1,4 +1,4 @@
-<h3>Composants déclarés · {{ fund.asof }}</h3>
+<h3>Composants déclarés · {{ (fund.asof)|fr_date }}</h3>
 <p>{{ fund.source }} · couverture {{ fund.coverage }} % · part inconnue {{ 100-fund.coverage }} %</p>
 {% for label,lines in fund.groups.items() %}<details><summary>{{ label }}</summary>
 {% for name,w in lines|dictsort(by='value',reverse=true) %}<p>{{ name }} · {{ w }} %</p>{% endfor %}</details>{% endfor %}

@@ -251,7 +251,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% elif tab=='sheets' %}
 <section><h2>Google Sheets · {{ active.name }}</h2>
 <p>Créez les onglets choisis dans un classeur privé dédié. Seules les colonnes A à F des onglets cochés seront remplacées. Analyses reste réservé aux contributions externes. La clé JSON ne sera pas conservée.</p>
-{% if export_settings.sent %}<p>Dernier envoi de cet utilisateur {{ export_settings.sent }} · {{ export_settings.tabs|join(', ') }}</p>{% endif %}
+{% if export_settings.sent %}<p>Dernier envoi de cet utilisateur {{ (export_settings.sent)|fr_date }} · {{ export_settings.tabs|join(', ') }}</p>{% endif %}
 {% if export_settings.scheduled %}<form method="post">{{ token('sheets_stop') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
 Planificateur externe autorisé · utilisateur {{ actor_id }} · profil {{ active.id }}<button>Révoquer</button></form>{% endif %}
 <form method="post" enctype="multipart/form-data">{{ token('sheets') }}

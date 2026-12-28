@@ -9,5 +9,6 @@ docker run --network none --rm -i -e PYTHONPATH=/app "${1:-meridian-review-app}"
   python -m unittest discover -s /app/portfolio -t /app
   python -m unittest discover -s tests
   python tests/verify_archive.py
+  python tests/verify_m10_archive.py
   python tests/verify_sheets.py
 ' < <(tar -cf - tests/fixtures tests/*.py)
