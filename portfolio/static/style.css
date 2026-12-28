@@ -231,3 +231,21 @@ aside>nav a[aria-current] {text-decoration:none}
   .topbar .header-controls {margin-left:auto;gap:5px}
   .topbar .upload {font-size:14px;padding:8px 10px}
 }
+
+/* Rythme et hiérarchie */
+:root {--unit:4px;--gap:16px;--radius:16px;--touch:44px;--heading:clamp(18px,2vw,22px);--shadow:0 3px 14px #14345808;--accent:#1555b5}
+body {font-variant-numeric:tabular-nums}
+h2,.hero h2:not(.net-total) {font-size:var(--heading);letter-spacing:-.025em;line-height:1.32}
+h3 {font-size:18px;line-height:1.35}
+section,.hero,details,article {background:var(--panel);border:0;border-radius:var(--radius);box-shadow:var(--shadow);padding:clamp(16px,2vw,24px);margin-block:var(--gap)}
+:is(section,article,details) :is(section,article,details) {box-shadow:none;padding:12px 0;margin:0;border-top:1px solid var(--line);border-radius:0}
+summary {min-height:var(--touch);padding-block:10px}
+button,input:not([type=checkbox],[type=radio]),select {min-height:var(--touch)}
+input[type=file] {width:100%}
+main p {font-size:15px}
+main section>:first-child {margin-top:0}
+main section>:last-child {margin-bottom:0}
+.hero .net-total {font-size:clamp(32px,5vw,48px);letter-spacing:-.04em}
+.hero .net-total span:first-child {color:var(--sub)}
+main .table-wrap {max-width:100%;overflow-x:auto}
+:focus-visible {outline-offset:2px}
