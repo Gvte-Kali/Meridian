@@ -106,6 +106,17 @@ def paris_time(value):
     return datetime.fromisoformat(value).astimezone(ZoneInfo("Europe/Paris")).strftime("%d/%m/%Y à %H:%M")
 
 templates.env.filters["paris_time"] = paris_time
+
+def french_date(value):
+    if not value:
+        return "—"
+    text = str(value)
+    try:
+        return datetime.strptime(text[:10], "%Y-%m-%d").strftime("%d/%m/%Y") + text[10:]
+    except ValueError:
+        return text
+
+templates.env.filters["fr_date"] = french_date
 templates.env.filters["transaction_label"] = transaction_label
 
 
