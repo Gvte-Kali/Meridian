@@ -6,7 +6,7 @@ from decimal import Decimal
 from . import journal, budget
 from .bank_csv import money
 
-KINDS = ("Dépense", "Virement interne", "Épargne", "Salaire")
+KINDS = ("Dépense", "Virement interne", "Épargne", "Plan d’épargne", "Salaire")
 
 
 def migrate(db):
@@ -209,8 +209,9 @@ def choices(db, owner, row, month):
             (row["account"], month + "-01", month + "-31"),
         )
         if (Decimal(e["amount"]) > 0) == (row["kind"] == "Salaire")
+        and (row["kind"] != "Plan d’épargne" or e["category"] in ("Plan", "Achat de titres", "À classer"))
         and (
-            row["kind"] in ("Virement interne", "Épargne")
+            row["kind"] in ("Virement interne", "Épargne", "Plan d’épargne")
             or not e["category"].startswith(("Interne #", "Virement"))
         )
     ]
@@ -252,6 +253,7 @@ def calendar_view(db, owner, month, use_cycle=False):
                 accounts={},
                 funding={},
                 savings=Decimal(0),
+                investments=Decimal(0),
                 transfers=Decimal(0),
             ),
         )
@@ -269,8 +271,10 @@ def calendar_view(db, owner, month, use_cycle=False):
                 target["incoming"] += amount
         else:
             f["outgoing"] += amount
-            if row["kind"]=="Épargne":
+            if row["kind"] in ("Épargne", "Plan d’épargne"):
                 t["savings"] += amount
+            if row["kind"] == "Plan d’épargne":
+                t["investments"] += amount
             t["out"] += amount
             if paid:
                 t["actual"] += abs(Decimal(row["actual"]))
