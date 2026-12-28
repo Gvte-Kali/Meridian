@@ -33,7 +33,7 @@
 <section><h2>Chevauchement des ETF détenus</h2>
 <p>Somme des plus petits poids de chaque ISIN commun, sans extrapolation. Les dates et la part documentée de chaque fonds figurent ci-dessous.</p>
 {% for isin,f in overlap.funds.items() %}
-<p><a href="?tab=investments&amp;isin={{ isin }}">{{ isin }}</a> · {% if f %}{{ f.asof }} · couverture {{ f.coverage }} % · {{ f.source }}{% else %}Composition absente{% endif %}</p>
+<p><a href="?tab=investments&amp;isin={{ isin }}">{{ isin }}</a> · {% if f %}{{ (f.asof)|fr_date }} · couverture {{ f.coverage }} % · {{ f.source }}{% else %}Composition absente{% endif %}</p>
 {% endfor %}
 {% for p in overlap.pairs %}<article><b>{{ p.first }} / {{ p.second }}</b>
 <p>{{ p.count }} ISIN commun(s) · {{ 'Part commune' if p.complete else 'Part commune observée, données partielles' }} {{ p.weight }} %{% if not p.same_day %} · Dates différentes{% endif %}</p></article>
