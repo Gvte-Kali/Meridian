@@ -1,0 +1,53 @@
+from decimal import Decimal as D
+from datetime import date
+import unittest
+from portfolio.performance import metrics, xirr
+
+
+class Performance(unittest.TestCase):
+    def test_return(self):
+        rows = [
+            dict(day="2023-01-01", nav="100", flow="0", benchmark="100", cpi="100"),
+            dict(
+                day="2024-01-01",
+                nav="160",
+                flow="50",
+                fees="2",
+                dividends="3",
+                benchmark="108",
+                cpi="105",
+            ),
+        ]
+        result = metrics(rows)
+        self.assertEqual(result["capital"], 150)
+        self.assertEqual(result["profit"], 10)
+        self.assertEqual(result["gross"], 12)
+        self.assertEqual(result["twr"], 10)
+        self.assertEqual(result["xirr"], 10)
+        self.assertEqual(result["real"], D("4.76"))
+        self.assertEqual(result["benchmark"], 8)
+        self.assertIsNone(result["volatility"])
+
+    def test_drawdown(self):
+        rows = [
+            dict(
+                day=f"2025-01-0{i}",
+                nav=value,
+                flow=flow,
+                fees=None,
+                dividends=None,
+                benchmark=None,
+                cpi=None,
+            )
+            for i, (value, flow) in enumerate(
+                [("100", "0"), ("80", "0"), ("60", "-20")], 1
+            )
+        ]
+        result = metrics(rows)
+        self.assertEqual(result["drawdown"], -20)
+        self.assertEqual(result["volatility"], D("14.14"))
+        self.assertIsNone(result["gross"])
+        self.assertIsNone(metrics(rows[:1]))
+        self.assertIsNone(
+            xirr([(date(2020 + i, 1, 1), D(v)) for i, v in enumerate([-1, 4, -3, 1])])
+        )

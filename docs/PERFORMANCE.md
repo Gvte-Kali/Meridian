@@ -1,0 +1,9 @@
+# Performance observée
+
+Analyses conserve des relevés déclaratifs distincts des soldes et du registre de titres. Entrer le portefeuille complet en euros, espèces comprises, net de frais et dividendes inclus. Une correction de même date conserve les versions et utilise la dernière. La première valeur est le capital initial. Les autres relevés doivent couvrir chaque flux externe, valorisation immédiatement après flux. Les opérations internes au portefeuille ne sont pas des apports. Un flux omis fausse les résultats.
+
+Pour chaque intervalle, le facteur net est (valeur finale − flux externe signé de fin) / valeur initiale. Le TWR est le produit des facteurs moins un. Pour le TWR avant frais, ajouter les frais déclarés au numérateur de chaque période. Sans montant de frais sur chaque intervalle, il reste indisponible. Les dividendes ne sont jamais ajoutés une deuxième fois. Le profit net est la dernière valeur moins la première et moins la somme des flux.
+
+Le XIRR annualisé résout la somme des flux investisseur actualisés à zéro, convention jours réels / 365. Capital initial et apports négatifs, retraits positifs et liquidation fictive à la dernière valeur. Dichotomie sur 1 + taux entre 0,000001 et 1001, seulement pour un changement de signe et une racine encadrée. Une base nulle en cours de série empêche le calcul de l’ensemble des ratios.
+
+Repli maximal sur la série chaînée divisée par son maximum courant moins un. Volatilité par intervalle égale à l’écart-type échantillonnal sur au moins deux rendements espacés du même nombre de jours. Pas d’annualisation implicite. Benchmark égal au rapport des niveaux final et initial moins un. Performance réelle égale au facteur TWR divisé par le rapport des indices de prix moins un. Utiliser des séries cohérentes. Taux arrondis au centième de point, demi au supérieur en valeur absolue. Ces mesures décrivent la période observée.

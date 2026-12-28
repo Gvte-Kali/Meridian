@@ -25,3 +25,4 @@ La CLI de l’installation Linux historique conserve les commandes `meridian hel
 Dans **Comptes**, vérifier le profil actif puis ouvrir **Ajouter un compte ou une dette**. Saisir un établissement et un solde non repris ailleurs. Exemple synthétique pour un compte joint de 120,50 EUR détenu à 50 %, le net manuel est de 60,25 EUR. Ouvrir la ligne pour modifier les informations ou enregistrer un relevé. La date la plus récente prévaut, puis la dernière saisie à date égale. L’archivage conserve les relevés et retire le solde du total. Les administrateurs ont tous accès aux profils.
 [Relevés bancaires](docs/BANKING.md)
 Dans Paramètres → Instruments, renseigner un ISIN, ses caractéristiques et ses places de cotation. Ajouter un titre à la liste de suivi du profil pour le retrouver sous Investissements. Les cotations documentaires ne changent pas le fournisseur de prix.
+[Méthodes de calcul des performances](docs/PERFORMANCE.md)

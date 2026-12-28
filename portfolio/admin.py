@@ -78,7 +78,7 @@ def initialize():
             raise RuntimeError("Schéma SQLite incompatible")
         if version in (1, 2):
             before_migration(3)
-        elif version == 3 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='plan_fill'").fetchone():
+        elif version == 3 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='performance_mark'").fetchone():
             before_migration(3)
         if version == 0:
             for statement in SCHEMA.split(";"):
@@ -142,6 +142,8 @@ def initialize():
         catalog.migrate(db)
         from . import plans
         plans.migrate(db)
+        from . import performance
+        performance.migrate(db)
         db.execute("PRAGMA user_version=3")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 

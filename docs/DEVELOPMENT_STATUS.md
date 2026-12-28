@@ -33,3 +33,5 @@ M13 IN_PROGRESS — 59 + 36 tests et vente partielle ASGI sur 2,5 titres. Conver
 M14 TESTED — 59 + 38 tests, achats simulés et création ASGI. Première attente hebdomadaire erronée corrigée après vérification des quatre mercredis de février 2024. Aucun courtier contacté.
 
 Contrôles M5–M14 TESTED — 97 tests unitaires après formatage et transfert sur base vierge vérifié. Recette physique différée.
+
+M15 TESTED — 59 + 40 tests et 15 tables restaurées. TWR, XIRR, frais, repli et indices sur relevés déclarés. Pas de reconstitution automatique des flux manquants.

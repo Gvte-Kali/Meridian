@@ -192,6 +192,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action=="performance_mark":
+        from . import performance
+        return performance.save(db,owner,form)
+
     if action in ("saving_create","saving_change","saving_link","saving_unlink"):
         from . import plans
         return plans.save(db,owner,form)
@@ -687,6 +691,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            if page=="patrimoine" and context["tab"]=="analysis":
+                from . import performance
+                context["returns"] = performance.view(db,owner)
             if page=="patrimoine" and context["tab"]=="projection":
                 from . import plans
                 context["saving"] = plans.view(db,owner,datetime.now(UTC).date())

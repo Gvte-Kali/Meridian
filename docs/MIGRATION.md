@@ -28,3 +28,4 @@ M10 — Les copies v3 antérieures à la table reminder sont également sauvegar
 M11 — wealth_mark sert désormais de repère de migration additive pour la copie préalable v3. Les relevés du tableau de bord sont inclus dans la sauvegarde de la base.
 M12 — La présence de watch_item indique désormais que les ajouts cumulés M5 à M12 sont installés. Copie avant création pour les bases v3 précédentes.
 M14 — Le repère cumulatif v3 devient plan_fill. Copie avant création du module de plans. Tables incluses dans les archives SQLite, restauration spécifique à requalifier.
+M15 — performance_mark devient le repère de sauvegarde préalable v3. Les relevés déclaratifs sont distincts des positions et du patrimoine.
