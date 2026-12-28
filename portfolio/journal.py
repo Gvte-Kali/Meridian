@@ -8,6 +8,7 @@ from .bank_csv import money, day
 CATEGORIES = (
     "À classer",
     "Revenu",
+    "Contribution",
     "Dépense fixe",
     "Dépense variable",
     "Prélèvement",
