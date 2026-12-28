@@ -363,3 +363,50 @@ for (const box of document.querySelectorAll('[data-duration]')) {
   form.addEventListener('change',update);
   update();
 }
+
+
+// A month picker must remain usable in browsers without native type=month.
+for (const input of document.querySelectorAll('input[type="month"]')) {
+  if (input.type === 'month') continue;
+  const form = input.form;
+  const group = document.createElement('span');
+  group.style.display = 'flex';
+  group.style.gap = '0.5rem';
+  const month = document.createElement('select');
+  const year = document.createElement('select');
+  month.setAttribute('aria-label', 'Mois');
+  year.setAttribute('aria-label', 'Année');
+  month.add(new Option('Choisir un mois', ''));
+  year.add(new Option('Choisir une année', ''));
+  const names = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+  names.forEach((name,i) => month.add(new Option(name,String(i+1).padStart(2,'0'))));
+  const now = new Date().getFullYear();
+  const initial = Number(input.value.slice(0,4)) || now;
+  for (let y=Math.min(now-100,initial); y<=Math.max(now+100,initial); y++)
+    year.add(new Option(String(y),String(y).padStart(4,'0')));
+  const required = input.required;
+  input.type = 'hidden';
+  input.after(group);
+  group.append(month,year);
+  function refresh() {
+    const [y,m] = input.value.split('-');
+    year.value = y || '';
+    month.value = m || '';
+    const unlimited = input.name === 'end_month' && form?.elements.unlimited?.checked;
+    month.required = year.required = !unlimited && (required || input.name === 'end_month' || Boolean(month.value || year.value));
+  }
+  function change() {
+    if (month.value && year.value) {
+      input.value = year.value+'-'+month.value;
+      input.dispatchEvent(new Event('change',{bubbles:true}));
+      refresh();
+    } else {
+      input.value = '';
+      month.required = year.required = required || Boolean(month.value || year.value);
+    }
+  }
+  month.addEventListener('change',change);
+  year.addEventListener('change',change);
+  form?.elements.unlimited?.addEventListener('change',refresh);
+  refresh();
+}
