@@ -388,3 +388,6 @@ main .current-available strong{color:inherit}
 .current-envelope>div:first-child{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .current-envelope-meter{height:7px;background:var(--line);border-radius:8px;overflow:hidden}
 .current-envelope-meter span{display:block;height:100%}
+
+/* Compact forecast summary */
+.forecast-compact{margin:8px 0 16px}.forecast-compact-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.forecast-compact-metric{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid rgba(130,145,170,.28);border-left:3px solid var(--forecast-accent);border-radius:8px;background:rgba(130,145,170,.07);min-width:0}.forecast-compact-metric strong{font-size:1.35rem}.forecast-compact .forecast-spend-track{margin:8px 0;height:9px}.forecast-account-details{margin:6px 0;padding:7px 10px;border:1px solid rgba(130,145,170,.25);border-radius:7px}.forecast-account-details summary{cursor:pointer;font-size:.88rem}.forecast-breakdown{display:flex;flex-wrap:wrap;gap:8px 18px;padding:8px 0;font-size:.85rem}.forecast-breakdown strong{margin-left:4px}.forecast-account-details .table-wrap{margin-top:8px}@media(max-width:700px){.forecast-compact-grid{grid-template-columns:1fr}.forecast-compact-metric{padding:8px 10px}}
