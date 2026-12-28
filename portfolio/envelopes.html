@@ -1,0 +1,18 @@
+{% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="period" value="{{ envelopes.period }}">{% endmacro %}
+{% macro cash(v,c) %}{{ v|eur if c=='EUR' else v|plain_decimal ~ ' ' ~ c }}{% endmacro %}
+<section><div class="accounts-heading"><div><h2>Enveloppes budgétaires</h2><small>Du {{ envelopes.start|fr_date }} au {{ envelopes.end|fr_date }} (exclu)</small></div><button type="button" data-account-open="new-envelope">+ Enveloppe</button></div>
+<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget"><input type="hidden" name="view" value="expenses"><label>Cycle<input type="month" name="month" value="{{ envelopes.period }}" required></label><button>Afficher</button></form>
+<dialog class="account-dialog" id="new-envelope"><div class="accounts-heading"><h3>Nouvelle enveloppe</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
+<form method="post">{{ scope('envelope_new') }}
+<label>Catégorie<select name="category" required>{% for c in expense_categories if not c.archived %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label><a href="/parametres?tab=categories">Gérer les catégories</a>
+<label>Compte<select name="account" required>{% for a in manual.rows if not a.archived and a.kind in ('Courant','Joint') %}<option value="{{ a.id }}" {% if a.payment_default %}selected{% endif %}>{{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>
+{{ field('Budget par cycle','amount') }}{{ field('Début','starts',manual.today,'date') }}{{ field('Fin facultative','ends','','date',required=false) }}
+<label><input type="checkbox" name="reserve" value="yes" checked> Provisionner le budget restant</label><button>Créer</button></form></dialog>
+<div class="account-grid">{% for e in envelopes.rows %}<article class="account-card"><h3>{{ e.category_name }}</h3><small>{{ e.account_name }} · {{ 'Provisionnée' if e.reserve else 'Suivi seul' }}</small>
+<div class="account-balance">{{ cash(e.remaining,e.currency) }}</div><small>{{ 'Dépassement' if e.remaining<0 else 'Restant' }}</small>
+<div class="current-meter"><span style="width:{{ [100,(e.spent/e.amount*100)|float]|min if e.amount>0 else 100 if e.spent>0 else 0 }}%"></span></div>
+<p>{{ cash(e.spent,e.currency) }} consommés / {{ cash(e.amount,e.currency) }}</p>
+{% if envelopes.period>=envelopes.current %}<button type="button" class="account-secondary" data-account-open="envelope-{{ e.id }}">Modifier</button>{% endif %}</article>
+<dialog class="account-dialog" id="envelope-{{ e.id }}"><div class="accounts-heading"><h3>{{ e.category_name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div><form method="post">{{ scope('envelope_edit') }}<input type="hidden" name="envelope" value="{{ e.id }}">{{ field('Budget par cycle','amount',e.amount) }}<label><input type="checkbox" name="reserve" value="yes" {% if e.reserve %}checked{% endif %}> Provisionner</label><label>Application<select name="edit_scope"><option value="once">Ce cycle uniquement</option><option value="future">Ce cycle et les suivants</option></select></label><button>Enregistrer</button></form></dialog>
+{% else %}<p>Aucune enveloppe pour ce cycle.</p>{% endfor %}</div>
+<small>Les dépenses rapprochées d’une échéance sont exclues des enveloppes pour éviter une double comptabilisation. Les provisions seront intégrées au disponible dans une prochaine étape.</small></section>
