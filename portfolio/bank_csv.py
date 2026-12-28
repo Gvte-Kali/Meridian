@@ -118,7 +118,7 @@ def excel_csv(raw):
                             raise ValueError("Plusieurs comptes dans ce classeur : importez un compte à la fois.")
                     continue
                 stamp = cells[header["date"]]
-                if stamp is None:
+                if stamp is None or stamp == "Liste de vos comptes":
                     continue
                 if isinstance(stamp, datetime):
                     stamp = stamp.date().isoformat()
