@@ -10,6 +10,10 @@ def migrate(db):
         account INTEGER NOT NULL REFERENCES manual_account(id),
         category INTEGER NOT NULL REFERENCES expense_category(id),
         starts TEXT NOT NULL, ends TEXT, UNIQUE(owner,account,category))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS declared_expense(
+        id INTEGER PRIMARY KEY, envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
+        booked TEXT NOT NULL, amount TEXT NOT NULL, label TEXT NOT NULL,
+        entry INTEGER UNIQUE REFERENCES bank_entry(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
     for table in ("envelope_version","envelope_override"):
         db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
             envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
@@ -50,6 +54,44 @@ def handle(db,owner,form):
         table="envelope_override" if form.get("edit_scope")=="once" else "envelope_version"
     db.execute(f"INSERT INTO {table} VALUES(?,?,?,?) ON CONFLICT(envelope,period) DO UPDATE SET amount=excluded.amount,reserve=excluded.reserve",(ident,period,str(amount),reserve))
 
+def declarations(db,owner,period):
+    start,end=schedule.cycle_bounds(period,schedule.cycle_settings(db,owner))
+    return db.execute("""SELECT d.*,c.name category_name,c.archived category_archived,a.name account_name,a.currency
+        FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
+        JOIN expense_category c ON c.id=x.category JOIN manual_account a ON a.id=x.account
+        WHERE x.owner=? AND d.booked>=? AND d.booked<? ORDER BY d.booked DESC,d.id DESC""",
+        (owner,start.isoformat(),end.isoformat())).fetchall()
+
+def declare(db,owner,form):
+    if str(owner)!=form.get("scope_profile"):
+        raise ValueError("Profil modifié.")
+    ident=form.get("expense")
+    if ident:
+        row=db.execute("""SELECT d.* FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
+            WHERE d.id=? AND x.owner=? AND d.entry IS NULL""",(ident,owner)).fetchone()
+        if not row:
+            raise ValueError("Dépense indisponible ou déjà rapprochée.")
+        if form["action"]=="expense_delete":
+            db.execute("DELETE FROM declared_expense WHERE id=?",(ident,))
+            return
+    elif form["action"]!="expense_new":
+        raise ValueError("Dépense inconnue.")
+    booked=date.fromisoformat(form["booked"])
+    amount=money(form["amount"])
+    label=form.get("label","").strip()
+    if booked>date.today() or amount<=0 or len(label)>150:
+        raise ValueError("Date, montant ou libellé invalide.")
+    period=schedule.cycle_month(booked,schedule.cycle_settings(db,owner))
+    env=next((r for r in view(db,owner,period)["rows"] if str(r["id"])==form["envelope"]),None)
+    if not env or env["account_archived"] or booked.isoformat()<env["starts"] or (env["ends"] and booked.isoformat()>env["ends"]):
+        raise ValueError("Enveloppe indisponible à cette date.")
+    if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND archived=0",(env["category"],)).fetchone():
+        raise ValueError("Catégorie archivée.")
+    if ident:
+        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=? WHERE id=?",(env["id"],booked.isoformat(),str(amount),label,ident))
+    else:
+        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label) VALUES(?,?,?,?)",(env["id"],booked.isoformat(),str(amount),label))
+
 def view(db,owner,period):
     settings=schedule.cycle_settings(db,owner)
     start,end=schedule.cycle_bounds(period,settings)
@@ -69,6 +111,10 @@ def view(db,owner,period):
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)""",(owner,r["account"],r["category"],lo,end.isoformat(),r["ends"],r["ends"]))
         spent=sum((-Decimal(a[0]) for a in amounts if Decimal(a[0])<0),Decimal(0))
+        pending=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense
+            WHERE envelope=? AND booked>=? AND booked<? AND entry IS NULL AND (? IS NULL OR booked<=?)""",
+            (r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
+        spent+=pending
         amount=Decimal(r["amount"])
-        rows.append(dict(r,amount=amount,spent=spent,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
+        rows.append(dict(r,amount=amount,spent=spent,pending=pending,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
     return dict(rows=rows,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(date.today(),settings))
