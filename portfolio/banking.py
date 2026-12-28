@@ -20,6 +20,12 @@ def migrate(db):
         amount TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'À classer',
         UNIQUE(batch,uid))""")
     db.execute("""CREATE TABLE IF NOT EXISTS bank_balance_mark(batch INTEGER PRIMARY KEY REFERENCES bank_batch, mark INTEGER NOT NULL REFERENCES manual_mark)""")
+    db.execute("""CREATE TABLE IF NOT EXISTS expense_category(
+        id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile(id),
+        name TEXT NOT NULL COLLATE NOCASE, archived INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(owner,name))""")
+    if "expense_category" not in {r[1] for r in db.execute("PRAGMA table_info(bank_entry)")}:
+        db.execute("ALTER TABLE bank_entry ADD COLUMN expense_category INTEGER REFERENCES expense_category(id)")
     db.execute("CREATE INDEX IF NOT EXISTS bank_scope ON bank_batch(account,state)")
 
 
