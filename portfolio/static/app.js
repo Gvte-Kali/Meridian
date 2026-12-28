@@ -417,3 +417,26 @@ for (const input of document.querySelectorAll('input[type="month"]')) {
   form?.elements.unlimited?.addEventListener('change',refresh);
   refresh();
 }
+
+for (const panel of document.querySelectorAll('[data-overview-due]')) {
+  const account=panel.querySelector('[data-due-account]');
+  const sort=panel.querySelector('[data-due-sort]');
+  if (!account || !sort) continue;
+  const body=panel.querySelector('tbody');
+  const rows=Array.from(body.querySelectorAll('[data-due-row]'));
+  function updateDue() {
+    const ordered=rows.slice().sort((a,b)=>
+      (sort.value==='account' ? a.dataset.bank.localeCompare(b.dataset.bank,'fr') : 0)
+      || a.dataset.date.localeCompare(b.dataset.date));
+    let visible=0;
+    for (const row of ordered) {
+      row.hidden=Boolean(account.value && row.dataset.account!==account.value);
+      if (!row.hidden) visible++;
+      body.append(row);
+    }
+    panel.querySelector('[data-due-empty]').hidden=visible!==0;
+  }
+  account.addEventListener('change',updateDue);
+  sort.addEventListener('change',updateDue);
+  updateDue();
+}

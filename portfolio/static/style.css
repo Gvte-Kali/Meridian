@@ -332,3 +332,15 @@ section.overview-dashboard{width:100%;max-width:none;margin-inline:0;box-sizing:
 .overview-dashboard .overview-due .accounts-heading{margin-top:0}
 .overview-dashboard .overview-assets{margin-bottom:0}
 @media(min-width:1050px){.overview-dashboard .overview-lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.overview-dashboard .account-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-bottom:16px}.overview-dashboard .overview-assets{margin-bottom:0}.overview-dashboard .account-card{padding:14px}.overview-dashboard .accounts-heading{margin-top:14px}.overview-dashboard .overview-kpis .account-card{max-width:none}}
+
+/* Compact account cards above the full-width cycle schedule. */
+.overview-dashboard .overview-accounts{grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));align-items:stretch}
+.overview-dashboard .overview-due{margin-top:16px}
+.overview-due-controls{display:flex;flex-wrap:wrap;gap:12px;margin:12px 0}
+.overview-due-controls label{display:grid;gap:4px;min-width:0}
+.overview-due-table{width:100%}
+.overview-due-table td small{display:block}
+.overview-due-table td:last-child,.overview-due-table th:last-child{text-align:right;white-space:nowrap}
+.overview-due [hidden]{display:none!important}
+@media(min-width:1050px){.overview-dashboard .overview-accounts{grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}}
+@media(max-width:600px){.overview-dashboard .overview-accounts{grid-template-columns:1fr}.overview-due-controls label{flex:1 1 130px}.overview-due-table{min-width:480px}}

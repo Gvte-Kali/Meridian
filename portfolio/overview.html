@@ -11,17 +11,22 @@
 <article class="account-card overview-cash"><small>Disponible personnel jusqu'au prochain salaire</small><div class="account-balance">{{ cash(ns.available,c) if ns.count else 'Non calculé' }}</div><small>Après échéances et provisions · Comptes joints exclus{% if ns.count != personal|selectattr('currency','equalto',c)|list|length %} · Calcul partiel{% endif %}</small></article>
 {% endfor %}
 </div>
-<div class="accounts-heading"><h2>Comptes personnels</h2><a href="?tab=courant">Gérer les comptes</a></div>
-<div class="account-grid">{% for a in personal %}
+<div class="accounts-heading"><h2>Comptes et placements</h2><a href="?tab=courant">Gérer les comptes</a></div>
+<div class="account-grid overview-accounts">{% for a in personal %}
 {% set p=upcoming.treasury|selectattr('id','equalto',a.id)|first|default(none) %}
 <article class="account-card overview-personal"><h3>{{ a.name }}</h3><small>Solde bancaire : {{ cash(a.balance,a.currency) }}</small><div class="account-balance">{{ cash(p.available,a.currency) if p else 'Non calculé' }}</div><small>Disponible après provisions</small>{% if p %}<div class="overview-reserve-track" role="img" aria-label="Part du solde à réserver"><i style="width:{{ [100,[0,(p.reserved/p.balance*100)|float]|max]|min if p.balance>0 else 100 if p.reserved>0 else 0 }}%"></i></div><small>À réserver : {{ cash(p.reserved,a.currency) }}</small>{% endif %}{% if p and p.shortfall %}<small class="flow-out">Risque de découvert le {{ p.shortfall_date|fr_date }}</small>{% endif %}<small>Référence : {{ a.latest.valued|fr_date }}</small></article>
-{% else %}<p>Aucun compte personnel renseigné.</p>{% endfor %}</div>
-<div class="overview-lower"><div class="account-grid overview-assets">
+{% else %}<p>Aucun compte personnel renseigné.</p>{% endfor %}
 {% for a in accounts_home.rows if not a.archived and a.kind=='Joint' %}<article class="account-card overview-joint"><small>Compte joint · {{ a.name }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><small>Suivi séparément</small></article>{% endfor %}
 {% set savings=accounts_home.rows|rejectattr('archived')|rejectattr('kind','in',('Courant','Joint','Dette','Crédit','Dette personnelle'))|list %}
 {% for c in (['EUR']+savings|map(attribute='currency')|list)|unique %}
 {% set ns=namespace(total=0) %}{% for a in savings if a.currency==c %}{% set ns.total=ns.total+a.amount %}{% endfor %}{% if c=='EUR' %}{% for g in savings_groups %}{% set ns.total=ns.total+(g.value if g.value is not none else 0) %}{% endfor %}{% endif %}
 <article class="account-card overview-savings"><small>Épargne et placements</small><div class="account-balance">{{ cash(ns.total,c) }}</div><small>Hors comptes courants · Valorisation indicative</small><a href="?tab=courant&amp;view=savings">Voir les placements</a></article>
 {% endfor %}</div>
-<div class="overview-due"><div class="accounts-heading"><h2>Prochaines échéances</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
-{% for r in upcoming.lines|sort(attribute='when') if r.enabled and r.remaining and r.kind not in ('Salaire','Contribution','Virement interne') %}{% if loop.index<=5 %}<div class="item-row"><span>{{ r.name }}<small>{{ r.when|fr_date }} · {{ r.bank }}{% if r.when<accounts_home.today %} · À vérifier{% endif %}</small></span><b>{{ cash(r.remaining,r.currency) }}</b></div>{% endif %}{% else %}<p>Aucune échéance restante.</p>{% endfor %}</div></div></section>
+<div class="overview-due" data-overview-due><div class="accounts-heading"><h2>Prochaines échéances du cycle</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
+{% set pending=upcoming.lines|selectattr('enabled')|selectattr('remaining')|sort(attribute='when')|list %}
+{% if pending %}
+<div class="overview-due-controls"><label>Compte<select data-due-account><option value="">Tous les comptes</option>{% for r in pending|unique(attribute='account')|sort(attribute='bank') %}<option value="{{ r.account }}">{{ r.bank }}</option>{% endfor %}</select></label><label>Tri<select data-due-sort><option value="date">Par date</option><option value="account">Par compte</option></select></label></div>
+<div class="table-wrap"><table class="overview-due-table"><thead><tr><th>Date</th><th>Échéance</th><th>Compte</th><th>Montant restant</th></tr></thead><tbody>
+{% for r in pending %}<tr data-due-row data-account="{{ r.account }}" data-bank="{{ r.bank }}" data-date="{{ r.when }}"><td>{{ r.when|fr_date }}{% if r.when<accounts_home.today %}<small>À vérifier</small>{% endif %}</td><td>{{ r.name }}<small>{{ r.kind }}{% if r.destination_name %} → {{ r.destination_name }}{% endif %}</small></td><td>{{ r.bank }}</td><td>{{ '+' if r.kind in ('Salaire','Contribution') else '−' }}{{ cash(r.remaining,r.currency) }}</td></tr>{% endfor %}
+</tbody></table></div><p data-due-empty hidden>Aucune échéance restante pour ce compte.</p>
+{% else %}<p>Aucune échéance restante.</p>{% endif %}</div></section>
