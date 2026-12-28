@@ -51,3 +51,22 @@ class Performance(unittest.TestCase):
         self.assertIsNone(
             xirr([(date(2020 + i, 1, 1), D(v)) for i, v in enumerate([-1, 4, -3, 1])])
         )
+
+    def test_scenarios(self):
+        from portfolio.projection import compare_scenarios
+
+        form = dict(
+            years="1",
+            inflation="10",
+            initial_1="110",
+            monthly_1="0",
+            scenario_a="-10",
+            scenario_b="0",
+            scenario_c="10",
+        )
+        a, b, c = compare_scenarios(form)
+        self.assertEqual(b["real"], 100)
+        self.assertEqual(a["nominal"].quantize(D(".01")), 99)
+        self.assertEqual(c["nominal"].quantize(D(".01")), 121)
+        with self.assertRaises(ValueError):
+            compare_scenarios(dict(form, scenario_a="-100"))

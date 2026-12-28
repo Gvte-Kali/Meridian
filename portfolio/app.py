@@ -416,6 +416,9 @@ def write(db, session, form, owner, context):
         db.execute(
             "INSERT OR REPLACE INTO config VALUES (?,?)", (f"sync:{owner}", now())
         )
+    elif action=="compare_scenarios":
+        from .projection import compare_scenarios
+        context["scenarios"] = compare_scenarios(form)
     elif action == "project":
         context["scenarios"] = projection(form)
     elif action == "project_plan":

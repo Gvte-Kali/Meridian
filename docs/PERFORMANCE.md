@@ -15,3 +15,7 @@ Les titres valorisés du profil sont regroupés par ISIN, même si plusieurs por
 ## Simulation par apport
 
 Cibles des titres détenus totalisant 100 %, aucune valorisation absente. Déficit par titre égal au maximum entre zéro et la valeur cible après apport moins la valeur actuelle. Le plafond de chaque achat est proportionnel au déficit, arrondi vers le bas au centime. Retirer les frais fixes déclarés avant de diviser par le prix. Arrondir la quantité vers le bas à l’unité ou à dix décimales si les fractions sont cochées. Arrondir le coût vers le haut au centime. Aucun frais si quantité nulle. Le reliquat reste liquide sans redistribution. Le poids final est calculé sur les titres seuls. Cette méthode indicative ne garantit pas une répartition optimale. Elle ne modifie aucune position.
+
+## Simulations
+
+Simulations compare trois taux annuels saisis, y compris des hypothèses négatives. Le moteur de projection existant applique chaque mois le facteur (1 + taux annuel) à la puissance 1/12 puis le versement mensuel. La valeur réelle divise le capital final par (1 + inflation) à la puissance du nombre d’années. Scénarios indépendants du portefeuille, sans promesse de résultat. Le simulateur public reste autonome.

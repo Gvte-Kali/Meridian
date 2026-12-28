@@ -51,3 +51,5 @@ M21 IN_PROGRESS — 103 tests et rendu ASGI de 21 observations synthétiques, gr
 M22 TESTED — 103 tests et contrôles hors ligne verify_sheets et verify_wealth, planification et révocation simulées. Google réel BLOCKED sans identifiants. Aucun export envoyé.
 
 M23 TESTED — 103 tests, syntaxe JavaScript et contrôle ASGI de la demande sans identifiant Sheets ni nom de compte. Presse-papiers physique non vérifié.
+
+M24 TESTED — 104 tests et rendu ASGI de scénarios négatif, nul et positif. Simulateur public inchangé.

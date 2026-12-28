@@ -252,6 +252,22 @@ assert (
 assert (
     "synthetic-sheet-identifier" not in request_text and "Test <em>" not in request_text
 )
+r = c.get("/simulateur")
+r = c.post(
+    "/simulateur",
+    data=dict(
+        csrf=hidden("csrf"),
+        action="compare_scenarios",
+        years="1",
+        inflation="10",
+        initial_1="110",
+        monthly_1="0",
+        scenario_a="-10",
+        scenario_b="0",
+        scenario_c="10",
+    ),
+)
+assert "121,00" in r.text and "99,00" in r.text
 tables = (
     "market_bar",
     "target_weight",

@@ -65,3 +65,14 @@ def chart_geometry(rows):
     ticks=[dict(y=y(scale*D(i)/4),value=maximum*D(i)/4) for i in range(5)]
     indices=sorted({0,years,*[round(years*i/5) for i in range(1,5)]})
     return dict(series=series,ticks=ticks,years=[dict(x=x(i),year=i) for i in indices])
+
+
+def compare_scenarios(form):
+    """Reuse the portfolio projection engine without touching saved plans."""
+    common = {key: form.get(key, "") for key in ("years", "inflation", "initial_1", "monthly_1")}
+    book = dict(id=1, name="Simulation", kind="OTHER")
+    results = []
+    for key in ("a", "b", "c"):
+        simulation = project_plan([book], dict(common, rate_1=form.get("scenario_" + key, "")))
+        results.append(dict(rate=simulation["plans"][0]["rate"], **simulation["final"]))
+    return results

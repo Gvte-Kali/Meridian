@@ -140,6 +140,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <details><summary>Détail année par année</summary><div class="table-wrap"><table><thead><tr><th>Année</th><th>Apports cumulés</th><th>Capital futur</th><th>Gains cumulés</th><th>Pouvoir d’achat actuel</th></tr></thead><tbody>{% for r in p.rows %}<tr><td>{{ r.year }}</td><td>{{ r.invested|eur }}</td><td>{{ r.nominal|eur }}</td><td>{{ delta(r.gain) }}</td><td>{{ r.real|eur }}</td></tr>{% endfor %}</tbody></table></div></details><small>Simulation déterministe : rendement annuel effectif converti en taux mensuel, versements fixes en fin de mois, réinvestissement des gains. Inflation constante. Hors fiscalité, frais supplémentaires, plafonds réglementaires et volatilité ; intégrer les frais récurrents dans le rendement choisi si souhaité. Aucun rendement garanti.</small></section>{% endif %}
 {% endif %}
 {% elif page=='simulateur' %}
+{% if not pick and not simulation_mode %}{% include 'scenarios.html' %}{% endif %}
 {% set target=namespace(p=none) %}
 {% for p in rows if p.quantity and p.cost and p.kind==envelope %}{% if pick==(p.book|string ~ '-' ~ p.isin) or (form.get('action')=='simulate' and form.get('book')==p.book|string and form.get('isin')==p.isin) %}{% set target.p=p %}{% endif %}{% endfor %}
 {% set free_mode=simulation_mode=='free' or form.get('action')=='simulate_free' %}

@@ -1,0 +1,12 @@
+<details {% if form.get('action')=='compare_scenarios' %}open{% endif %}>
+<summary>Comparer trois scénarios d’intérêts composés</summary>
+<p>Rendements annuels constants hypothétiques, versements en fin de mois. Les montants ne sont pas garantis. Frais et impôts ne sont inclus que si vous les intégrez dans les taux.</p>
+<form method="post">{{ token('compare_scenarios') }}
+{% for k,label in [('initial_1','Capital initial (€)'),('monthly_1','Versement mensuel (€)'),('years','Durée (années)'),('inflation','Inflation annuelle (%)'),('scenario_a','Rendement A (%)'),('scenario_b','Rendement B (%)'),('scenario_c','Rendement C (%)')] %}
+{{ field(label,k,form.get(k,'')) }}{% endfor %}<button>Comparer les scénarios</button></form>
+{% if scenarios and form.get('action')=='compare_scenarios' %}
+<div class="table-wrap"><table><thead><tr><th>Taux annuel</th><th>Capital versé</th><th>Valeur finale</th><th>Gain nominal</th><th>Pouvoir d’achat actuel</th></tr></thead>
+<tbody>{% for s in scenarios %}<tr><td>{{ s.rate|plain_decimal }} %</td><td>{{ s.invested|eur }}</td><td>{{ s.nominal|eur }}</td><td>{{ delta(s.gain) }}</td><td>{{ s.real|eur }}</td></tr>{% endfor %}</tbody></table></div>
+{% endif %}
+<p><a href="/patrimoine?tab=projection">Projection par portefeuille</a> · <a href="/patrimoine?tab=analysis">Rééquilibrage par apport</a></p>
+</details>
