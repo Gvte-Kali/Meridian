@@ -31,10 +31,10 @@
 <p>{{ r.kind }} · {{ r.category }} · {{ 'Variable' if r.variable else 'Fixe' }} · {{ r.note }}</p>
 {% if r.kind!="Salaire" %}{% from "rule.html" import rule %}<details><summary>Rappels personnalisés</summary>{{ rule(r.id,inbox.prefs.get(r.id,inbox.default),active.id,csrf) }}</details>{% endif %}
 {% if r.entry %}<form method="post">{{ plan('plan_unpay',r.id) }}
-Paiement du {{ r.booked }} · {{ r.actual }} <button>Dissocier</button></form>
+Paiement du {{ (r.booked)|fr_date }} · {{ r.actual }} <button>Dissocier</button></form>
 {% else %}
 {% if r.options %}<form method="post">{{ plan('plan_pay',r.id) }}
-<label>Opération réelle<select name="entry">{% for e in r.options %}<option value="{{ e.id }}">#{{ e.id }} · {{ e.booked }} · {{ e.amount }} · {{ e.category }}</option>{% endfor %}</select></label>
+<label>Opération réelle<select name="entry">{% for e in r.options %}<option value="{{ e.id }}">#{{ e.id }} · {{ (e.booked)|fr_date }} · {{ e.amount }} · {{ e.category }}</option>{% endfor %}</select></label>
 <button>Rapprocher</button></form>{% endif %}
 <form method="post">{{ plan('plan_version',r.id) }}{{ terms(r) }}<button>Modifier à partir de {{ budget.month }}</button></form>
 {% endif %}</details>
