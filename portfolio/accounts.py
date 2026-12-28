@@ -112,11 +112,18 @@ def overview(db, owner):
                              (row["id"],)).fetchall()
         latest = history[0]
         balance, movements, count = current_balance(db, owner, row["id"], latest, row["kind"])
+        pending=Decimal(0)
+        if row["kind"] not in LIABILITIES:
+            pending=sum((Decimal(d[0]) for d in db.execute("""SELECT d.amount FROM declared_expense d
+                JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
+                AND d.entry IS NULL AND d.booked>? AND d.booked<=?""",
+                (owner,row["id"],latest["valued"],date.today().isoformat()))),Decimal(0))
+        estimated=balance-pending
         amount = (balance*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)
         if row["kind"] in LIABILITIES:
             amount = -amount
-        accounts.append(dict(row, history=history, latest=latest, amount=amount, balance=balance, movements=movements, movement_count=count))
+        accounts.append(dict(row, history=history, latest=latest, amount=amount, balance=balance, estimated_balance=estimated, pending_expenses=pending, movements=movements, movement_count=count))
         if not row["archived"]:
             group = totals.setdefault(row["currency"], dict(gross=Decimal(0), debt=Decimal(0), net=Decimal(0)))
             group["gross"] += max(0,amount)
