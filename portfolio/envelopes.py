@@ -137,3 +137,7 @@ def view(db,owner,period):
     for t in totals.values():
         t["daily"]=max(Decimal(0),t["remaining"])/days if days else None
     return dict(rows=rows,totals=totals,days=days,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(today,settings))
+
+def comparison(db,owner,period):
+    return [view(db,owner,schedule.shift_month(period,-i)) for i in range(5,-1,-1)]
+
