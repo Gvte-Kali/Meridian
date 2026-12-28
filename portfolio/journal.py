@@ -157,6 +157,11 @@ def handle(db, owner, actor, form):
         expense=None
     if expense and not db.execute("SELECT 1 FROM expense_category WHERE id=? AND owner=? AND (archived=0 OR id=?)",(expense,owner,row["expense_category"])).fetchone():
         raise ValueError("Catégorie de dépenses indisponible.")
+    if form.get("remember_merchant")=="yes":
+        if category!="Dépense variable" or not expense:
+            raise ValueError("La mémorisation nécessite une catégorie de dépense variable.")
+        from . import merchant_rules
+        merchant_rules.remember(db,owner,row["label"],expense)
     db.execute("UPDATE bank_entry SET category=?,expense_category=? WHERE id=?", (category,expense,row["id"]))
 
 
