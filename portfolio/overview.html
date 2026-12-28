@@ -1,16 +1,26 @@
 {% macro cash(v,c) %}{{ v|eur if c=='EUR' else v|plain_decimal ~ ' ' ~ c }}{% endmacro %}
 <section class="accounts-page overview-dashboard">
-<div class="accounts-heading"><h2>Comptes courants</h2><a href="?tab=courant">Gérer les comptes</a></div>
-<p>Cycle du {{ upcoming.cycle_start|fr_date }} au {{ upcoming.cycle_end|fr_date }}. Soldes connus, provisions estimées. <a href="?tab=budget&amp;view=monthly">Configurer le cycle de salaire →</a></p>
-<div class="account-grid">{% for a in accounts_home.rows if not a.archived and a.kind in ('Courant','Joint') %}
+<div class="accounts-heading"><h2>Vue d’ensemble</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
+<p>Cycle du {{ upcoming.cycle_start|fr_date }} au {{ upcoming.cycle_end|fr_date }} · Provisions estimées</p>
+{% set personal=accounts_home.rows|selectattr('kind','equalto','Courant')|rejectattr('archived')|list %}
+{% set currencies=personal|map(attribute='currency')|unique|list %}
+{% for c in currencies %}
+{% set ns=namespace(available=0,count=0) %}
+{% for a in personal if a.currency==c %}{% set p=upcoming.treasury|selectattr('id','equalto',a.id)|first|default(none) %}{% if p %}{% set ns.available=ns.available+p.available %}{% set ns.count=ns.count+1 %}{% endif %}{% endfor %}
+<article class="account-card"><small>Disponible personnel jusqu'au prochain salaire</small><div class="account-balance">{{ cash(ns.available,c) if ns.count else 'Non calculé' }}</div><small>Après échéances et provisions · Comptes joints exclus{% if ns.count != personal|selectattr('currency','equalto',c)|list|length %} · Calcul partiel{% endif %}</small></article>
+{% endfor %}
+<div class="accounts-heading"><h2>Comptes personnels</h2><a href="?tab=courant">Gérer les comptes</a></div>
+<div class="account-grid">{% for a in personal %}
 {% set p=upcoming.treasury|selectattr('id','equalto',a.id)|first|default(none) %}
-<article class="account-card"><h3>{{ a.name }}</h3><small>{{ a.bank }} · référence {{ a.latest.valued|fr_date }}</small><small>Solde bancaire calculé</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div>
-{% if p %}<div class="overview-reserve-track" role="img" aria-label="Part du solde réservée"><i style="width:{{ [100,(p.reserved/a.balance*100)|float]|min if a.balance>0 else 100 if p.reserved>0 else 0 }}%"></i></div><dl class="cash-reserves"><div><dt>Frais fixes restants</dt><dd>{{ cash(p.fixed,a.currency) }}</dd></div><div><dt>Dépenses variables</dt><dd>{{ cash(p.variable,a.currency) }}</dd></div><div><dt>Épargne et plans</dt><dd>{{ cash(p.investments,a.currency) }}</dd></div><div><dt>Virements à effectuer</dt><dd>{{ cash(p.transfers,a.currency) }}</dd></div><div><dt>Total à réserver</dt><dd>{{ cash(p.reserved,a.currency) }}</dd></div></dl><div class="overview-available {{ 'is-negative' if p.available<0 else '' }}"><small>Disponible après provisions</small><strong>{{ cash(p.available,a.currency) }}</strong></div><small>Fin de cycle estimée : {{ cash(p.closing,a.currency) }}</small>{% if p.shortfall %}<small class="flow-out">Risque de découvert le {{ p.shortfall_date|fr_date }}</small>{% endif %}{% endif %}
-<a href="?tab=courant#account-{{ a.id }}">Voir le compte</a></article>{% else %}<p>Aucun compte courant renseigné.</p>{% endfor %}</div>
-<div class="accounts-heading"><h2>Épargne et investissements</h2><a href="?tab=investments">Investissements</a></div>
-<div class="account-grid">{% for g in savings_groups %}<article class="account-card"><h3>{{ g.book.name }}</h3><small>{{ g.book.kind }} · {{ 'Estimation' if g.estimated else 'Valorisation connue' }}</small><div class="account-balance">{{ g.value|eur }}</div><a href="?tab=dashboard&amp;book={{ g.book.id }}">Voir le portefeuille</a></article>{% endfor %}
-{% for a in accounts_home.rows if not a.archived and a.kind not in ('Courant','Joint','Dette','Crédit','Dette personnelle') %}<article class="account-card"><h3>{{ a.name }}</h3><small>{{ a.kind }} · {{ a.latest.valued|fr_date }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><a href="?tab=courant#account-{{ a.id }}">Voir le compte</a></article>{% endfor %}</div>
-{% for title,kinds in [('Crédits',('Crédit',)),('Dettes personnelles',('Dette personnelle','Dette'))] %}<h2>{{ title }}</h2><div class="account-grid">{% for a in accounts_home.rows if not a.archived and a.kind in kinds %}<article class="account-card"><h3>{{ a.name }}</h3><small>Capital restant dû · {{ a.latest.valued|fr_date }}</small><div class="account-balance flow-out">{{ cash(a.balance,a.currency) }}</div><a href="?tab=courant#account-{{ a.id }}">Voir le détail</a></article>{% else %}<p>Aucun élément renseigné.</p>{% endfor %}</div>{% endfor %}
+<article class="account-card"><h3>{{ a.name }}</h3><small>Solde bancaire : {{ cash(a.balance,a.currency) }}</small><div class="account-balance">{{ cash(p.available,a.currency) if p else 'Non calculé' }}</div><small>Disponible après provisions</small>{% if p and p.shortfall %}<small class="flow-out">Risque de découvert le {{ p.shortfall_date|fr_date }}</small>{% endif %}<small>Référence : {{ a.latest.valued|fr_date }}</small></article>
+{% else %}<p>Aucun compte personnel renseigné.</p>{% endfor %}</div>
+<div class="account-grid">
+{% for a in accounts_home.rows if not a.archived and a.kind=='Joint' %}<article class="account-card"><small>Compte joint · {{ a.name }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><small>Suivi séparément</small></article>{% endfor %}
+{% set savings=accounts_home.rows|rejectattr('archived')|rejectattr('kind','in',('Courant','Joint','Dette','Crédit','Dette personnelle'))|list %}
+{% for c in (['EUR']+savings|map(attribute='currency')|list)|unique %}
+{% set ns=namespace(total=0) %}{% for a in savings if a.currency==c %}{% set ns.total=ns.total+a.amount %}{% endfor %}{% if c=='EUR' %}{% for g in savings_groups %}{% set ns.total=ns.total+(g.value if g.value is not none else 0) %}{% endfor %}{% endif %}
+<article class="account-card"><small>Épargne et placements</small><div class="account-balance">{{ cash(ns.total,c) }}</div><small>Hors comptes courants · Valorisation indicative</small><a href="?tab=courant&amp;view=savings">Voir les placements</a></article>
+{% endfor %}</div>
 </section>
 <section><div class="accounts-heading"><h2>Prochaines échéances</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
 {% for r in upcoming.lines|sort(attribute='when') if r.enabled and r.remaining and r.kind not in ('Salaire','Contribution','Virement interne') %}{% if loop.index<=5 %}<div class="item-row"><span>{{ r.name }}<small>{{ r.when|fr_date }} · {{ r.bank }}{% if r.when<accounts_home.today %} · À vérifier{% endif %}</small></span><b>{{ cash(r.remaining,r.currency) }}</b></div>{% endif %}{% else %}<p>Aucune échéance restante.</p>{% endfor %}</section>
