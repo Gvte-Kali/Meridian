@@ -99,7 +99,7 @@ def view(db,owner,period):
     settings=schedule.cycle_settings(db,owner)
     start,end=schedule.cycle_bounds(period,settings)
     rows=[]
-    for r in db.execute("""SELECT x.*,a.name account_name,a.currency,a.archived account_archived,c.name category_name,
+    for r in db.execute("""SELECT x.*,a.name account_name,a.currency,a.archived account_archived,c.name category_name,c.archived category_archived,
         COALESCE(o.amount,v.amount) amount,COALESCE(o.reserve,v.reserve) reserve
         FROM expense_envelope x JOIN manual_account a ON a.id=x.account
         JOIN expense_category c ON c.id=x.category JOIN envelope_version v ON v.envelope=x.id
@@ -119,7 +119,21 @@ def view(db,owner,period):
             WHERE envelope=? AND booked>=? AND booked<? AND entry IS NULL AND (? IS NULL OR booked<=?)""",
             (r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
         confirmed=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense WHERE envelope=? AND booked>=? AND booked<? AND entry IS NOT NULL AND (? IS NULL OR booked<=?)""",(r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
+        bank_spent=spent+confirmed
         spent+=pending+confirmed
         amount=Decimal(r["amount"])
-        rows.append(dict(r,amount=amount,spent=spent,pending=pending,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
-    return dict(rows=rows,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(date.today(),settings))
+        rows.append(dict(r,amount=amount,spent=spent,pending=pending,bank_spent=bank_spent,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
+    totals={}
+    today=date.today()
+    days=max(0,(end-max(today,start)).days)
+    for r in rows:
+        t=totals.setdefault(r["currency"],dict(amount=Decimal(0),spent=Decimal(0),pending=Decimal(0),bank_spent=Decimal(0),remaining=Decimal(0),provision=Decimal(0),overspend=Decimal(0)))
+        for key in ("amount","spent","pending","bank_spent","remaining","provision"):
+            t[key]+=r[key]
+        t["overspend"]+=max(Decimal(0),-r["remaining"])
+        r["percent"]=int(r["spent"]*100/r["amount"]) if r["amount"] else (100 if r["spent"] else 0)
+        r["status"]="over" if r["remaining"]<0 else "full" if r["percent"]>=100 else "warning" if r["percent"]>=80 else "ok"
+        r["daily"]=max(Decimal(0),r["remaining"])/days if days else None
+    for t in totals.values():
+        t["daily"]=max(Decimal(0),t["remaining"])/days if days else None
+    return dict(rows=rows,totals=totals,days=days,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(today,settings))
