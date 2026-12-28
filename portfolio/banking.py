@@ -2,6 +2,7 @@
 
 import json
 import secrets
+from datetime import date
 from . import bank_csv
 
 
@@ -18,6 +19,7 @@ def migrate(db):
         uid TEXT NOT NULL, fingerprint TEXT NOT NULL, booked TEXT NOT NULL,
         amount TEXT NOT NULL, category TEXT NOT NULL DEFAULT 'À classer',
         UNIQUE(batch,uid))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS bank_balance_mark(batch INTEGER PRIMARY KEY REFERENCES bank_batch, mark INTEGER NOT NULL REFERENCES manual_mark)""")
     db.execute("CREATE INDEX IF NOT EXISTS bank_scope ON bank_batch(account,state)")
 
 
@@ -50,6 +52,10 @@ def handle(db, owner, actor, form, context):
             ).rowcount
         ):
             raise ValueError("Annulation non confirmée ou lot indisponible.")
+        mark = db.execute("SELECT mark FROM bank_balance_mark WHERE batch=?", (form["batch"],)).fetchone()
+        if mark:
+            db.execute("DELETE FROM bank_balance_mark WHERE batch=?", (form["batch"],))
+            db.execute("DELETE FROM manual_mark WHERE id=?", (mark[0],))
         return
     account = db.execute(
         """SELECT * FROM manual_account WHERE owner=? AND id=?
@@ -90,7 +96,11 @@ def handle(db, owner, actor, form, context):
             VALUES(?,?,?,'preview',?,?,?,?)""",
             (ident, actor, source, token, json.dumps(rows), added, len(rows) - added),
         )
+        last = max(r["booked"] for r in rows)
+        candidates = [r for r in rows if r["booked"] == last]
+        suggested = candidates[0]["statement_balance"] if len(candidates)==1 else ""
         context["bank_preview"] = dict(
+            balance_date=last, suggested_balance=suggested,
             account=account,
             source=source,
             token=token,
@@ -104,9 +114,21 @@ def handle(db, owner, actor, form, context):
         AND state='preview' AND created>datetime('now','-30 minutes')""",
         (form["review"], ident, actor),
     ).fetchone()
-    if not batch or not batch["added"]:
+    if not batch:
         raise ValueError("Aperçu expiré ou sans nouvelle opération.")
-    for row in json.loads(batch["payload"]):
+    rows = json.loads(batch["payload"])
+    balance = form.get("statement_balance","").strip()
+    if not batch["added"] and not balance:
+        raise ValueError("Aucune nouvelle opération ni solde renseigné.")
+    if balance:
+        valued = date.fromisoformat(form["balance_date"])
+        if valued.isoformat() < max(r["booked"] for r in rows) or valued > date.today():
+            raise ValueError("Date de solde antérieure au relevé ou future.")
+        amount = bank_csv.money(balance)
+        latest = db.execute("SELECT share,rate FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",(ident,)).fetchone()
+        mark = db.execute("INSERT INTO manual_mark(account,valued,balance,share,rate) VALUES(?,?,?,?,?)",(ident,valued.isoformat(),str(amount),latest["share"],latest["rate"])).lastrowid
+        db.execute("INSERT INTO bank_balance_mark VALUES(?,?)",(batch["id"],mark))
+    for row in rows:
         expected = row["fingerprint"] if row["known"] else None
         if existing.get(row["uid"]) != expected:
             raise ValueError("Registre modifié. Recommencez l’aperçu.")
