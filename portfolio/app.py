@@ -264,7 +264,7 @@ def write(db, session, form, owner, context):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,datetime.now(UTC))
 
-    if action in ("plan_new","plan_version","plan_pay","plan_unpay"):
+    if action in ("plan_new","plan_version","plan_pay","plan_unpay","plan_delete"):
         from . import schedule
         return schedule.handle(db,owner,form)
 
@@ -808,7 +808,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if context["tab"] == "courant":
                     context["bank_history"] = banking.history(db,owner)
                 else:
-                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"))
+                    context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"),request.query_params.get("classified")=="1")
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")
