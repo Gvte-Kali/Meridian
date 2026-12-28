@@ -71,6 +71,10 @@ app.add_middleware(
 failures = deque(maxlen=10)
 app.mount("/static", StaticFiles(directory=BASE / "static"))
 templates = Jinja2Templates(directory=BASE)
+from hashlib import sha256
+templates.env.globals["asset_version"] = sha256(
+    (BASE / "static/style.css").read_bytes() + (BASE / "static/app.js").read_bytes()
+).hexdigest()[:16]
 pages = {
     "patrimoine": "Mon patrimoine",
     "simulateur": "Simulateur",

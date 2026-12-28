@@ -14,3 +14,4 @@ M6 et M7 BLOCKED pour la validation des véritables formats. Aucun classeur comp
 M8 TESTED pour l’aperçu de la fixture native uniquement. Pas de changement de politique pour les opérations inconnues.
 
 M9–M13 — Parcours ASGI verify_wealth réussi. Journal et rapprochements dans Budget, vues mensuelle et réelle séparées. Positions avant instruments. Projection repliée, rappels personnalisables avec suggestions. Fréquences de charges non mensuelles et notifications téléphoniques non validées. Calculs existants conservés.
+M14–M15 — tests de syntaxe Bash, docker compose config et filtrage Tailscale JSON synthétique réussis. L’installateur indique architecture et accès. Les URL CSS et JS changent avec leur contenu. Aucun service worker dans portfolio/static. Installation réelle et résolution sur tailnet à vérifier.

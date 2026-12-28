@@ -153,6 +153,17 @@ case "$1" in
       exit 1
     fi
     port=${binding##*:}
+    [[ $port =~ ^[0-9]+$ ]] || exit 1
+    if json_status=$(sudo tailscale serve status --json 2>/dev/null); then
+      urls=$(printf '%s' "$json_status" | sudo docker compose -p meridian-lite exec -T app python -m portfolio.serve_url "$port")
+      if [[ -z $urls ]]; then
+        echo "Aucune destination locale Serve reconnue pour Meridian." >&2
+        exit 1
+      fi
+      section 'URL TAILSCALE SERVE'
+      printf '%s\n' "$urls"
+      exit 0
+    fi
     if ! serve_status=$(sudo tailscale serve status); then
       echo "Impossible de lire la configuration Tailscale Serve." >&2
       exit 1
@@ -161,7 +172,7 @@ case "$1" in
       /^https?:\/\// { url=$1 }
       /proxy / && url != "" {
         target=$NF
-        if (target ~ (":" port "(/|$)")) {
+        if (target ~ ("^http://(localhost|127[.]0[.]0[.]1):" port "/?$")) {
           path=""
           for(i=1;i<=NF;i++) if($i ~ /^\//) {path=$i;break}
           if(path=="/") path=""
@@ -170,7 +181,6 @@ case "$1" in
       }' | sort -u)
     if [[ -z $urls ]]; then
       echo "Aucune URL Tailscale Serve trouvée pour le port Meridian $port." >&2
-      printf '%s\n' "$serve_status" >&2
       exit 1
     fi
     section 'URL TAILSCALE SERVE'
