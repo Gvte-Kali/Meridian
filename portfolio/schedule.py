@@ -397,12 +397,17 @@ def treasury(db, owner, lines, start, end, today=None):
     today = today or date.today().isoformat()
     if not start <= today < end:
         return []
+    from . import envelopes
+    period=cycle_month(date.fromisoformat(today),cycle_settings(db,owner))
+    provisions={}
+    for e in envelopes.view(db,owner,period)["rows"]:
+        provisions[e["account"]]=provisions.get(e["account"],Decimal(0))+e["provision"]
     result = {}
     for a in overview(db,owner)["rows"]:
         if a["archived"] or a["kind"] in LIABILITIES:
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
-            balance=a["balance"],reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
+            balance=a["estimated_balance"],bank_balance=a["balance"],pending_expenses=a["pending_expenses"],envelope_provision=provisions.get(a["id"],Decimal(0)),reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
             fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
     for r in lines:
         if not r["enabled"] or not r["remaining"] or r["account"] not in result:
@@ -439,9 +444,9 @@ def treasury(db, owner, lines, start, end, today=None):
                         a["shortfall_date"]=stamp
             a["days"].append(dict(date=stamp,balance=balance))
             cursor+=timedelta(days=1)
-        a["reserved"]=a["fixed"]+a["variable"]+a["investments"]+a["transfers"]
+        a["reserved"]=a["fixed"]+a["variable"]+a["investments"]+a["transfers"]+a["envelope_provision"]
         a["available"]=a["balance"]-a["reserved"]
         a["reserve_shortfall"]=max(Decimal(0),-a["available"])
-        a["closing"]=balance
+        a["closing"]=balance-a["envelope_provision"]
         a["shortfall"]=max(Decimal(0),-a["minimum"])
     return list(result.values())
