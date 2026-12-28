@@ -264,7 +264,7 @@ def write(db, session, form, owner, context):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,datetime.now(UTC))
 
-    if action in ("plan_new","plan_version","plan_pay","plan_unpay","plan_delete"):
+    if action in ("plan_new","plan_version","plan_pay","plan_unpay","plan_delete","cycle_save"):
         from . import schedule
         return schedule.handle(db,owner,form)
 
@@ -801,7 +801,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 view = request.query_params.get("view")
                 context["budget_view"] = view if view in ("monthly", "journal") else "actual"
                 if view == "monthly":
-                    context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"])
+                    context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"],use_cycle=True)
             if page == "patrimoine" and (context["tab"] == "courant" or context.get("budget_view") == "journal"):
                 from . import accounts, banking, journal
                 context["manual"] = accounts.overview(db, owner)
