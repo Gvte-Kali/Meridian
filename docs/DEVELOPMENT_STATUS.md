@@ -1,4 +1,8 @@
 # État de la refonte
+## M10 — Prêt sous réserves pour recette isolée
+
+Branche fix/m10-financial-validation. Cycles, paiements, trésorerie, migrations et UI TESTED sur données synthétiques en AMD64. Validation humaine en attente. Aucun déploiement. [Rapport M10](M10_REPORT.md) · [Checklist](VALIDATION.md).
+
 
 ## Cycle UI/UX sur main
 

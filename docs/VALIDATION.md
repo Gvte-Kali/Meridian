@@ -28,3 +28,14 @@ Le script de test emploie la commande Docker de l’hôte et une base éphémèr
 En cas d’erreur de démarrage, contrôler l’espace disque, le port, les droits du volume pour UID 10001 et les journaux du projet de recette. Ne pas communiquer les fichiers SQLite, clés ou relevés.
 
 Exécuter également `python tests/verify_readers.py` dans le même environnement pour contrôler le cloisonnement des lecteurs et la révocation. Pour Docker avec le pilote vfs, prévoir plusieurs Gio libres avant de reconstruire. Contrôler avec `df -h .` et `docker system df`. Conserver les volumes de données et de sauvegarde.
+
+## Checklist M10 sur Raspberry Pi
+
+- [ ] Vérifier le système 64 bits, l’espace libre, Docker et Compose v2. Suivre la [recette isolée](MIGRATION.md) et vérifier le statut healthy.
+- [ ] Ouvrir un tunnel depuis le poste de test avec `ssh -N -L 8117:127.0.0.1:8117 utilisateur@adresse-du-pi` puis http://127.0.0.1:8117. Utiliser uniquement des exemples synthétiques.
+- [ ] Créer un compte joint et vérifier sa part. Tester un CSV, son réimport, sa référence de fin de journée et l’annulation du lot.
+- [ ] Configurer le salaire au 28 en fin de mois. Vérifier le cycle de janvier 2027, du 28/12/2026 au 27/01/2027.
+- [ ] Sur une enveloppe de 200 €, rapprocher 80, 35 et 42 €. Contrôler les 43 € restants puis le dépassement de 30 € après 73 € supplémentaires. Vérifier les rappels après redémarrage.
+- [ ] Vérifier les réserves, le premier découvert, les virements reçus puis associés et les soldes en devises séparées.
+- [ ] Vérifier les dialogues, la barre du bas, les thèmes et le lecteur limité sur téléphone.
+- [ ] Vérifier la restauration dans un projet vierge. Sur une installation de test disposant de Tailscale, contrôler meridian url sans modifier Serve. Tester la mise à jour de la CLI uniquement dans une installation système de test.
