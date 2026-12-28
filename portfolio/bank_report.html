@@ -3,17 +3,17 @@
 {% if bank_preview %}
 {% set p=bank_preview %}
 <small>{{ p.filename }}</small><h3>{{ p.source }} · {{ p.account.name }} · {{ p.account.currency }}</h3>
-<p>{{ p.rows[0].booked }} → {{ p.rows[-1].booked }} · {{ p.added }} à ajouter sur {{ p.rows|length }} · {{ p.rows|length - p.added }} doublon(s)</p>
+<p>{{ (p.rows[0].booked)|fr_date }} → {{ (p.rows[-1].booked)|fr_date }} · {{ p.added }} à ajouter sur {{ p.rows|length }} · {{ p.rows|length - p.added }} doublon(s)</p>
 {% if p.inferred %}<p role="alert">Identifiants manquants. Vérifiez les doublons estimés par date, montant, libellé et rang dans le fichier.</p>{% endif %}
 <div class="table-wrap"><table><thead><tr><th>Date</th><th>Montant</th><th>Traitement</th></tr></thead>
-<tbody>{% for r in p.rows %}<tr><td>{{ r.booked }}</td><td>{{ r.amount }}</td><td>{{ 'Déjà présente' if r.known else 'Ajouter' }}</td></tr>{% endfor %}</tbody></table></div>
+<tbody>{% for r in p.rows %}<tr><td>{{ (r.booked)|fr_date }}</td><td>{{ r.amount }}</td><td>{{ 'Déjà présente' if r.known else 'Ajouter' }}</td></tr>{% endfor %}</tbody></table></div>
 {% if p.added %}<form method="post">{{ scope('bank_confirm') }}
 <input type="hidden" name="account" value="{{ p.account.id }}">
 <input type="hidden" name="review" value="{{ p.token }}">
 <button>Confirmer {{ p.added }} opération(s)</button></form>{% endif %}
 {% endif %}
 {% if not importing %}<h2>Imports bancaires</h2>{% for b in bank_history %}
-<details><summary>{{ b.created }} UTC · {{ b.name }} · {{ b.source }} · {{ 'Annulé' if b.state=='void' else 'Importé' }}</summary>
+<details><summary>{{ (b.created)|fr_date }} UTC · {{ b.name }} · {{ b.source }} · {{ 'Annulé' if b.state=='void' else 'Importé' }}</summary>
 <p>{{ b.added }} ajoutées · {{ b.skipped }} ignorées</p>
 {% if b.state=='active' %}<form method="post">{{ scope('bank_void') }}
 <input type="hidden" name="batch" value="{{ b.id }}">
