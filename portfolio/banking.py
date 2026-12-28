@@ -131,7 +131,7 @@ def handle(db, owner, actor, form, context):
         raise ValueError("Aperçu expiré ou sans nouvelle opération.")
     rows = json.loads(batch["payload"])
     balance = form.get("statement_balance","").strip()
-    if not batch["added"] and not balance:
+    if not batch["added"] and not balance and not any(r.get("label") for r in rows):
         raise ValueError("Aucune nouvelle opération ni solde renseigné.")
     if balance:
         valued = date.fromisoformat(form["balance_date"])
@@ -145,7 +145,9 @@ def handle(db, owner, actor, form, context):
         expected = row["fingerprint"] if row["known"] else None
         if existing.get(row["uid"]) != expected:
             raise ValueError("Registre modifié. Recommencez l’aperçu.")
-        if not row["known"]:
+        if row["known"]:
+            db.execute("""UPDATE bank_entry SET label=? WHERE uid=? AND fingerprint=? AND label='' AND batch IN (SELECT id FROM bank_batch WHERE account=? AND state='active')""",(row.get("label",""),row["uid"],row["fingerprint"],ident))
+        else:
             db.execute(
                 """INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount,label)
                 VALUES(?,?,?,?,?,?)""",
