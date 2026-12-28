@@ -1,16 +1,14 @@
 {% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}">{% endmacro %}
 
-<section><h2>Journal bancaire</h2>
-<details><summary>Saisir une opération</summary>
+<section><div class="accounts-heading"><h2>Transactions</h2><button type="button" data-account-open="manual-entry">+ Ajouter</button></div><div class="tabs"><a href="?tab=budget&amp;view=journal" {% if not journal.classified %}aria-current="page"{% endif %}>À classer ({{ journal.pending }})</a><a href="?tab=budget&amp;view=journal&amp;classified=1" {% if journal.classified %}aria-current="page"{% endif %}>Classées</a></div><dialog class="account-dialog" id="manual-entry"><div class="accounts-heading"><h3>Saisir une opération</h3><button type="button" data-account-close>×</button></div>
 <form method="post">{{ scope('entry_manual') }}
 <label>Compte<select required name="account">
 {% for a in manual.rows if not a.archived and a.kind not in ('Dette','Crédit','Dette personnelle') %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
 </select></label>
 {{ field('Date','booked',manual.today,'date') }}{{ field('Montant signé','amount') }}
-<button>Ajouter au journal</button></form></details>
+<button>Ajouter au journal</button></form></dialog>
 <p>Rapprochements proposés entre comptes distincts, à trois jours près. Une confirmation remplace les catégories des deux lignes.</p>
-{% for e in journal.rows %}
-<details><summary>#{{ e.id }} · {{ (e.booked)|fr_date }} · {{ e.name }} · {{ e.amount }} {{ e.currency }} · {{ e.category }}{% if e.choices %} · Virement possible{% endif %}</summary>
+<div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Montant</th><th>Catégorie / action</th></tr></thead><tbody>{% for e in journal.rows %}<tr><td>{{ e.booked|fr_date }}</td><td>{{ e.name }}</td><td>{{ e.amount|eur if e.currency=="EUR" else e.amount ~ " " ~ e.currency }}</td><td>
 <form method="post">{{ scope('entry_unlink' if e.linked else 'entry_classify') }}
 <input type="hidden" name="entry" value="{{ e.id }}">
 <input type="hidden" name="previous" value="{{ e.category }}">
@@ -19,8 +17,8 @@
 <label>Catégorie<select name="category">{% for k in journal.categories %}<option {% if k==e.category %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
 {% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
 {% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ (c.booked)|fr_date }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
-</select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></details>
-{% else %}<p>Aucune opération sur cette page.</p>{% endfor %}
-{% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
-{% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
+</select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></td></tr>
+{% else %}<tr><td colspan="4">Aucune opération sur cette page.</td></tr>{% endfor %}</tbody></table></div>
+{% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
+{% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
 </section>
