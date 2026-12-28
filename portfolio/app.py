@@ -282,7 +282,7 @@ def write(db, session, form, owner, context):
         from . import banking
         return banking.handle(db,owner,actor["id"],form,context)
 
-    if action in ("account_mark", "account_archive"):
+    if action in ("account_mark", "account_archive", "account_tracking"):
         from . import accounts
         if form.get("scope_profile") != str(owner):
             raise ValueError("Profil modifié. Rechargez la page.")
@@ -959,6 +959,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 context.update(export_settings=exports.last(db,actor["id"],owner),
                                export_tabs=exports.TABS,actor_id=actor["id"])
             if page == "parametres":
+                context["tracking_accounts"] = accounts.overview(db,owner)["rows"]
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}
                 context["eod_hour"]=registry.setting(db,"eod_hour","07:00")
