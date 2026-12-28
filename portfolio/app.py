@@ -719,6 +719,9 @@ async def index(request: Request, page: str = "patrimoine"):
                "tab": request.query_params.get("tab", "dashboard" if page == "patrimoine" else "profiles" if page == "parametres" else "history"),
                "envelope": request.query_params.get("kind", "CTO"),
                "pick": request.query_params.get("pick", "")}
+    context["account_view"] = request.query_params.get("account_view", "current")
+    if context["account_view"] not in ("current", "savings", "debts"):
+        context["account_view"] = "current"
     context["simulation_mode"] = request.query_params.get("mode", "")
     context["selected_book"] = request.query_params.get("book", "")
     if page=="activite" and context["tab"]=="transactions" and request.method=="GET":
