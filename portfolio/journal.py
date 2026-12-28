@@ -29,8 +29,11 @@ QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.batch,a.id account,a.name,
  WHERE b.state='active' AND a.owner=?"""
 
 
-def entries(db, owner, clause="", params=()):
-    return db.execute(QUERY + clause, (owner, *params)).fetchall()
+TRACKING = " AND (a.tracking_start='' OR e.booked>=a.tracking_start)"
+
+
+def entries(db, owner, clause="", params=(), tracked=False):
+    return db.execute(QUERY + (TRACKING if tracked else "") + clause, (owner, *params)).fetchall()
 
 
 def manual(db, owner, actor, form):
@@ -70,6 +73,7 @@ def candidates(db, owner, row):
             row["booked"],
             row["booked"],
         ),
+        tracked=True,
     )
 
 
@@ -113,7 +117,7 @@ def handle(db, owner, actor, form):
 def page(db, owner, index, classified=False):
     index = int(index) if index.isascii() and index.isdigit() and len(index) <= 6 else 0
     rows = entries(
-        db, owner, " AND e.category " + ("!=" if classified else "=") + " ? ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", ("À classer", 25 * index,)
+        db, owner, " AND e.category " + ("!=" if classified else "=") + " ? ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", ("À classer", 25 * index,), tracked=True
     )
     items = []
     for r in rows[:25]:
@@ -121,4 +125,4 @@ def page(db, owner, index, classified=False):
         items.append(
             dict(r, linked=linked, choices=[] if linked else candidates(db, owner, r))
         )
-    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
+    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + TRACKING + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
