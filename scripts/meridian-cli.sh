@@ -45,16 +45,19 @@ actions() {
 }
 
 usage() {
-  printf '\n  %s◆ MERIDIAN%s — meridian <commande> [arguments]\n\n' "$cyan" "$reset"
+  printf '\n  %s◆ MERIDIAN%s — meridian <commande> [arguments]\n' "$cyan" "$reset"
+  printf '\n  %sSERVICE & DIAGNOSTIC%s\n' "$blue" "$reset"
   row 'start / stop' 'Démarrer / arrêter'
   row restart 'Redémarrer'
   row status 'État du conteneur'
   row 'logs [-f] [N]' 'Logs Uvicorn (100 lignes par défaut)'
+  printf '\n  %sACCÈS & UTILISATEURS%s\n' "$blue" "$reset"
   row 'url / code' 'URL Tailscale / code d’activation'
   row api-keys 'Clés API (confidentiel)'
   row accounts 'Comptes et patrimoines'
   row users 'Administrateurs'
   row 'user --help' 'Gestion des administrateurs'
+  printf '\n  %sMAINTENANCE & AIDE%s\n' "$blue" "$reset"
   row update 'Mettre à jour (sans sudo)'
   row uninstall 'Désinstaller'
   row '--version' 'Révision Git'
