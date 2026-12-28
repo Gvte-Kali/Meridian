@@ -1,7 +1,7 @@
 """Versioned monthly plans, matched only on explicit confirmation."""
 
 import calendar
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from . import journal, budget
 from .bank_csv import money
@@ -10,6 +10,8 @@ KINDS = ("Dépense", "Virement interne", "Épargne", "Salaire")
 
 
 def migrate(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS budget_cycle(
+        owner INTEGER PRIMARY KEY REFERENCES profile, mode TEXT NOT NULL, day INTEGER NOT NULL)""")
     db.execute(
         """CREATE TABLE IF NOT EXISTS recurring(
         id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile,
@@ -26,6 +28,25 @@ def migrate(db):
         item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
         entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry, PRIMARY KEY(item,period))"""
     )
+
+
+def shift_month(month, offset):
+    y,m = map(int,month.split("-"))
+    y,m = divmod(y*12+m-1+offset,12)
+    return f"{y:04d}-{m+1:02d}"
+
+
+def cycle_settings(db, owner):
+    row = db.execute("SELECT mode,day FROM budget_cycle WHERE owner=?", (owner,)).fetchone()
+    return dict(row) if row else dict(mode="civil",day=1)
+
+
+def cycle_bounds(month, settings):
+    mode,day = settings["mode"],settings["day"]
+    if mode=="civil":
+        return due(month,1),due(shift_month(month,1),1)
+    first = shift_month(month,-1) if mode=="end" else month
+    return due(first,day),due(shift_month(first,1),day)
 
 
 def due(month, day):
@@ -51,6 +72,13 @@ def handle(db, owner, form):
         raise ValueError("Profil modifié.")
     action = form["action"]
     month = budget.period(form["period"])
+    if action == "cycle_save":
+        mode = form.get("mode")
+        raw = form.get("cycle_day","")
+        if mode not in ("civil","start","middle","end") or not raw.isascii() or not raw.isdigit() or len(raw)>2 or not 1<=int(raw)<=31:
+            raise ValueError("Cycle de salaire invalide.")
+        db.execute("INSERT INTO budget_cycle VALUES(?,?,?) ON CONFLICT(owner) DO UPDATE SET mode=excluded.mode,day=excluded.day", (owner,mode,int(raw)))
+        return
     if action == "plan_new":
         try:
             start = date.fromisoformat(form["starts"])
@@ -180,10 +208,15 @@ def choices(db, owner, row, month):
     ]
 
 
-def calendar_view(db, owner, month):
+def calendar_view(db, owner, month, use_cycle=False):
     lines, totals = [], {}
-    for row in occurrences(db, owner, month):
-        when = due(month, row["due"]).isoformat()
+    settings = cycle_settings(db,owner) if use_cycle else dict(mode="civil",day=1)
+    start,end = cycle_bounds(month,settings)
+    periods = sorted({start.isoformat()[:7],(end-timedelta(days=1)).isoformat()[:7]})
+    for period,row in ((p,r) for p in periods for r in occurrences(db,owner,p)):
+        when = due(period,row["due"]).isoformat()
+        if not start.isoformat() <= when < end.isoformat():
+            continue
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             continue
         paid = row["entry"] is not None
@@ -191,8 +224,9 @@ def calendar_view(db, owner, month):
             dict(
                 row,
                 when=when,
+                period=period,
                 options=(
-                    choices(db, owner, row, month)
+                    choices(db, owner, row, period)
                     if row["enabled"] and not paid
                     else []
                 ),
@@ -244,6 +278,7 @@ def calendar_view(db, owner, month):
             f["net"] = f["income"] + f["incoming"] - f["outgoing"] - f["transfers"]
     return dict(
         lines=sorted(lines, key=lambda x: x["when"]),
+        cycle=settings, cycle_start=start.isoformat(), cycle_end=(end-timedelta(days=1)).isoformat(),
         totals=totals,
         kinds=KINDS,
         accounts=db.execute(
