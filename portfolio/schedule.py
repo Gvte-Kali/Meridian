@@ -236,6 +236,8 @@ def handle(db, owner, form):
             db.execute("DELETE FROM partial_payment WHERE item=? AND period=?", (item,month))
             return
         if action == "plan_pay":
+            if db.execute("SELECT 1 FROM declared_expense WHERE entry=?",(form["entry"],)).fetchone():
+                raise ValueError("Cette transaction confirme déjà une dépense déclarée.")
             if not row["enabled"] or not any(
                 str(e["id"]) == form["entry"] for e in choices(db, owner, row, month)
             ):
