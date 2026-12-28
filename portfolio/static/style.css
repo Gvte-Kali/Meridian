@@ -204,3 +204,30 @@ main.reader {padding-inline:clamp(14px,4vw,36px)}
 .net-total span {font-size:0.55em;letter-spacing:normal}
 .net-total span:first-child {display:block;font-size:1rem;margin-block:1rem .25rem}
 .hero article h3 {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+/* Navigation commune */
+.topbar .header-controls>.profile-picker {display:block}
+.topbar .profile-picker>summary {width:44px;padding:0;border-radius:50%;background:var(--ink);color:var(--panel)}
+.topbar .profile-picker>summary::after {content:none}
+.topbar .profile-popover {position:absolute;width:min(290px,calc(100vw - 32px));box-shadow:0 10px 32px #0002}
+.topbar .header-controls form {display:grid;gap:8px;margin-block:12px}
+.topbar .header-controls>a {min-height:44px;min-width:44px;display:inline-flex;align-items:center;justify-content:center;gap:4px}
+.upload {background:var(--accent);color:white;padding:8px 14px;border-radius:12px;font-weight:650}
+.topbar h1 {font-size:clamp(22px,3vw,30px);letter-spacing:-.04em;margin:0}
+.topbar {margin-bottom:20px}
+aside>nav {margin-top:24px;gap:4px}
+aside>nav a {font-size:15px;padding-inline:10px}
+aside>nav a[aria-current] {text-decoration:none}
+@media(min-width:801px){aside{overflow-y:auto}}
+@media(max-width:800px),(pointer:coarse) and (max-height:540px) and (max-width:1100px){
+  body.with-nav>aside {overflow:visible;padding:6px max(4px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left))}
+  .mobile-tools.dock {grid-template-columns:repeat(5,minmax(0,1fr));gap:1px}
+  .dock>a,.dock details>summary {flex-direction:column;background:transparent;color:#cbd5e1;border:0;gap:3px;font-size:clamp(11px,3vw,14px);padding:4px 0;font-weight:600;line-height:1.35;min-height:52px}
+  .dock>a[aria-current],.dock details:has([aria-current])>summary,.dock details[open]>summary {background:#283c5a;color:white;font-weight:750}
+  .dock details>summary span {line-height:18px}
+  .mobile-tools.dock summary::before {content:none}
+  .dock>details {position:static}
+  .topbar {gap:8px}
+  .topbar .header-controls {margin-left:auto;gap:5px}
+  .topbar .upload {font-size:14px;padding:8px 10px}
+}

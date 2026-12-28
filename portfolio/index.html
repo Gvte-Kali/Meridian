@@ -1,6 +1,6 @@
-<!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>{{ pages[page] }} · Meridian — Personal Wealth Intelligence</title><link rel="stylesheet" href="/static/style.css?v=wealth-2">
-<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=wealth-research-1"></script></head>
+<!doctype html><html lang="fr" class="{{ display.theme if display else '' }}" data-clock="{{ display.clock if display else 'paris' }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>{{ pages[page] }} · Meridian — Personal Wealth Intelligence</title><link rel="stylesheet" href="/static/style.css?v=simple-1">
+<link rel="icon" href="/static/icon.svg"><link rel="manifest" href="/static/manifest.webmanifest"><script defer src="/static/app.js?v=simple-1"></script></head>
 {% macro token(action='') %}<input type="hidden" name="csrf" value="{{ csrf }}">{% if action %}<input type="hidden" name="action" value="{{ action }}">{% endif %}{% endmacro %}
 {% macro field(label,key,value='',kind='text',required=true) %}<label>{{ label }}<input type="{{ kind }}" name="{{ key }}" value="{{ value }}" {% if required %}required{% endif %}></label>{% endmacro %}
 {% macro asset(code,name='',ticker='',logo='') %}<span class="asset">{% if logo %}<img src="{{ logo }}" alt="" width="32" height="32">{% else %}<span class="asset-icon" aria-hidden="true">{{ (ticker or name or code or '?')[:2]|upper }}</span>{% endif %}<span><b>{{ name or code or '—' }}</b><small>{{ ticker or 'Ticker non renseigné' }} · {{ code }}</small></span></span>{% endmacro %}
@@ -12,10 +12,7 @@
 {% macro identity(p) %}<input type="hidden" name="book" value="{{ p.book }}"><input type="hidden" name="isin" value="{{ p.isin }}">{% endmacro %}
 {% macro delta(x) %}{% if x is none %}—{% else %}<span class="{{ 'loss' if x<0 else 'profit' }}">{{ '+' if x>0 }}{{ x|eur }}</span>{% endif %}{% endmacro %}
 {% macro tx_table(items,meta,names) %}<section class="transaction-table" data-table><div class="bar"><input data-filter type="search" placeholder="Rechercher date, titre, montant…" aria-label="Rechercher les transactions"><select data-direction aria-label="Sens du mouvement"><option value="">Tous les mouvements</option><option value="in">Entrées d’argent</option><option value="out">Sorties d’argent</option></select><select data-kind aria-label="Filtrer le type"><option value="">Tous les types</option>{% for kind in items|map(attribute='1.type')|unique|sort %}<option value="{{ kind }}">{{ kind|transaction_label }}</option>{% endfor %}</select></div><div class="bar date-filters"><label>Date de début<input type="date" data-date-start></label><label>Date de fin<input type="date" data-date-end></label><button type="button" data-date-clear>Effacer les dates</button><small data-date-error role="status"></small></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Opération</th><th>Titre</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for book,e in items %}<tr data-row data-date="{{ e.date }}" data-kind="{{ e.type }}" data-direction="{{ 'out' if e.amount.startswith('-') else 'in' if e.amount != '0' else 'zero' }}"><td>{{ e.date }}</td><td>{{ names.get(book, 'CTO' if e.account_type=='DEFAULT' else e.account_type) }}</td><td title="{{ e.type }}">{{ e.type|transaction_label }}{% if benefits and benefits.get(e.transaction_id) %} · {{ benefits[e.transaction_id] }}{% endif %}{% if e.classification!='security' %}<small>{{ classes.get(e.classification,e.classification) }}</small>{% endif %}</td><td>{% if e.isin %}{{ asset(e.isin,meta.get(e.isin,{}).get('name'),meta.get(e.isin,{}).get('ticker'),meta.get(e.isin,{}).get('logo')) }}{% else %}—{% endif %}</td><td>{{ e.amount }} €</td><td>{{ e.fee or '—' }}</td></tr>{% endfor %}</tbody></table></div><div class="bar"><button type="button" data-prev>Précédent</button><small data-count></small><button type="button" data-next>Suivant</button></div></section>{% endmacro %}
-{% macro navigation() %}
-{% set current = ('investments' if selected_group and tab=='dashboard' else tab) if page=='patrimoine' else ('simulateur' if page=='revente' else page) %}
-<nav aria-label="Navigation principale">
-{% for key,title,url in [
+{% set sections = [
  ('dashboard','Vue d’ensemble','patrimoine'),
  ('courant','Comptes','patrimoine?tab=courant'),
  ('budget','Budget','patrimoine?tab=budget'),
@@ -25,17 +22,32 @@
  ('simulateur','Simulations','simulateur'),
  ('activite','Historique','activite'),
  ('parametres','Paramètres','parametres')] %}
-<a href="/{{ url }}" {% if key==current %}aria-current="page"{% endif %}>
-<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">{% if key=="dashboard" %}<path d="M3 10 12 3l9 7v11H3z M9 21v-8h6v8"/>{% elif key=="activite" %}<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>{% elif key=="parametres" %}<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="2" fill="currentColor"/><circle cx="16" cy="12" r="2" fill="currentColor"/><circle cx="10" cy="18" r="2" fill="currentColor"/>{% else %}<path d="M3 20h18M5 16l5-6 4 3 6-9"/>{% endif %}</svg>{{ title }}</a>{% endfor %}</nav>{% endmacro %}
+{% set current = ('investments' if selected_group and tab=='dashboard' else tab) if page=='patrimoine' else ('simulateur' if page=='revente' else page) %}
+{% set importing = page=='activite' and (tab=='import' or preview or bank_preview or import_issues) %}
+{% set glyphs = [
+'M3 10 12 3l9 7v11H3z M9 21v-8h6v8',
+'M2 5h20v14H2z M2 10h20 M6 15h4',
+'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8',
+'M3 19 10 12l4 3 7-10 M14 5h7v7',
+'M4 10h16v10H4z M2 6h20v4H2z M12 6v14 M9 6C1 0 12 0 12 6C12 0 23 0 15 6',
+'M4 20V9 M10 20V3 M16 20V12 M22 20V7',
+'M5 2h14v20H5z M8 7h8 M8 12h2m4 0h2M8 17h2m4 0h2',
+'M3 12a9 9 0 1 0 3-7L3 8 M3 3v5h5 M12 6v6l4 2',
+'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z'] %}
+{% macro links(start,end,short=false) %}
+{% for key,title,url in sections[start:end] %}
+<a href="/{{ url }}" {% if key==current and not importing %}aria-current="page"{% endif %}>
+<svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ glyphs[start+loop.index0] }}"/></svg>
+{{ ['Accueil','Comptes','Budget','Bourse'][loop.index0] if short else title }}</a>
+{% endfor %}
+{% endmacro %}
 <body{% if active %} class="with-nav"{% endif %}>
 {% if active %}
-<aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>{{ navigation() }}
-<div class="mobile-tools{{ ' left-handed' if display.get('left_handed', false) else '' }}">
-  <details class="mobile-actions"><summary>Actions</summary>
-    <nav aria-label="Actions rapides"><details class="profile-picker mobile-profile-picker"><summary>Profils</summary><div class="profile-popover"><small>Profil actif : {{ active.name }}</small><form method="post">{{ token('switch') }}<label>Choisir un profil<select name="profile" required>{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><button>Valider</button></form></div></details><a href="">↻ Recharger</a><form method="post">{{ token('theme_toggle') }}<button class="mobile-theme">{{ '☀ Thème clair' if display.theme=='dark' else '☾ Thème sombre' }}</button></form><form method="post">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></nav>
-  </details>
-  <details><summary>Menu</summary>{{ navigation() }}</details>
-</div></aside>
+<aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>
+<nav aria-label="Navigation principale">{{ links(0,9) }}</nav>
+<div class="mobile-tools dock">{{ links(0,4,true) }}
+<details><summary><span aria-hidden="true">•••</span>Plus</summary>
+<nav aria-label="Autres rubriques">{{ links(4,9) }}</nav></details></div></aside>
 {% endif %}
 <main class="{{ 'login' if not active }}">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -46,10 +58,13 @@
 {% if setup %}<small>3 à 40 caractères : lettres, chiffres, point, tiret ou underscore.</small>{% endif %}
 {{ field('Mot de passe · 12 caractères minimum','password','','password') }}<button>Continuer</button></form>
 {% else %}
-<header><h1>{{ pages[page] }}</h1><a class="app-refresh" href="">↻ Recharger</a><div class="header-controls"><a href="/patrimoine?tab=notifications" aria-label="Rappels de dépenses"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20h4"/></svg> {{ inbox.alerts|length }}</a><details class="profile-picker"><summary>Profils</summary><div class="profile-popover"><small>Profil actif : {{ active.name }}</small><form method="post">{{ token('switch') }}<label>Choisir un profil<select name="profile" required>{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><button>Valider</button></form></div></details><form method="post" class="header-theme">{{ token('theme_toggle') }}<button type="submit" class="theme-icon" aria-label="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}" title="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}">{% if display.theme=='dark' %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>{% else %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></svg>{% endif %}</button></form><form method="post" class="header-logout">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></div></header>
+<header class="topbar"><h1>{% if importing %}Importer{% elif current=='notifications' %}Rappels{% else %}{% for key,title,url in sections if key==current %}{{ title }}{% else %}{{ pages[page] }}{% endfor %}{% endif %}</h1>
+<div class="header-controls"><a class="upload" href="/activite?tab=import">Importer</a>
+<a href="/patrimoine?tab=notifications" aria-label="Rappels de dépenses"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20h4"/></svg> {{ inbox.alerts|length }}</a><details class="profile-picker"><summary aria-label="Menu du profil {{ active.name }}">{{ active.name[:1]|upper }}</summary><div class="profile-popover"><small>Profil actif : {{ active.name }}</small><form method="post">{{ token('switch') }}<label>Choisir un profil<select name="profile" required>{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><button>Valider</button></form><a href="/parametres?tab=profiles">Gérer mes profils</a><form method="post" class="header-theme">{{ token('theme_toggle') }}<button type="submit" class="theme-icon" aria-label="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}" title="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}">{% if display.theme=='dark' %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>{% else %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></svg>{% endif %}</button></form><form method="post" class="header-logout">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></div></details></div></header>
 {% if page=='patrimoine' %}
-<div class="tabs">{% for key,label in [('dashboard','Vue d’ensemble'),('courant','Compte courant'),('projection','Projection d’épargne')] %}<a href="?tab={{ key }}" {% if tab==key %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</div>
-{% if tab=='dashboard' %}<div class="tabs portfolio-tabs" aria-label="Portefeuilles"><a href="?tab=dashboard" {% if not selected_group %}aria-current="page"{% endif %}>Épargne</a>{% for g in savings_groups %}<a href="?tab=dashboard&amp;book={{ g.book.id }}" {% if selected_group and selected_group.book.id==g.book.id %}aria-current="page"{% endif %}>{% if g.book.kind in ('CTO','PEA') %}{{ g.book.name }}{% else %}{% set kind_label = 'Livret A' if g.book.kind=='LIVRET_A' else g.book.kind %}{{ kind_label }}{% if g.book.name|lower != kind_label|lower %} · {{ g.book.name }}{% endif %}{% endif %}</a>{% endfor %}</div>{% if not selected_group %}
+{% if tab=='dashboard' %}
+{% if selected_group %}<a href="?tab=investments">← Investissements</a>{% endif %}
+{% if not selected_group %}
 {% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
 {% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
 <a href="/patrimoine">Fermer le récapitulatif</a></section>
@@ -62,7 +77,7 @@ Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 <div class="grid">{% for g in savings_groups %}<article><a href="?tab=dashboard&amp;book={{ g.book.id }}">{{ g.book.name }}</a><h3>{{ g.value|eur }}</h3>{% if g.estimated %}<small>Estimation</small>{% endif %} · {{ g.summary.active }} détenue(s)</article>{% endfor %}</div>
 
 
-{% else %}{% set g=selected_group %}<section class="hero portfolio-overview"><small>{% if g.book.kind not in ('CTO','PEA') %}{{ g.book.kind }} · {% endif %}{{ g.book.name }}</small><h2>{{ g.value|eur }}</h2>{% if g.estimated %}<p>Valorisation estimée : certaines données reposent sur le PRU ou des flux confirmés.</p>{% endif %}{% if not g.cash %}<div class="grid portfolio-kpis"><article><small>Capital investi</small><h3>{{ g.summary.invested|eur }}</h3></article><article><small>Gain latent</small><h3>{{ delta(g.summary.gain) }}</h3></article><article><small>Résultat réalisé</small><h3>{{ delta(g.summary.realized) }}</h3></article><article><small>Frais cumulés</small><h3>{{ g.summary.fees|eur if g.summary.fees is not none else "—" }}</h3></article></div><p>Dividendes nets documentés {{ g.summary.dividends|eur }} · {{ g.summary.active }} position(s) détenue(s) · {{ g.summary.closed }} clôturée(s) · {{ g.summary.unknown }} à vérifier</p>{% else %}<p>Solde {{ 'renseigné manuellement' if g.balance else 'estimé à partir des transferts confirmés' if g.estimated else 'non renseigné' }}</p>{% endif %}{{ pie(g.summary.allocation,"Actif" if not g.cash else "Épargne") }}</section><div class="bar"><h3>Positions</h3><a href="/activite">Importer un CSV →</a></div>
+{% else %}{% set g=selected_group %}<section class="hero portfolio-overview"><small>{% if g.book.kind not in ('CTO','PEA') %}{{ g.book.kind }} · {% endif %}{{ g.book.name }}</small><h2>{{ g.value|eur }}</h2>{% if g.estimated %}<p>Valorisation estimée : certaines données reposent sur le PRU ou des flux confirmés.</p>{% endif %}{% if not g.cash %}<div class="grid portfolio-kpis"><article><small>Capital investi</small><h3>{{ g.summary.invested|eur }}</h3></article><article><small>Gain latent</small><h3>{{ delta(g.summary.gain) }}</h3></article><article><small>Résultat réalisé</small><h3>{{ delta(g.summary.realized) }}</h3></article><article><small>Frais cumulés</small><h3>{{ g.summary.fees|eur if g.summary.fees is not none else "—" }}</h3></article></div><p>Dividendes nets documentés {{ g.summary.dividends|eur }} · {{ g.summary.active }} position(s) détenue(s) · {{ g.summary.closed }} clôturée(s) · {{ g.summary.unknown }} à vérifier</p>{% else %}<p>Solde {{ 'renseigné manuellement' if g.balance else 'estimé à partir des transferts confirmés' if g.estimated else 'non renseigné' }}</p>{% endif %}{{ pie(g.summary.allocation,"Actif" if not g.cash else "Épargne") }}</section><div class="bar"><h3>Positions</h3></div>
 {% if selected_group and not selected_group.cash %}<details {% if not selected_group.rows %}open{% endif %}><summary>＋ Ajouter une position</summary>
 <form method="post">{{ token('holding') }}<input type="hidden" name="book" value="{{ selected_group.book.id }}">
 {{ field('Nom du titre','name') }}<label>ISIN<input name="isin" list="known-isins" required></label>
@@ -195,7 +210,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% if order.state=='préparé' %}<form method="post">{{ token('placed') }}<button name="id" value="{{ order.id }}">Marquer comme placé chez le courtier</button></form>{% endif %}
 {% if order.state!='annulé' %}<form method="post">{{ token('cancel') }}<button name="id" value="{{ order.id }}">Annuler le palier</button></form>{% endif %}</article>{% endfor %}
 {% elif page=='activite' %}
-<h2>Importer des opérations</h2><p>Ajoutez un relevé CSV au profil actif, puis vérifiez son aperçu avant validation.</p>
+{% if importing %}<p>Ajoutez un relevé CSV au profil actif, puis vérifiez son aperçu avant validation.</p>
 <section><h3>Trade Republic · CSV français en euros</h3>
 <form method="post" action="/activite" enctype="multipart/form-data">{{ token('preview') }}
 {{ field('Fichier CSV · 4 Mio maximum','file','','file') }}
@@ -209,6 +224,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% endif %}
 {% endfor %}
 <button>Importer et prévisualiser</button></form></section>
+{% endif %}
 {% include "import_report.html" %}
 <section class="import-history"><h2>Historique des importations</h2><p>Les opérations communes à plusieurs lots validés sont conservées tant qu’un autre lot les contient. Les positions manuelles restent intactes.</p>
 <div data-table class="import-register"><div class="bar"><input data-filter type="search" placeholder="Rechercher un import…" aria-label="Rechercher un import"><select data-kind aria-label="État"><option value="">Tous les états</option><option value="validé">Validé</option><option value="annulé">Annulé</option></select></div><div class="table-wrap"><table><thead><tr><th>Fichier / lot</th><th>Date d’import</th><th>Opérations</th><th>État</th><th>Action</th></tr></thead><tbody>{% for b in batches %}<tr data-row data-kind="{{ b.state }}"><td><b>{{ b.filename or ('Import #' ~ b.id) }}</b><small class="import-id">Lot #{{ b.id }}</small></td><td><time data-local-time datetime="{{ b.created }}">{{ b.created|paris_time }}</time></td><td>{{ b.count }} · <a href="/activite?report={{ b.id }}">Rapport</a></td><td><span class="badge">{{ '✓ Validé' if b.state=='validé' else '— Annulé' }}</span></td><td><details class="import-delete"><summary>Supprimer</summary><form method="post" action="/activite">{{ token('delete_import') }}<input type="hidden" name="id" value="{{ b.id }}">{{ field('Saisir SUPPRIMER','confirmation') }}<button class="danger">Confirmer</button></form></details></td></tr>{% else %}<tr><td colspan="5">Aucune importation enregistrée.</td></tr>{% endfor %}</tbody></table></div><div class="bar"><button type="button" data-prev>Précédent</button><small data-count aria-live="polite"></small><button type="button" data-next>Suivant</button></div></div>
