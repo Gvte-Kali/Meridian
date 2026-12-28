@@ -37,10 +37,11 @@
 {% for a in items %}
 <article class="account-card">
 <div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if kind else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div></div>
-<div class="account-balance">{{ amount(a.balance,a.currency) }}</div>{% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<small>Solde calculé · {{ a.movement_count }} opération(s) depuis la référence</small>{% endif %}
+<div class="quick-balance"><div class="account-balance">{{ amount(a.balance,a.currency) }}</div>{% if not a.archived %}<button type="button" class="account-secondary balance-pencil" data-account-open="balance-{{ a.id }}" aria-label="Modifier le solde de {{ a.name }}" title="Modifier le solde"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m16 3 5 5-13 13H3v-5zM13 6l5 5"/></svg></button>{% endif %}</div>{% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<small>Solde calculé · {{ a.movement_count }} opération(s) depuis la référence</small>{% endif %}
 <small>Référence au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
 <button type="button" class="account-secondary" data-account-open="account-{{ a.id }}">Voir le compte →</button>
 </article>
+{% if not a.archived %}<dialog class="account-dialog" id="balance-{{ a.id }}"><div class="accounts-heading"><h3>Modifier le solde · {{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div><form method="post">{{ token('account_mark') }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}">{% for key,value in [('name',a.name),('bank',a.bank),('note',a.note),('kind',a.kind),('share',a.latest.share),('rate',a.latest.rate or '')] %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}{{ field('Nouveau solde','balance',a.balance) }}{{ field('Date de référence','valued',manual.today,'date') }}<small>Solde confirmé en fin de journée, opérations de cette date incluses.</small><button>Enregistrer</button></form></dialog>{% endif %}
 <dialog class="account-dialog" id="account-{{ a.id }}">
 <div class="accounts-heading"><h3>{{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ a.bank }} · {{ a.kind }}</p><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
