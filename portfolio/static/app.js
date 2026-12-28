@@ -258,6 +258,13 @@ for (const form of document.querySelectorAll('.budget-month')) {
   const month = form.querySelector('[data-budget-month]');
   const year = form.querySelector('[data-budget-year]');
   if (!month || !year) continue;
+  const currentYear = new Date().getFullYear();
+  const selectedYear = Number(year.value) || currentYear;
+  const firstYear = Math.min(currentYear-100, selectedYear);
+  const lastYear = Math.max(currentYear+100, selectedYear);
+  year.replaceChildren();
+  for (let y=firstYear; y<=lastYear; y++) year.add(new Option(String(y),String(y).padStart(4,'0')));
+  year.value = String(selectedYear).padStart(4,'0');
   const update = () => { form.elements.namedItem('month').value = year.value + '-' + month.value; };
   form.addEventListener('submit', update);
   for (const select of [month, year]) select.addEventListener('change', () => { update(); form.requestSubmit(); });

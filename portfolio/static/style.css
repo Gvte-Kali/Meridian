@@ -319,3 +319,16 @@ section.overview-dashboard{width:100%;max-width:none;margin-inline:0;box-sizing:
 [data-duration]{min-width:0;margin:8px 0;padding:12px;border:1px solid var(--line);border-radius:12px;display:grid;gap:10px}
 [data-duration] output{display:block;color:var(--ink);font-weight:600}
 [data-duration] input[type=month]{width:100%;min-width:0}
+
+/* Desktop overview: compact, distinct semantic accents; labels remain explicit. */
+.overview-dashboard .overview-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.overview-dashboard .account-card{border-top-color:var(--overview-accent,#818cf8);background:linear-gradient(135deg,var(--overview-tint,rgba(129,140,248,.09)),transparent 75%),var(--panel)}
+.overview-dashboard .overview-cash{--overview-accent:#38bdf8;--overview-tint:rgba(56,189,248,.13)}
+.overview-dashboard .overview-personal{--overview-accent:#818cf8}
+.overview-dashboard .overview-joint{--overview-accent:#f0b44c;--overview-tint:rgba(240,180,76,.12)}
+.overview-dashboard .overview-savings{--overview-accent:#2dd4bf;--overview-tint:rgba(45,212,191,.12)}
+.overview-dashboard .overview-lower{display:grid;gap:16px;align-items:start}
+.overview-dashboard .overview-due{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
+.overview-dashboard .overview-due .accounts-heading{margin-top:0}
+.overview-dashboard .overview-assets{margin-bottom:0}
+@media(min-width:1050px){.overview-dashboard .overview-lower{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.overview-dashboard .account-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;margin-bottom:16px}.overview-dashboard .overview-assets{margin-bottom:0}.overview-dashboard .account-card{padding:14px}.overview-dashboard .accounts-heading{margin-top:14px}.overview-dashboard .overview-kpis .account-card{max-width:none}}

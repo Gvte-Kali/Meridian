@@ -1,26 +1,27 @@
 {% macro cash(v,c) %}{{ v|eur if c=='EUR' else v|plain_decimal ~ ' ' ~ c }}{% endmacro %}
 <section class="accounts-page overview-dashboard">
-<div class="accounts-heading"><h2>Vue d’ensemble</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
+<div class="accounts-heading"><h2>Situation financière</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
 <p>Cycle du {{ upcoming.cycle_start|fr_date }} au {{ upcoming.cycle_end|fr_date }} · Provisions estimées</p>
 {% set personal=accounts_home.rows|selectattr('kind','equalto','Courant')|rejectattr('archived')|list %}
 {% set currencies=personal|map(attribute='currency')|unique|list %}
+<div class="overview-kpis">
 {% for c in currencies %}
 {% set ns=namespace(available=0,count=0) %}
 {% for a in personal if a.currency==c %}{% set p=upcoming.treasury|selectattr('id','equalto',a.id)|first|default(none) %}{% if p %}{% set ns.available=ns.available+p.available %}{% set ns.count=ns.count+1 %}{% endif %}{% endfor %}
-<article class="account-card"><small>Disponible personnel jusqu'au prochain salaire</small><div class="account-balance">{{ cash(ns.available,c) if ns.count else 'Non calculé' }}</div><small>Après échéances et provisions · Comptes joints exclus{% if ns.count != personal|selectattr('currency','equalto',c)|list|length %} · Calcul partiel{% endif %}</small></article>
+<article class="account-card overview-cash"><small>Disponible personnel jusqu'au prochain salaire</small><div class="account-balance">{{ cash(ns.available,c) if ns.count else 'Non calculé' }}</div><small>Après échéances et provisions · Comptes joints exclus{% if ns.count != personal|selectattr('currency','equalto',c)|list|length %} · Calcul partiel{% endif %}</small></article>
 {% endfor %}
+</div>
 <div class="accounts-heading"><h2>Comptes personnels</h2><a href="?tab=courant">Gérer les comptes</a></div>
 <div class="account-grid">{% for a in personal %}
 {% set p=upcoming.treasury|selectattr('id','equalto',a.id)|first|default(none) %}
-<article class="account-card"><h3>{{ a.name }}</h3><small>Solde bancaire : {{ cash(a.balance,a.currency) }}</small><div class="account-balance">{{ cash(p.available,a.currency) if p else 'Non calculé' }}</div><small>Disponible après provisions</small>{% if p and p.shortfall %}<small class="flow-out">Risque de découvert le {{ p.shortfall_date|fr_date }}</small>{% endif %}<small>Référence : {{ a.latest.valued|fr_date }}</small></article>
+<article class="account-card overview-personal"><h3>{{ a.name }}</h3><small>Solde bancaire : {{ cash(a.balance,a.currency) }}</small><div class="account-balance">{{ cash(p.available,a.currency) if p else 'Non calculé' }}</div><small>Disponible après provisions</small>{% if p %}<div class="overview-reserve-track" role="img" aria-label="Part du solde à réserver"><i style="width:{{ [100,[0,(p.reserved/p.balance*100)|float]|max]|min if p.balance>0 else 100 if p.reserved>0 else 0 }}%"></i></div><small>À réserver : {{ cash(p.reserved,a.currency) }}</small>{% endif %}{% if p and p.shortfall %}<small class="flow-out">Risque de découvert le {{ p.shortfall_date|fr_date }}</small>{% endif %}<small>Référence : {{ a.latest.valued|fr_date }}</small></article>
 {% else %}<p>Aucun compte personnel renseigné.</p>{% endfor %}</div>
-<div class="account-grid">
-{% for a in accounts_home.rows if not a.archived and a.kind=='Joint' %}<article class="account-card"><small>Compte joint · {{ a.name }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><small>Suivi séparément</small></article>{% endfor %}
+<div class="overview-lower"><div class="account-grid overview-assets">
+{% for a in accounts_home.rows if not a.archived and a.kind=='Joint' %}<article class="account-card overview-joint"><small>Compte joint · {{ a.name }}</small><div class="account-balance">{{ cash(a.balance,a.currency) }}</div><small>Suivi séparément</small></article>{% endfor %}
 {% set savings=accounts_home.rows|rejectattr('archived')|rejectattr('kind','in',('Courant','Joint','Dette','Crédit','Dette personnelle'))|list %}
 {% for c in (['EUR']+savings|map(attribute='currency')|list)|unique %}
 {% set ns=namespace(total=0) %}{% for a in savings if a.currency==c %}{% set ns.total=ns.total+a.amount %}{% endfor %}{% if c=='EUR' %}{% for g in savings_groups %}{% set ns.total=ns.total+(g.value if g.value is not none else 0) %}{% endfor %}{% endif %}
-<article class="account-card"><small>Épargne et placements</small><div class="account-balance">{{ cash(ns.total,c) }}</div><small>Hors comptes courants · Valorisation indicative</small><a href="?tab=courant&amp;view=savings">Voir les placements</a></article>
+<article class="account-card overview-savings"><small>Épargne et placements</small><div class="account-balance">{{ cash(ns.total,c) }}</div><small>Hors comptes courants · Valorisation indicative</small><a href="?tab=courant&amp;view=savings">Voir les placements</a></article>
 {% endfor %}</div>
-</section>
-<section><div class="accounts-heading"><h2>Prochaines échéances</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
-{% for r in upcoming.lines|sort(attribute='when') if r.enabled and r.remaining and r.kind not in ('Salaire','Contribution','Virement interne') %}{% if loop.index<=5 %}<div class="item-row"><span>{{ r.name }}<small>{{ r.when|fr_date }} · {{ r.bank }}{% if r.when<accounts_home.today %} · À vérifier{% endif %}</small></span><b>{{ cash(r.remaining,r.currency) }}</b></div>{% endif %}{% else %}<p>Aucune échéance restante.</p>{% endfor %}</section>
+<div class="overview-due"><div class="accounts-heading"><h2>Prochaines échéances</h2><a href="?tab=budget&amp;view=monthly">Voir le budget</a></div>
+{% for r in upcoming.lines|sort(attribute='when') if r.enabled and r.remaining and r.kind not in ('Salaire','Contribution','Virement interne') %}{% if loop.index<=5 %}<div class="item-row"><span>{{ r.name }}<small>{{ r.when|fr_date }} · {{ r.bank }}{% if r.when<accounts_home.today %} · À vérifier{% endif %}</small></span><b>{{ cash(r.remaining,r.currency) }}</b></div>{% endif %}{% else %}<p>Aucune échéance restante.</p>{% endfor %}</div></div></section>
