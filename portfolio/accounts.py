@@ -68,17 +68,34 @@ def save(db, owner, form):
                (ident,valued.isoformat(),str(balance),str(share),rate))
 
 
+def current_balance(db, owner, account, latest, kind, today=None):
+    """Full account balance, before applying personal ownership share."""
+    today = today or date.today().isoformat()
+    movements = Decimal(0)
+    count = 0
+    if kind not in LIABILITIES:
+        for entry in db.execute("""SELECT e.amount FROM bank_entry e
+            JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account
+            WHERE a.owner=? AND a.id=? AND b.state='active'
+            AND e.booked>? AND e.booked<=?""",
+            (owner,account,latest["valued"],today)):
+            movements += Decimal(entry["amount"])
+            count += 1
+    return Decimal(latest["balance"])+movements, movements, count
+
+
 def overview(db, owner):
     accounts, totals = [], {}
     for row in db.execute("SELECT * FROM manual_account WHERE owner=? ORDER BY archived,name",(owner,)):
         history = db.execute("SELECT * FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC",
                              (row["id"],)).fetchall()
         latest = history[0]
-        amount = (Decimal(latest["balance"])*Decimal(latest["share"])/100).quantize(
+        balance, movements, count = current_balance(db, owner, row["id"], latest, row["kind"])
+        amount = (balance*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)
         if row["kind"] in LIABILITIES:
             amount = -amount
-        accounts.append(dict(row, history=history, latest=latest, amount=amount))
+        accounts.append(dict(row, history=history, latest=latest, amount=amount, balance=balance, movements=movements, movement_count=count))
         if not row["archived"]:
             group = totals.setdefault(row["currency"], dict(gross=Decimal(0), debt=Decimal(0), net=Decimal(0)))
             group["gross"] += max(0,amount)
