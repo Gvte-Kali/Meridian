@@ -55,3 +55,5 @@ M23 TESTED — 103 tests, syntaxe JavaScript et contrôle ASGI de la demande san
 M24 TESTED — 104 tests et rendu ASGI de scénarios négatif, nul et positif. Simulateur public inchangé.
 
 M25 TESTED — 104 tests en conteneur et contrôles archive et Sheets hors réseau. Test ASGI supplémentaire avec httpx temporaire.
+
+M26 IN_PROGRESS — 104 tests, ASGI et archives avec contrôles 0600, CSRF, XSS, Host, 413 et session anonyme. Administrateurs partagés et audit des dépendances restent ouverts.

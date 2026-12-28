@@ -109,7 +109,7 @@ templates.env.filters["transaction_label"] = transaction_label
 async def protect(request, call_next):
     if request.method == "POST":
         size = request.headers.get("content-length", "")
-        if not size.isdigit() or int(size) > 4 * 1024**2:
+        if not size.isascii() or not size.isdigit() or len(size)>10 or int(size) > 4 * 1024**2:
             return Response(status_code=413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"

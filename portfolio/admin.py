@@ -71,6 +71,13 @@ def before_migration(version):
 
 def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if DB.is_symlink():
+        raise RuntimeError("Lien symbolique interdit pour la base.")
+    if DB.exists():
+        if os.name == "posix":
+            DB.chmod(0o600)
+    else:
+        DB.touch(mode=0o600,exist_ok=True)
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         version = db.execute("PRAGMA user_version").fetchone()[0]
@@ -185,11 +192,13 @@ def archive(mode):
             with closing(connect()) as db, closing(sqlite3.connect(tmp)) as copy:
                 db.backup(copy)
             blob = Path(folder) / "encrypted"
+            blob.touch(mode=0o600)
             blob.write_bytes(
                 header + cipher.encrypt(header[20:], tmp.read_bytes(), header)
             )
             blob.replace(path)
         else:
+            tmp.touch(mode=0o600)
             tmp.write_bytes(cipher.decrypt(header[20:], data[32:], header))
             with closing(sqlite3.connect(tmp)) as db, db:
                 if db.execute("PRAGMA integrity_check").fetchone()[

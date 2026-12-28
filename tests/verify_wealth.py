@@ -302,6 +302,15 @@ def snapshot():
         }
 
 
+if os.name == "posix":
+    assert admin.DB.stat().st_mode & 0o777 == 0o600
+assert c.post(url, content=b"x" * (4 * 1024 * 1024 + 1)).status_code == 413
+assert c.get(url, headers={"host": "untrusted.invalid"}).status_code == 400
+assert "frame-ancestors" in c.get(url).headers["content-security-policy"]
+assert c.get(url).headers["cache-control"] == "no-store"
+assert (
+    "Se déconnecter" not in TestClient(app, base_url="http://localhost").get(url).text
+)
 before = snapshot()
 assert all(before.values())
 with patch("getpass.getpass", return_value=secrets.token_urlsafe(24)):
@@ -310,6 +319,9 @@ with patch("getpass.getpass", return_value=secrets.token_urlsafe(24)):
     admin.archive("restore")
     admin.initialize()
 assert before == snapshot()
+if os.name == "posix":
+    assert admin.DB.stat().st_mode & 0o777 == 0o600
+    assert (admin.ROOT / "transfer.bin").stat().st_mode & 0o777 == 0o600
 print("Encrypted round trip OK")
 c.close()
 sandbox.cleanup()

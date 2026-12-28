@@ -35,3 +35,4 @@ M24 TESTED — 104 tests et rendu ASGI de scénarios négatif, nul et positif. S
 
 M25 — Construire avec le projet meridian-review puis exécuter tests/run_review.sh. Le montage direct des tests a initialement échoué sur un CSV synthétique local en 0600. Extraction temporaire dans un conteneur sans réseau, sans changement des droits des fichiers d’origine. 59 + 45 tests et contrôles verify_archive et verify_sheets réussis. Parcours HTTP complémentaire avec PYTHONPATH=. python3 tests/verify_wealth.py et httpx de test (0.29.0 ici). Ces contrôles ne contactent ni Google ni un courtier.
 M25 TESTED — 104 tests en conteneur et contrôles archive et Sheets hors réseau. Test ASGI supplémentaire avec httpx temporaire.
+M26 IN_PROGRESS — 104 tests, ASGI et archives avec contrôles 0600, CSRF, XSS, Host, 413 et session anonyme. Administrateurs partagés et audit des dépendances restent ouverts.
