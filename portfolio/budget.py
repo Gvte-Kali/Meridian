@@ -75,7 +75,7 @@ def summary(db, owner, month, currency, settings=None):
         )
     }
     spent = dict.fromkeys(SPENDING, Decimal(0))
-    revenue = refunds = Decimal(0)
+    revenue = refunds = contributions = Decimal(0)
     missing = transfers = excluded = 0
     for row in rows:
         kind, amount = row["category"], Decimal(row["amount"])
@@ -83,6 +83,8 @@ def summary(db, owner, month, currency, settings=None):
             transfers += 1
         elif kind in SPENDING and amount < 0:
             spent[kind] -= amount
+        elif kind == "Contribution" and amount > 0:
+            contributions += amount
         elif kind in INCOME and amount > 0:
             revenue += amount
         elif kind == "Remboursement" and amount > 0:
@@ -92,7 +94,7 @@ def summary(db, owner, month, currency, settings=None):
         else:
             missing += 1
     expenses = sum(spent.values()) - refunds
-    capacity = revenue - expenses
+    capacity = revenue + contributions - expenses
     rate = (
         (capacity * 100 / revenue).quantize(Decimal(".01"), rounding=ROUND_HALF_UP)
         if revenue
@@ -112,6 +114,7 @@ def summary(db, owner, month, currency, settings=None):
         start=start.isoformat(), end=date.fromordinal(end.toordinal()-1).isoformat(),
         lines=lines,
         revenue=revenue,
+        contributions=contributions,
         refunds=refunds,
         expenses=expenses,
         capacity=capacity,
