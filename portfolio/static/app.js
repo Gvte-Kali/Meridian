@@ -214,8 +214,8 @@ function openLinkedAccount() {
   if (!/^#(account-\d+|new-account)$/.test(location.hash)) return;
   const account = document.getElementById(location.hash.slice(1));
   if (account) {
-    account.open = true;
-    account.scrollIntoView();
+    if (account instanceof HTMLDialogElement) { if (!account.open) account.showModal(); }
+    else { account.open = true; account.scrollIntoView(); }
   }
 }
 addEventListener('hashchange', openLinkedAccount);
@@ -242,4 +242,14 @@ if (upload) {
   }
   input.addEventListener('change', showDestination);
   showDestination();
+}
+
+for (const button of document.querySelectorAll('[data-account-open]')) {
+  button.addEventListener('click', () => {
+    const dialog = document.getElementById(button.dataset.accountOpen);
+    if (dialog instanceof HTMLDialogElement && !dialog.open) dialog.showModal();
+  });
+}
+for (const button of document.querySelectorAll('[data-account-close]')) {
+  button.addEventListener('click', () => button.closest('dialog')?.close());
 }
