@@ -1,0 +1,74 @@
+"""Cycle-based expense envelopes; no artificial dated payments."""
+from datetime import date
+from decimal import Decimal
+from . import schedule, budget
+from .bank_csv import money
+
+def migrate(db):
+    db.execute("""CREATE TABLE IF NOT EXISTS expense_envelope(
+        id INTEGER PRIMARY KEY, owner INTEGER NOT NULL REFERENCES profile(id),
+        account INTEGER NOT NULL REFERENCES manual_account(id),
+        category INTEGER NOT NULL REFERENCES expense_category(id),
+        starts TEXT NOT NULL, ends TEXT, UNIQUE(owner,account,category))""")
+    for table in ("envelope_version","envelope_override"):
+        db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
+            envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
+            period TEXT NOT NULL, amount TEXT NOT NULL, reserve INTEGER NOT NULL,
+            PRIMARY KEY(envelope,period))""")
+
+def handle(db,owner,form):
+    if str(owner)!=form.get("scope_profile"):
+        raise ValueError("Profil modifié.")
+    settings=schedule.cycle_settings(db,owner)
+    current=schedule.cycle_month(date.today(),settings)
+    period=budget.period(form["period"])
+    if period<current:
+        raise ValueError("Les cycles passés sont conservés.")
+    amount=money(form["amount"])
+    if amount<0:
+        raise ValueError("Budget positif ou nul attendu.")
+    reserve=int(form.get("reserve")=="yes")
+    if form["action"]=="envelope_new":
+        account,category=form["account"],form["category"]
+        if not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint')",(account,owner)).fetchone():
+            raise ValueError("Compte indisponible.")
+        if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND owner=? AND archived=0",(category,owner)).fetchone():
+            raise ValueError("Catégorie indisponible.")
+        starts=date.fromisoformat(form["starts"])
+        ends=date.fromisoformat(form["ends"]) if form.get("ends") else None
+        if schedule.cycle_month(starts,settings)<current or (ends and ends<starts):
+            raise ValueError("Dates invalides.")
+        if db.execute("SELECT 1 FROM expense_envelope WHERE owner=? AND account=? AND category=?",(owner,account,category)).fetchone():
+            raise ValueError("Une enveloppe existe déjà pour ce compte et cette catégorie.")
+        ident=db.execute("INSERT INTO expense_envelope(owner,account,category,starts,ends) VALUES(?,?,?,?,?)",(owner,account,category,starts.isoformat(),ends.isoformat() if ends else None)).lastrowid
+        period=schedule.cycle_month(starts,settings)
+        table="envelope_version"
+    else:
+        ident=form["envelope"]
+        if not db.execute("SELECT 1 FROM expense_envelope WHERE id=? AND owner=?",(ident,owner)).fetchone():
+            raise ValueError("Enveloppe indisponible.")
+        table="envelope_override" if form.get("edit_scope")=="once" else "envelope_version"
+    db.execute(f"INSERT INTO {table} VALUES(?,?,?,?) ON CONFLICT(envelope,period) DO UPDATE SET amount=excluded.amount,reserve=excluded.reserve",(ident,period,str(amount),reserve))
+
+def view(db,owner,period):
+    settings=schedule.cycle_settings(db,owner)
+    start,end=schedule.cycle_bounds(period,settings)
+    rows=[]
+    for r in db.execute("""SELECT x.*,a.name account_name,a.currency,a.archived account_archived,c.name category_name,
+        COALESCE(o.amount,v.amount) amount,COALESCE(o.reserve,v.reserve) reserve
+        FROM expense_envelope x JOIN manual_account a ON a.id=x.account
+        JOIN expense_category c ON c.id=x.category JOIN envelope_version v ON v.envelope=x.id
+        LEFT JOIN envelope_override o ON o.envelope=x.id AND o.period=?
+        WHERE x.owner=? AND v.period=(SELECT max(period) FROM envelope_version WHERE envelope=x.id AND period<=?)
+        AND x.starts<? AND (x.ends IS NULL OR x.ends>=?) ORDER BY a.name,c.name""",(period,owner,period,end.isoformat(),start.isoformat())):
+        lo=max(start.isoformat(),r["starts"])
+        amounts=db.execute("""SELECT e.amount FROM bank_entry e JOIN bank_batch b ON b.id=e.batch
+            JOIN manual_account a ON a.id=b.account WHERE a.owner=? AND a.id=? AND b.state='active'
+            AND e.expense_category=? AND e.booked>=? AND e.booked<? AND (a.tracking_start='' OR e.booked>=a.tracking_start)
+            AND (? IS NULL OR e.booked<=?) AND e.category IN ('Dépense fixe','Dépense variable','Prélèvement','Frais')
+            AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id)
+            AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)""",(owner,r["account"],r["category"],lo,end.isoformat(),r["ends"],r["ends"]))
+        spent=sum((-Decimal(a[0]) for a in amounts if Decimal(a[0])<0),Decimal(0))
+        amount=Decimal(r["amount"])
+        rows.append(dict(r,amount=amount,spent=spent,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
+    return dict(rows=rows,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(date.today(),settings))
