@@ -56,11 +56,14 @@ def handle(db,owner,form):
 
 def declarations(db,owner,period):
     start,end=schedule.cycle_bounds(period,schedule.cycle_settings(db,owner))
-    return db.execute("""SELECT d.*,c.name category_name,c.archived category_archived,a.name account_name,a.currency
+    from . import expense_matching
+    rows=db.execute("""SELECT d.*,c.name category_name,c.archived category_archived,a.name account_name,a.currency
         FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
         JOIN expense_category c ON c.id=x.category JOIN manual_account a ON a.id=x.account
         WHERE x.owner=? AND d.booked>=? AND d.booked<? ORDER BY d.booked DESC,d.id DESC""",
         (owner,start.isoformat(),end.isoformat())).fetchall()
+    pending={d["id"]:d for d in expense_matching.pending(db,owner)}
+    return [dict(r,choices=expense_matching.candidates(db,owner,pending[r["id"]]) if r["id"] in pending else []) for r in rows]
 
 def declare(db,owner,form):
     if str(owner)!=form.get("scope_profile"):
@@ -108,13 +111,15 @@ def view(db,owner,period):
             JOIN manual_account a ON a.id=b.account WHERE a.owner=? AND a.id=? AND b.state='active'
             AND e.expense_category=? AND e.booked>=? AND e.booked<? AND (a.tracking_start='' OR e.booked>=a.tracking_start)
             AND (? IS NULL OR e.booked<=?) AND e.category IN ('Dépense fixe','Dépense variable','Prélèvement','Frais')
+            AND NOT EXISTS(SELECT 1 FROM declared_expense WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)""",(owner,r["account"],r["category"],lo,end.isoformat(),r["ends"],r["ends"]))
         spent=sum((-Decimal(a[0]) for a in amounts if Decimal(a[0])<0),Decimal(0))
         pending=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense
             WHERE envelope=? AND booked>=? AND booked<? AND entry IS NULL AND (? IS NULL OR booked<=?)""",
             (r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
-        spent+=pending
+        confirmed=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense WHERE envelope=? AND booked>=? AND booked<? AND entry IS NOT NULL AND (? IS NULL OR booked<=?)""",(r["id"],lo,end.isoformat(),r["ends"],r["ends"]))),Decimal(0))
+        spent+=pending+confirmed
         amount=Decimal(r["amount"])
         rows.append(dict(r,amount=amount,spent=spent,pending=pending,remaining=amount-spent,provision=max(Decimal(0),amount-spent) if r["reserve"] and not r["account_archived"] else Decimal(0)))
     return dict(rows=rows,period=period,start=start.isoformat(),end=end.isoformat(),current=schedule.cycle_month(date.today(),settings))
