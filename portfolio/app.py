@@ -829,6 +829,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     from . import envelopes, accounts, journal
                     period = request.query_params.get("month") or schedule.cycle_month(datetime.now(UTC).date(),schedule.cycle_settings(db,owner))
                     context["envelopes"] = envelopes.view(db,owner,budget.period(period))
+                    context["expense_comparison"] = envelopes.comparison(db,owner,budget.period(period))
                     context["declared_expenses"] = envelopes.declarations(db,owner,budget.period(period))
                     context["manual"] = accounts.overview(db,owner)
                     context["expense_categories"] = journal.expense_categories(db,owner)
