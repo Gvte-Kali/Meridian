@@ -253,3 +253,13 @@ for (const button of document.querySelectorAll('[data-account-open]')) {
 for (const button of document.querySelectorAll('[data-account-close]')) {
   button.addEventListener('click', () => button.closest('dialog')?.close());
 }
+
+for (const form of document.querySelectorAll('.budget-month')) {
+  const month = form.querySelector('[data-budget-month]');
+  const year = form.querySelector('[data-budget-year]');
+  if (!month || !year) continue;
+  const update = () => { form.elements.namedItem('month').value = year.value + '-' + month.value; };
+  form.addEventListener('submit', update);
+  for (const select of [month, year]) select.addEventListener('change', () => { update(); form.requestSubmit(); });
+  form.querySelector('[data-budget-submit]').hidden = true;
+}
