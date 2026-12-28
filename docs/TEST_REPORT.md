@@ -5,3 +5,4 @@ M0 — Linux AMD64, dépendances installées dans un dossier temporaire. Sur la 
 Après correction du repli sur le type de portefeuille sans nom et de l’expression de licence CC BY-SA, les deux découvertes passent (59 et 20 tests). Aucun test initial modifié.
 
 M1 — Docker Linux x86_64, démarrage du projet meridian-review, health HTTP 200, UID 10001, écriture possible dans /data et /backups, commande accounts réussie. Le proxy Cloud nécessite le certificat CA local transmis à BuildKit par secret proxy_ca. ARM64, UmbrelOS, NAS et Docker Desktop à tester.
+M2 — 59 + 21 tests réussis, dont échec simulé de copie, reprise v1, second démarrage et intégrité des clés étrangères.

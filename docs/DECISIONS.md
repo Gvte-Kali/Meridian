@@ -3,3 +3,4 @@
 M0 — conserver FastAPI, Jinja2, SQLite, les scripts opérateur, les commandes utilisateurs et le simulateur statique. Le dépôt distant a évolué depuis la première version Lite. La branche de refonte part de la dernière révision distante. Les données existantes restent sous le modèle partagé entre administrateurs jusqu’à définition explicite des droits.
 
 M1 — une surcharge Compose isole les volumes de recette, y compris les sauvegardes. Elle limite les journaux et donne 30 secondes au processus pour quitter. Aucun socket Docker dans le service.
+M2 — verrou immédiat et copie SQLite par une seconde connexion avant migration pour préserver le journal WAL.

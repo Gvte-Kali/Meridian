@@ -57,11 +57,31 @@ def account_name(value):
     return value.lower()
 
 
+def before_migration(version):
+    """Caller holds a reserved write lock. SQLite backup includes committed WAL data."""
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        snapshot = Path(folder) / "snapshot"
+        snapshot.touch(mode=0o600)
+        with closing(connect()) as source, closing(sqlite3.connect(snapshot)) as target:
+            source.backup(target)
+            if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RuntimeError("Copie avant migration invalide")
+        snapshot.replace(ROOT / f"before-v{version}-{secrets.token_hex(8)}.sqlite")
+
+
 def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     with closing(connect()) as db, db:
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            db.executescript("BEGIN IMMEDIATE;" + SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1, 2, 3):
+            raise RuntimeError("Schéma SQLite incompatible")
+        if version in (1, 2):
+            before_migration(3)
+        if version == 0:
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    db.execute(statement)
             for key in ("setup", "signing"):
                 db.execute(
                     "INSERT INTO config VALUES (?,?)", (key, secrets.token_urlsafe(32))
@@ -70,7 +90,7 @@ def initialize():
             db.execute("""CREATE TABLE movement(id INTEGER PRIMARY KEY, holding INTEGER REFERENCES holding,
                        side TEXT, units TEXT, amount TEXT, fees TEXT, realized TEXT, dividend TEXT, created TEXT)""")
             db.execute("PRAGMA user_version=2")
-        if db.execute("PRAGMA user_version").fetchone()[0] != 2:
+        if db.execute("PRAGMA user_version").fetchone()[0] not in (2,3):
             raise RuntimeError("Schéma SQLite incompatible")
         if "filename" not in {r["name"] for r in db.execute("PRAGMA table_info(batch)")}:
             db.execute("ALTER TABLE batch ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
@@ -104,6 +124,7 @@ def initialize():
         persistence.migrate(db)
         from . import imports
         imports.migrate(db)
+        db.execute("PRAGMA user_version=3")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
@@ -150,6 +171,7 @@ def archive(mode):
                 ] != "ok" or db.execute("PRAGMA user_version").fetchone()[0] not in (
                     1,
                     2,
+                    3,
                 ):
                     sys.exit("Base incompatible")
                 db.execute(
