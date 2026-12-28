@@ -62,10 +62,10 @@
 {% include "quick_expense.html" %}
 {% if page=='patrimoine' %}
 {% if tab=='dashboard' %}
-{% if selected_group %}<a href="?tab=investments">← Investissements</a>{% endif %}
+{% if selected_group %}<a href="?tab=courant&amp;view=savings">← Épargne</a>{% endif %}
 {% if not selected_group %}
-<nav class="tabs" aria-label="Vue d’ensemble"><a href="?tab=dashboard" {% if request.query_params.get("view")!="placements" %}aria-current="page"{% endif %}>Synthèse</a><a href="?tab=dashboard&amp;view=placements" {% if request.query_params.get("view")=="placements" %}aria-current="page"{% endif %}>Détail des placements</a></nav>
-{% if request.query_params.get("view")!="placements" %}{% if wealth %}{% include "wealth.html" %}{% endif %}{% include "overview.html" %}{% else %}<section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
+
+{% if request.query_params.get("view")!="placements" %}{% include "overview.html" %}{% else %}<section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
 Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if rows and total is none %}<p>Valorisation incomplète. Vérifiez les cours et l’historique.</p>{% endif %}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
@@ -133,13 +133,13 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 <a href="/parametres?tab=registry">Gérer les instruments →</a></section>
 {% elif tab=='courant' %}
 {% include "accounts.html" %}
-<a class="item-row" href="?tab=budget&amp;view=journal">Journal bancaire et virements →</a>
+{% if request.query_params.get('view','current')=='current' %}<a class="item-row" href="?tab=budget&amp;view=journal">Journal bancaire et virements →</a>
 <details><summary>Relevés importés</summary>{% include "bank_report.html" %}</details>
 <details><summary>Transactions et compte courant</summary>
 <p>Historique des opérations importées, y compris les flux d’espèces, achats et ventes PEA/CTO. Ce registre ne constitue pas un solde bancaire certifié.</p>
 {{ tx_table(entries, metadata, book_names) }}
 <h3>Opérations manuelles</h3><section data-table><div class="bar"><input data-filter type="search" aria-label="Rechercher une opération manuelle"><select data-kind aria-label="Type"><option value="">Tous les types</option>{% for kind in movements|map(attribute='side')|unique|sort %}<option>{{ kind }}</option>{% endfor %}</select></div><div class="bar date-filters"><label>Date de début<input type="date" data-date-start></label><label>Date de fin<input type="date" data-date-end></label><button type="button" data-date-clear>Effacer les dates</button><small data-date-error role="status"></small></div><div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Titre</th><th>Type</th><th>Quantité</th><th>Montant</th><th>Frais</th></tr></thead><tbody>{% for m in movements %}<tr data-row data-date="{{ m.created[:10] }}" data-kind="{{ m.side }}"><td>{{ (m.created)|fr_date }}</td><td>{{ book_names[m.book] }}</td><td>{{ metadata.get(m.isin,{}).get('name',m.isin) }}</td><td>{{ m.side }}</td><td>{{ m.units }}</td><td>{{ m.amount }} €</td><td>{{ m.fees }} €</td></tr>{% endfor %}</tbody></table></div><div class="bar"><button type="button" data-prev>Précédent</button><small data-count></small><button type="button" data-next>Suivant</button></div></section>
-</details>
+</details>{% endif %}
 {% elif tab=='projection' %}
 <div class="tabs" aria-label="Simulations"><a href="/simulateur">Simulation libre</a><a href="/patrimoine?tab=projection" aria-current="page">Projection patrimoniale et anciens plans</a></div><p>Pour les nouvelles échéances de versement, utilisez <a href="/patrimoine?tab=budget&amp;view=monthly">Budget prévisionnel</a>. Les anciens plans restent accessibles ici.</p>
 {% include 'goals.html' %}
