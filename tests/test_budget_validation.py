@@ -96,3 +96,54 @@ class BudgetValidation(unittest.TestCase):
         print("Journal 10k, deep page + search, seconds",round(time.perf_counter()-start,3))
         self.assertEqual(journal.page(self.db,2,"0")["total"],0)
         self.assertEqual(journal.page(self.db,1,"0",filters=dict(state="declared"))["total"],1)
+
+    def test_favorite_and_archive(self):
+        accounts.save(self.db,1,dict(action="account_payment_default",account="1"))
+        self.assertEqual(accounts.payment_default(self.db,1)[0],1)
+        self.assertIsNone(accounts.payment_default(self.db,2))
+        with self.assertRaises(ValueError):
+            accounts.save(self.db,2,dict(action="account_archive",account="1"))
+        accounts.save(self.db,1,dict(action="account_archive",account="1"))
+        self.assertIsNone(accounts.payment_default(self.db,1))
+        with self.assertRaises(ValueError):
+            self.expense()
+
+    def test_archive_rule_and_recover_missing_label(self):
+        merchant_rules.remember(self.db,1,"Marché test",1)
+        journal.category_handle(self.db,1,dict(self.form,action="expense_category_toggle",category_id="1"))
+        self.upload()
+        self.assertIsNone(journal.entries(self.db,1)[0]["expense_category"])
+        self.db.execute("UPDATE bank_entry SET label=''")
+        self.upload()
+        row,=journal.entries(self.db,1)
+        self.assertEqual(row["label"],"Marché test")
+        self.assertEqual(row["category"],"À classer")
+
+    def test_ambiguous_matches(self):
+        self.expense()
+        self.expense()
+        self.upload()
+        self.assertEqual(journal.page(self.db,1,"0")["total"],3)
+        self.assertEqual(journal.page(self.db,1,"0",filters=dict(source="declared"))["total"],2)
+
+    def test_manual_confirmation_and_salary(self):
+        self.plan(kind="Salaire",amount="1980",due="1",starts="2024-01-01")
+        self.plan("plan_confirm",item="3",period="2024-02")
+        self.assertFalse(journal.entries(self.db,1))
+        from unittest.mock import patch
+        class December(date):
+            @classmethod
+            def today(cls):
+                return cls(2026,12,28)
+        with patch.object(schedule,"date",December):
+            self.plan("plan_version",item="3",period="2027-03",amount="2100",due="1")
+        for period,amount in [("2027-02","1980"),("2027-03","2100")]:
+            line=next(x for x in schedule.calendar_view(self.db,1,period)["lines"] if x["id"]==3)
+            self.assertEqual(line["amount"],amount)
+        self.assertTrue(schedule.calendar_view(self.db,1,"2024-02")["lines"][0]["confirmed"])
+
+    def test_cycle_transition(self):
+        settings=dict(mode="end",day=28,versions=[dict(mode="end",day=25,period="2027-03")])
+        self.assertEqual(schedule.cycle_bounds("2027-02",settings),(date(2027,1,28),date(2027,2,25)))
+        self.assertEqual(schedule.cycle_month(date(2027,2,25),settings),"2027-03")
+        self.assertEqual(schedule.cycle_month(date(2027,2,24),settings),"2027-02")
