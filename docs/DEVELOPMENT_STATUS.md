@@ -11,7 +11,7 @@
 | NOT_STARTED | Recette humaine finale et mise en production |
 | VALIDATED | Aucun module déclaré validé par l’utilisateur |
 
-Tous les accès de connexion historiques sont administrateurs. Les profils séparent les données financières logiquement. Les préférences, autorisations de synchronisation et rappels sont individuels. Ne pas utiliser cette version pour isoler des personnes qui ne doivent pas accéder aux mêmes patrimoines. Les adaptateurs bancaires et les calculs doivent être confrontés à des relevés autorisés avant toute bascule.
+Tous les accès de connexion historiques sont administrateurs. Les profils séparent les données financières logiquement. Les préférences, autorisations de synchronisation et rappels sont individuels. Pour un partage limité, créer un lecteur lié à un profil. Les administrateurs restent de confiance et partagent tous les patrimoines. Les adaptateurs bancaires et les calculs doivent être confrontés à des relevés autorisés avant toute bascule.
 
 Priorité de reprise — compléter les limites des modules en cours, notamment la séparation des accès, les historiques de portefeuille et les titres non EUR. Ne pas demander de recette intermédiaire. Voir [preuves](TEST_REPORT.md) et [protocole](VALIDATION.md).
 
@@ -82,3 +82,5 @@ M28 TESTED — 104 tests et microtest XIRR sur AMD64. Charge en conditions réel
 M26 IN_PROGRESS — audit pip-audit des 20 paquets Python sans avis connu après correction. Politique de partage des administrateurs inchangée.
 
 M29 IMPLEMENTED — liens relatifs vérifiés dans 10 documents. Simulateur public inchangé. Pas de publication ni de validation humaine.
+
+M26 TESTED — 105 tests, isolation lecteur ASGI, patrimoine ASGI, transfert chiffré et Sheets simulé. Les administrateurs historiques gardent accès à tous les profils.

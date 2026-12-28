@@ -23,6 +23,8 @@ def migrate(db):
         salt TEXT NOT NULL, password TEXT NOT NULL,
         enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0,1)),
         revision TEXT NOT NULL, created TEXT NOT NULL)""")
+    if "access_profile" not in {r[1] for r in db.execute("PRAGMA table_info(login_user)")}:
+        db.execute("ALTER TABLE login_user ADD COLUMN access_profile INTEGER REFERENCES profile(id)")
     legacy = dict(db.execute("SELECT key,value FROM config WHERE key IN ('username','salt','password')"))
     if "password" in legacy:
         if db.execute("SELECT 1 FROM login_user LIMIT 1").fetchone():
@@ -34,14 +36,18 @@ def migrate(db):
 
 
 def list_users(db):
-    return db.execute("SELECT id,username,enabled,created FROM login_user ORDER BY username").fetchall()
+    return db.execute("SELECT id,username,enabled,created,access_profile FROM login_user ORDER BY username").fetchall()
 
 
-def create(db, username, password):
+def create(db, username, password, *, access_profile=None):
+    if access_profile is not None and not db.execute(
+        "SELECT id FROM profile WHERE id=? AND archived=0", (access_profile,)
+    ).fetchone():
+        raise ValueError("Profil de lecture indisponible.")
     username = account_name(username)
     salt, hashed = password_fields(password)
-    return db.execute("INSERT INTO login_user(username,salt,password,revision,created) VALUES (?,?,?,?,?)",
-                      (username,salt,hashed,secrets.token_urlsafe(32),datetime.now(UTC).isoformat())).lastrowid
+    return db.execute("INSERT INTO login_user(username,salt,password,revision,created,access_profile) VALUES (?,?,?,?,?,?)",
+                      (username,salt,hashed,secrets.token_urlsafe(32),datetime.now(UTC).isoformat(),access_profile)).lastrowid
 
 
 def verify(db, username, password):
@@ -72,8 +78,8 @@ def change(db, operation, username, value=""):
     row = db.execute("SELECT * FROM login_user WHERE username=?", (account_name(username),)).fetchone()
     if not row:
         raise ValueError("Utilisateur inconnu.")
-    if operation in ("disable","delete") and row["enabled"]:
-        if db.execute("SELECT count(*) FROM login_user WHERE enabled=1").fetchone()[0] <= 1:
+    if operation in ("disable","delete") and row["enabled"] and row["access_profile"] is None:
+        if db.execute("SELECT count(*) FROM login_user WHERE enabled=1 AND access_profile IS NULL").fetchone()[0] <= 1:
             raise ValueError("Impossible de désactiver ou supprimer le dernier administrateur actif.")
     revision = secrets.token_urlsafe(32)
     if operation == "passwd":
@@ -112,7 +118,7 @@ def main():
         if args.operation == "list":
             with closing(connect()) as db:
                 for row in list_users(db):
-                    print(row["username"], "— administrateur", "actif" if row["enabled"] else "désactivé")
+                    print(row["username"], "— administrateur" if row["access_profile"] is None else f"— lecture profil {row['access_profile']}", "actif" if row["enabled"] else "désactivé")
             return
         value = getattr(args, "new_username", "")
         if args.operation in ("add","passwd"):

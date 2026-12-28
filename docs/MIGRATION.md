@@ -29,3 +29,7 @@ Les ajouts M4 à M24 restent dans la version SQLite 3. Sur cette branche, une ba
 Après migration, vérifier le profil actif, les valorisations et la séparation entre comptes complémentaires et anciens portefeuilles. Dans Sources de données, les recherches OpenFIGI et la conservation des séries demandent un accord explicite. Contrôler les planifications Sheets et les autorisations avant de les reprendre.
 
 Les archives locales de migration restent sensibles et ne remplacent pas une sauvegarde chiffrée hors machine. Le fichier transfer.bin est remplacé par la sauvegarde suivante. Copier chaque version à conserver dans un emplacement distinct avant de relancer la commande.
+
+## Schéma v4 — lecture limitée à un profil
+
+Cette version remplace le mécanisme de repérage v3 décrit plus haut. Une base v1, v2 ou v3 est sauvegardée dans /data/before-v4-*.sqlite avant modification. La colonne nullable login_user.access_profile conserve les comptes existants comme administrateurs. Les nouveaux lecteurs ne peuvent voir que le profil lié. Les anciens programmes ne comprennent pas ce rôle. Ne jamais abaisser user_version. Pour revenir à l’ancienne version, utiliser exclusivement une sauvegarde créée avant le passage en v4, sur un volume séparé.

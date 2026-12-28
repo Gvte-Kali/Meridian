@@ -125,7 +125,8 @@ def logo(request: Request, code: str):
     if not valid_isin(code):
         raise HTTPException(404)
     with closing(connect()) as db:
-        if not users.current(db, request.session):
+        viewer = users.current(db, request.session)
+        if not viewer or viewer["access_profile"] is not None:
             raise HTTPException(404)
         row = db.execute("SELECT image,media FROM instrument_logo WHERE isin=?", (code,)).fetchone()
         if not row:
@@ -155,8 +156,12 @@ def authenticate(db, session, form):
     row = users.verify(db, username, password)
     if not row:
         raise ValueError("Connexion refusée.")
+    if row["access_profile"] is not None and not db.execute(
+        "SELECT 1 FROM profile WHERE id=? AND archived=0", (row["access_profile"],)
+    ).fetchone():
+        raise ValueError("Connexion refusée.")
     failures.clear()
-    preferred = persistence.get(db, row["id"], "profile", 1)
+    preferred = row["access_profile"] or persistence.get(db, row["id"], "profile", 1)
     if not db.execute("SELECT 1 FROM profile WHERE id=? AND archived=0", (preferred,)).fetchone():
         preferred = 1
     if persistence.get(db, row["id"], "display") is None:
@@ -191,6 +196,10 @@ def write(db, session, form, owner, context):
     actor = users.current(db, session)
     if not actor:
         raise HTTPException(403)
+
+    if actor["access_profile"] is not None:
+        if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
+            raise HTTPException(403)
 
     if action=="rebalance":
         from . import allocation
@@ -365,11 +374,14 @@ def write(db, session, form, owner, context):
         else:
             operation, target = form.get("operation", ""), form.get("target", "")
             value = form.get("new_username", "") if operation == "rename" else form.get("new_password", "")
-            if operation in ("add", "passwd") and value != form.get("confirm_password", ""):
+            if operation in ("add", "reader", "passwd") and value != form.get("confirm_password", ""):
                 raise ValueError("Les mots de passe diffèrent.")
             if operation == "delete" and form.get("confirmation") != "SUPPRIMER":
                 raise ValueError("Saisissez SUPPRIMER pour confirmer.")
-        users.change(db, operation, target, value)
+        if operation=="reader":
+            users.create(db,target,value,access_profile=form["reader_profile"])
+        else:
+            users.change(db, operation, target, value)
         if not users.current(db, session):
             session.clear()
     elif action=="sheets_stop":
@@ -438,6 +450,9 @@ def write(db, session, form, owner, context):
         db.execute("UPDATE profile SET name=? WHERE id=?", (name, owner))
     elif action == "archive":
         db.execute("UPDATE profile SET archived=1 WHERE id=? AND id<>1", (owner,))
+        if owner != 1:
+            db.execute("UPDATE login_user SET revision=? WHERE access_profile=?",
+                       (secrets.token_urlsafe(32),owner))
         session["profile"] = 1
     elif action == "restore":
         db.execute("UPDATE profile SET archived=0 WHERE id=?", (int(form["profile"]),))
@@ -695,6 +710,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 if not any(
                     k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview","rebalance")
                 ):
+                    if action=="login" and users.current(db,session)["access_profile"] is not None:
+                        return RedirectResponse("/patrimoine",303)
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
                 context["error"] = "Données invalides ou doublon."
@@ -702,6 +719,17 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["error"] = str(exc)
         context["csrf"] = session.setdefault("csrf", secrets.token_urlsafe())
         actor = users.current(db, session)
+        if actor and actor["access_profile"] is not None:
+            # Never render an administrator template or fall back to another profile.
+            if page != "patrimoine" or actor["access_profile"] != owner:
+                raise HTTPException(403)
+            from .reader import summary
+            data = summary(db,owner)
+            if data is None:
+                session.clear()
+                return RedirectResponse("/",303)
+            return templates.TemplateResponse(request,"reader.html",dict(
+                data,csrf=context["csrf"],display=persistence.get(db,actor["id"],"display",{})))
         if not actor:
             context["setup"] = bool(
                 db.execute("SELECT 1 FROM config WHERE key='setup'").fetchone()

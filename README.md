@@ -34,3 +34,7 @@ Dans **Comptes**, vérifier le profil actif puis ouvrir **Ajouter un compte ou u
 - [Recette et état des validations](docs/VALIDATION.md)
 
 Pour une vérification automatisée sans réseau après construction, lancer `tests/run_review.sh`. Aucune commande ne demande l’installation de Python sur l’hôte pour utiliser Meridian.
+
+## Partager une synthèse en lecture seule
+
+Dans **Paramètres → Utilisateurs**, choisir **Créer un accès en lecture seule** et sélectionner le profil. Le lecteur voit les totaux, la capacité d’épargne et les positions de ce seul profil. Il ne voit ni les libellés bancaires ni les autres patrimoines et ne peut pas modifier les opérations. Désactiver le compte pour révoquer son accès. Les anciens comptes restent administrateurs de toute l’installation.

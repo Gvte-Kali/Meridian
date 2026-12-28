@@ -172,7 +172,7 @@ def scheduled(uid, owner, key):
             not settings.get("scheduled")
             or not db.execute(
                 """SELECT 1 FROM login_user,profile
-            WHERE login_user.id=? AND enabled=1 AND profile.id=? AND archived=0""",
+            WHERE login_user.id=? AND enabled=1 AND access_profile IS NULL AND profile.id=? AND archived=0""",
                 (uid, owner),
             ).fetchone()
         ):

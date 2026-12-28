@@ -81,12 +81,10 @@ def initialize():
     with closing(connect()) as db, db:
         db.execute("BEGIN IMMEDIATE")
         version = db.execute("PRAGMA user_version").fetchone()[0]
-        if version not in (0, 1, 2, 3):
+        if version not in (0, 1, 2, 3, 4):
             raise RuntimeError("Schéma SQLite incompatible")
-        if version in (1, 2):
-            before_migration(3)
-        elif version == 3 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='market_bar'").fetchone():
-            before_migration(3)
+        if version in (1, 2, 3):
+            before_migration(4)
         if version == 0:
             for statement in SCHEMA.split(";"):
                 if statement.strip():
@@ -99,7 +97,7 @@ def initialize():
             db.execute("""CREATE TABLE movement(id INTEGER PRIMARY KEY, holding INTEGER REFERENCES holding,
                        side TEXT, units TEXT, amount TEXT, fees TEXT, realized TEXT, dividend TEXT, created TEXT)""")
             db.execute("PRAGMA user_version=2")
-        if db.execute("PRAGMA user_version").fetchone()[0] not in (2,3):
+        if db.execute("PRAGMA user_version").fetchone()[0] not in (2,3,4):
             raise RuntimeError("Schéma SQLite incompatible")
         if "filename" not in {r["name"] for r in db.execute("PRAGMA table_info(batch)")}:
             db.execute("ALTER TABLE batch ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
@@ -157,7 +155,7 @@ def initialize():
         allocation.migrate(db)
         from . import market
         market.migrate(db)
-        db.execute("PRAGMA user_version=3")
+        db.execute("PRAGMA user_version=4")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
@@ -207,6 +205,7 @@ def archive(mode):
                     1,
                     2,
                     3,
+                    4,
                 ):
                     sys.exit("Base incompatible")
                 db.execute(
@@ -230,7 +229,7 @@ if __name__ == "__main__":
         with closing(connect()) as db:
             from .users import list_users
             for row in list_users(db):
-                print("Administrateur : " + row["username"] + (" (actif)" if row["enabled"] else " (désactivé)"))
+                print(("Administrateur : " if row["access_profile"] is None else f"Lecture profil {row['access_profile']} : ") + row["username"] + (" (actif)" if row["enabled"] else " (désactivé)"))
             print("Profils patrimoniaux (distincts des comptes de connexion) :")
             for profile in db.execute("SELECT id,name,archived FROM profile ORDER BY id"):
                 print(f"  {profile['id']} — {profile['name']!r}" + (" (archivé)" if profile["archived"] else ""))
