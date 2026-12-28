@@ -32,6 +32,15 @@ def migrate(db):
         item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
         entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry, PRIMARY KEY(item,period))"""
     )
+    db.execute("""CREATE TABLE IF NOT EXISTS partial_payment(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry)""")
+
+
+def payments(db, item, period):
+    return db.execute("""SELECT e.id,e.booked,e.amount FROM bank_entry e
+        JOIN bank_batch b ON b.id=e.batch WHERE b.state='active' AND e.id IN
+        (SELECT entry FROM paid WHERE item=? AND period=? UNION
+         SELECT entry FROM partial_payment WHERE item=? AND period=?) ORDER BY e.booked,e.id""",
+        (item,period,item,period)).fetchall()
 
 
 def shift_month(month, offset):
@@ -160,6 +169,8 @@ def handle(db, owner, form):
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             raise ValueError("Échéance hors période.")
         if action == "plan_delete":
+            if db.execute("SELECT 1 FROM partial_payment WHERE item=?", (item,)).fetchone():
+                raise ValueError("Dissociez les paiements partiels avant suppression.")
             if db.execute("SELECT 1 FROM paid WHERE item=?", (item,)).fetchone():
                 if db.execute("SELECT 1 FROM paid WHERE item=? AND period>=?", (item,month)).fetchone():
                     raise ValueError("Dissociez les paiements de ce mois et des mois suivants avant de supprimer.")
@@ -174,19 +185,21 @@ def handle(db, owner, form):
             return
         if action == "plan_unpay":
             db.execute("DELETE FROM paid WHERE item=? AND period=?", (item, month))
+            db.execute("DELETE FROM partial_payment WHERE item=? AND period=?", (item,month))
             return
         if action == "plan_pay":
             if not row["enabled"] or not any(
                 str(e["id"]) == form["entry"] for e in choices(db, owner, row, month)
             ):
                 raise ValueError("Paiement indisponible.")
-            db.execute("INSERT INTO paid VALUES(?,?,?)", (item, month, form["entry"]))
+            table = "partial_payment" if row["variable"] and row["kind"]=="Dépense" else "paid"
+            db.execute(f"INSERT INTO {table} VALUES(?,?,?)", (item, month, form["entry"]))
             return
         if action == "plan_version" and form.get("edit_scope") != "once" and db.execute(
             "SELECT 1 FROM paid WHERE item=? AND period>=?", (item, month)
         ).fetchone():
             raise ValueError("Dissociez les paiements futurs avant modification.")
-        if month < date.today().isoformat()[:7] or row["entry"]:
+        if month < date.today().isoformat()[:7] or payments(db,item,month):
             raise ValueError("Mois passé ou déjà rapproché.")
     amount = money(form["amount"])
     day = form["due"]
@@ -211,14 +224,17 @@ def handle(db, owner, form):
 
 
 def choices(db, owner, row, month):
+    settings = cycle_settings(db,owner)
+    start,end = cycle_bounds(cycle_month(due(month,row["due"]),settings),settings)
     return [
         e
         for e in journal.entries(
             db,
             owner,
-            """ AND a.id=? AND e.booked BETWEEN ? AND ?
+            """ AND a.id=? AND e.booked >= ? AND e.booked < ?
+            AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id) ORDER BY e.booked""",
-            (row["account"], month + "-01", month + "-31"),
+            (row["account"], start.isoformat(), end.isoformat()),
         )
         if (Decimal(e["amount"]) > 0) == (row["kind"] == "Salaire")
         and (row["kind"] != "Plan d’épargne" or e["category"] in ("Plan", "Achat de titres", "À classer"))
@@ -240,15 +256,19 @@ def calendar_view(db, owner, month, use_cycle=False):
             continue
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             continue
-        paid = row["entry"] is not None
+        linked = payments(db,row["id"],period)
+        variable = row["variable"] and row["kind"]=="Dépense"
+        actual = sum((abs(Decimal(e["amount"])) for e in linked),Decimal(0))
+        paid = bool(linked) and (not variable or actual >= Decimal(row["amount"]))
+        remaining = max(Decimal(0),Decimal(row["amount"])-actual) if variable else Decimal(0) if paid else Decimal(row["amount"])
         lines.append(
             dict(
                 row,
                 when=when,
-                period=period,
+                period=period, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
                 options=(
                     choices(db, owner, row, period)
-                    if row["enabled"] and not paid
+                    if row["enabled"] and (not paid or variable)
                     else []
                 ),
             )
@@ -288,12 +308,11 @@ def calendar_view(db, owner, month, use_cycle=False):
             if row["kind"] == "Plan d’épargne":
                 t["investments"] += amount
             t["out"] += amount
-            if paid:
-                t["actual"] += abs(Decimal(row["actual"]))
-            else:
-                t["remaining"] += amount
+            t["actual"] += actual
+            if remaining:
+                t["remaining"] += remaining
                 label = f"{row['bank']} (#{row['account']})"
-                t["accounts"][label] = t["accounts"].get(label, Decimal(0)) + amount
+                t["accounts"][label] = t["accounts"].get(label, Decimal(0)) + remaining
         t["free"] = t["salary"] - t["out"]
         t["variance"] = t["actual"] + t["remaining"] - t["out"]
     for t in totals.values():
