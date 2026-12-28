@@ -929,7 +929,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 from . import accounts, schedule
                 context["wealth"] = wealth.view(db,owner,rows,request.query_params.get("period","all"))
                 context["accounts_home"] = accounts.overview(db,owner)
-                context["upcoming"] = schedule.calendar_view(db,owner,context["accounts_home"]["today"][:7])
+                context["upcoming"] = schedule.calendar_view(db,owner,schedule.cycle_month(datetime.fromisoformat(context["accounts_home"]["today"]).date(),schedule.cycle_settings(db,owner)),use_cycle=True)
             for g in savings_groups:
                 g["summary"]=portfolio_summary(g)
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))
