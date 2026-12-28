@@ -8,7 +8,7 @@
 {% endfor %}</div>
 <p>— indique des données manquantes, des intervalles irréguliers pour la volatilité ou un rendement annualisé sans solution unique vérifiée.</p>
 {% else %}<p>Deux relevés minimum, avec une valeur de départ positive pour chaque intervalle.</p>{% endif %}
-{% for r in g.rows %}<p>{{ r.day }} · valeur {{ r.nav }} € · flux {{ r.flow }} € · frais {{ r.fees or '—' }} · dividendes {{ r.dividends or '—' }} · indice {{ r.benchmark or '—' }} · prix à la consommation {{ r.cpi or '—' }}</p>{% endfor %}
+{% for r in g.rows %}<p>{{ (r.day)|fr_date }} · valeur {{ r.nav }} € · flux {{ r.flow }} € · frais {{ r.fees or '—' }} · dividendes {{ r.dividends or '—' }} · indice {{ r.benchmark or '—' }} · prix à la consommation {{ r.cpi or '—' }}</p>{% endfor %}
 <form method="post">{{ token('performance_mark') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="book" value="{{ g.book.id }}">
 {{ field('Date du relevé','day','','date') }}{{ field('Valeur nette (€)','nav') }}{{ field('Flux externe signé (€)','flow') }}
