@@ -1,15 +1,25 @@
 {% macro scope(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}">{% endmacro %}
-
-<section><div class="accounts-heading"><h2>Transactions</h2><button type="button" data-account-open="manual-entry">+ Ajouter</button></div><div class="tabs"><a href="?tab=budget&amp;view=journal" {% if not journal.classified %}aria-current="page"{% endif %}>À classer ({{ journal.pending }})</a><a href="?tab=budget&amp;view=journal&amp;classified=1" {% if journal.classified %}aria-current="page"{% endif %}>Classées</a></div><dialog class="account-dialog" id="manual-entry"><div class="accounts-heading"><h3>Saisir une opération</h3><button type="button" data-account-close>×</button></div>
+<section><div class="accounts-heading"><h2>Transactions</h2><button type="button" data-account-open="manual-entry">+ Ajouter</button></div><dialog class="account-dialog" id="manual-entry"><div class="accounts-heading"><h3>Saisir une opération</h3><button type="button" data-account-close>×</button></div>
 <form method="post">{{ scope('entry_manual') }}
 <label>Compte<select required name="account">
 {% for a in manual.rows if not a.archived and a.kind not in ('Dette','Crédit','Dette personnelle') %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}
 </select></label>
 {{ field('Date','booked',manual.today,'date') }}{{ field('Montant signé','amount') }}
 <button>Ajouter au journal</button></form></dialog>
-<p>Rapprochements proposés entre comptes distincts, à trois jours près. Une confirmation remplace les catégories des deux lignes.</p>
-<div class="finance-table"><div class="table-wrap"><table data-finance-table><thead><tr><th data-sort="date">Date</th><th data-sort="text" data-filter>Compte</th><th data-sort="number">Montant</th><th data-sort="text" data-filter>Catégorie</th><th>Actions</th></tr></thead><tbody>{% for e in journal.rows %}<tr data-priority="{{ 0 if e.category=='Revenu' else 1 }}"><td data-value="{{ e.booked }}">{{ e.booked|fr_date }}</td><td>{{ e.name }}</td><td data-value="{{ e.amount }}" class="{{ 'flow-in' if e.amount|float>0 else 'flow-out' if e.amount|float<0 else '' }}">{{ '+' if e.amount|float>0 else '' }}{{ e.amount|eur if e.currency=="EUR" else e.amount ~ " " ~ e.currency }}</td><td>{{ e.category }}</td><td>
-<form method="post">{{ scope('entry_unlink' if e.linked else 'entry_classify') }}
+<form method="get" class="journal-filters"><input type="hidden" name="tab" value="budget"><input type="hidden" name="view" value="journal">
+<label>Recherche<input name="q" value="{{ journal.filters.get('q','') }}" placeholder="Libellé, compte, montant"></label>
+<label>Compte<select name="account"><option value="">Tous</option>{% for a in manual.rows %}<option value="{{ a.id }}" {% if journal.filters.get('account')==a.id|string %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></label>
+<label>État<select name="state">{% for k,n in [('all','Toutes'),('pending','À classer'),('classified','Classées')] %}<option value="{{ k }}" {% if journal.filters.get('state','all')==k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Nature<select name="nature"><option value="">Toutes</option>{% for k in journal.categories %}<option {% if journal.filters.get('nature')==k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+<label>Catégorie<select name="expense"><option value="">Toutes</option>{% for c in journal.expense_categories %}<option value="{{ c.id }}" {% if journal.filters.get('expense')==c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+<label>Du<input type="date" name="from" value="{{ journal.filters.get('from','') }}"></label><label>Au<input type="date" name="to" value="{{ journal.filters.get('to','') }}"></label>
+<label>Tri<select name="sort">{% for k,n in [('date','Date'),('label','Libellé'),('account','Compte'),('amount','Montant'),('nature','Nature')] %}<option value="{{ k }}" {% if journal.filters.get('sort','date')==k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+<label>Ordre<select name="dir"><option value="desc">Décroissant</option><option value="asc" {% if journal.filters.get('dir')=='asc' %}selected{% endif %}>Croissant</option></select></label>
+<label><input type="checkbox" name="history" value="1" {% if journal.filters.get('history')=='1' %}checked{% endif %}> Inclure l’ancien historique</label><button>Filtrer</button><a href="?tab=budget&amp;view=journal">Réinitialiser</a></form>
+<p><small>{{ journal.pending }} opérations à classer · 50 lignes par page</small></p>
+<div class="table-wrap"><table class="compact-journal"><thead><tr><th>Date</th><th>Libellé</th><th>Compte</th><th>Montant</th><th>Nature</th><th>Catégorie</th><th>État</th><th>Action</th></tr></thead><tbody>
+{% for e in journal.rows %}<tr><td>{{ e.booked|fr_date }}</td><td>{{ e.label or '—' }}</td><td>{{ e.name }}</td><td class="{{ 'flow-in' if e.amount|float>0 else 'flow-out' }}">{{ e.amount|eur if e.currency=='EUR' else e.amount ~ ' ' ~ e.currency }}</td><td>{{ e.category }}</td><td>{% for c in journal.expense_categories if c.id==e.expense_category %}{{ c.name }}{% else %}—{% endfor %}</td><td>{{ 'Rapprochée' if e.declared or e.linked else 'À classer' if e.category=='À classer' else 'Classée' }}</td><td>{% if not e.declared %}<button type="button" class="account-secondary" data-account-open="journal-{{ e.id }}" aria-label="Modifier la transaction">✎</button>{% endif %}</td></tr>{% else %}<tr><td colspan="8">Aucune transaction.</td></tr>{% endfor %}</tbody></table></div>
+{% for e in journal.rows if not e.declared %}<dialog class="account-dialog" id="journal-{{ e.id }}"><div class="accounts-heading"><h3>{{ e.label or 'Transaction' }}</h3><button type="button" data-account-close>×</button></div><form method="post">{{ scope('entry_unlink' if e.linked else 'entry_classify') }}
 <input type="hidden" name="entry" value="{{ e.id }}">
 <input type="hidden" name="previous" value="{{ e.category }}">
 {% if e.linked %}<button>Dissocier et remettre les deux opérations à classer</button>
@@ -17,8 +27,5 @@
 <label>Catégorie<select name="category">{% for k in journal.categories %}<option {% if k==e.category %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
 <label>Catégorie de dépenses<select name="expense_category"><option value="">Aucune</option>{% for c in journal.expense_categories if not c.archived or c.id==e.expense_category %}<option value="{{ c.id }}" {% if c.id==e.expense_category %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>{% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
 {% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ (c.booked)|fr_date }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
-</select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></td></tr>
-{% else %}<tr data-empty><td colspan="5">Aucune opération sur cette page.</td></tr>{% endfor %}</tbody></table></div></div>
-{% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
-{% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
-</section>
+</select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></dialog>{% endfor %}
+{% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;{{ journal.query }}&amp;offset={{ journal.index-1 }}">← Précédent</a>{% endif %} {% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;{{ journal.query }}&amp;offset={{ journal.index+1 }}">Suivant →</a>{% endif %}</section>
