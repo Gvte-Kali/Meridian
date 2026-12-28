@@ -60,6 +60,7 @@ def handle(db, owner, actor, form, context):
             ).rowcount
         ):
             raise ValueError("Annulation non confirmée ou lot indisponible.")
+        db.execute("UPDATE declared_expense SET entry=NULL WHERE entry IN (SELECT id FROM bank_entry WHERE batch=?)",(form["batch"],))
         mark = db.execute("SELECT mark FROM bank_balance_mark WHERE batch=?", (form["batch"],)).fetchone()
         if mark:
             db.execute("DELETE FROM bank_balance_mark WHERE batch=?", (form["batch"],))
@@ -156,6 +157,8 @@ def handle(db, owner, actor, form, context):
         "UPDATE bank_batch SET state='active',token=NULL,payload=NULL WHERE id=?",
         (batch["id"],),
     )
+    from . import expense_matching
+    expense_matching.auto(db,owner,batch["id"])
 
 
 def history(db, owner):
