@@ -278,7 +278,7 @@ def write(db, session, form, owner, context):
         reminders.save(db,owner,actor["id"],form)
         return reminders.tick(db,datetime.now(UTC))
 
-    if action in ("plan_new","plan_duration","plan_version","plan_pay","plan_confirm","plan_unpay","plan_delete","cycle_save"):
+    if action in ("transfer_once","plan_new","plan_duration","plan_version","plan_pay","plan_confirm","plan_unpay","plan_delete","cycle_save"):
         from . import schedule
         return schedule.handle(db,owner,form)
 
@@ -852,6 +852,7 @@ async def index(request: Request, page: str = "patrimoine"):
             expense_period = schedule.cycle_month(expense_today,schedule.cycle_settings(db,owner))
             context["quick_expenses"] = envelopes.view(db,owner,expense_period)["rows"]
             context["expense_today"] = expense_today.isoformat()
+            context["transfer_accounts"] = db.execute("SELECT id,name,currency FROM manual_account WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle') ORDER BY name",(owner,)).fetchall()
             favorite = accounts.payment_default(db,owner)
             context["expense_favorite"] = favorite[0] if favorite else None
             context["inbox"] = reminders.view(db,owner,actor["id"],datetime.now(UTC))

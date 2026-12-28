@@ -440,3 +440,9 @@ for (const panel of document.querySelectorAll('[data-overview-due]')) {
   sort.addEventListener('change',updateDue);
   updateDue();
 }
+
+for(const select of document.querySelectorAll('[data-operation-type]')){
+ const dialog=select.closest('dialog');
+ const update=()=>{for(const panel of dialog.querySelectorAll('[data-operation-panel]'))panel.hidden=panel.dataset.operationPanel!==select.value;};
+ select.addEventListener('change',update);update();
+}

@@ -166,6 +166,14 @@ def handle(db, owner, form):
     if str(owner) != form["scope_profile"]:
         raise ValueError("Profil modifié.")
     action = form["action"]
+    if action == "transfer_once":
+        booked = date.fromisoformat(form["booked"])
+        stamp = booked.isoformat()
+        return handle(db,owner,dict(action="plan_new",scope_profile=str(owner),
+            period=stamp[:7],starts=stamp,ends=stamp,
+            kind="Virement interne",name=form.get("name","").strip() or "Virement ponctuel",
+            account=form["account"],destination=form["destination"],category="",note="",
+            amount=form["amount"],due=str(booked.day),enabled="yes"))
     if action == "plan_duration":
         return duration(db,owner,form)
     month = budget.period(form["period"])
