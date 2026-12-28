@@ -26,3 +26,4 @@ M5 — Copie préalable v3 si bank_batch manque. Les nouvelles tables sont inclu
 M10 — Les copies v3 antérieures à la table reminder sont également sauvegardées avant ajout des tables. Les modèles M5 à M10 restent dans la même archive SQLite.
 
 M11 — wealth_mark sert désormais de repère de migration additive pour la copie préalable v3. Les relevés du tableau de bord sont inclus dans la sauvegarde de la base.
+M12 — La présence de watch_item indique désormais que les ajouts cumulés M5 à M12 sont installés. Copie avant création pour les bases v3 précédentes.

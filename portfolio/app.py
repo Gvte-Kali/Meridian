@@ -193,6 +193,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("instrument_fact","market_listing","watch"):
+        from . import catalog
+        return catalog.save(db,owner,form)
+
     if action=="wealth_mark":
         from . import wealth
         return wealth.record(db,owner,form)
@@ -422,7 +426,7 @@ def write(db, session, form, owner, context):
         # Logo facultatif : image locale uniquement, pas de requête à un tiers.
         if logo and (not logo.startswith("/static/logos/") or "/" in logo[len("/static/logos/"):] or not logo.endswith((".png", ".webp", ".svg"))):
             raise ValueError("Logo local invalide.")
-        db.execute("INSERT OR REPLACE INTO instrument VALUES (?,?,?,?)", (code, name, ticker, logo))
+        db.execute("INSERT INTO instrument VALUES (?,?,?,?) ON CONFLICT(isin) DO UPDATE SET name=excluded.name,ticker=excluded.ticker,logo=excluded.logo", (code, name, ticker, logo))
     elif action == "preview":
         imports.preview(db, owner, actor["id"], form, context)
     elif action == "review_csv":
@@ -803,6 +807,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 g["summary"]=portfolio_summary(g)
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
+            if context["tab"] in ("investments","registry"):
+                from . import catalog
+                context["catalog"] = catalog.view(db,owner)
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}
