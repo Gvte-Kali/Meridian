@@ -23,6 +23,10 @@ def migrate(db):
         item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
         amount TEXT NOT NULL, due INTEGER NOT NULL, enabled INTEGER NOT NULL,
         PRIMARY KEY(item,period))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS recurrence_override(
+        item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
+        amount TEXT NOT NULL, due INTEGER NOT NULL, enabled INTEGER NOT NULL,
+        PRIMARY KEY(item,period))""")
     db.execute(
         """CREATE TABLE IF NOT EXISTS paid(
         item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
@@ -65,14 +69,15 @@ def due(month, day):
 
 def occurrences(db, owner, month):
     return db.execute(
-        """SELECT r.*,v.amount,v.enabled,v.due,a.name bank,a.currency,
+        """SELECT r.*,COALESCE(o.amount,v.amount) amount,COALESCE(o.enabled,v.enabled) enabled,COALESCE(o.due,v.due) due,o.item IS NOT NULL overridden,a.name bank,a.currency,
         p.entry,e.amount actual,e.booked FROM recurring r JOIN manual_account a ON a.id=r.account
         JOIN recurrence_version v ON v.item=r.id
+        LEFT JOIN recurrence_override o ON o.item=r.id AND o.period=?
         LEFT JOIN paid p ON p.item=r.id AND p.period=?
         LEFT JOIN bank_entry e ON e.id=p.entry
         WHERE r.owner=? AND v.period=(SELECT max(period) FROM recurrence_version
         WHERE item=r.id AND period<=?) AND (r.ends IS NULL OR r.ends>=?)""",
-        (month, owner, month, month + "-01"),
+        (month, month, owner, month, month + "-01"),
     ).fetchall()
 
 
@@ -161,6 +166,9 @@ def handle(db, owner, form):
                 end = date.fromisoformat(month+"-01") - timedelta(days=1)
                 db.execute("UPDATE recurring SET ends=? WHERE id=? AND owner=?", (end.isoformat(),item,owner))
             else:
+                db.execute("DELETE FROM recurrence_override WHERE item=?", (item,))
+                db.execute("DELETE FROM reminder WHERE item=?", (item,))
+                db.execute("DELETE FROM reminder_rule WHERE item=?", (item,))
                 db.execute("DELETE FROM recurrence_version WHERE item=?", (item,))
                 db.execute("DELETE FROM recurring WHERE id=? AND owner=?", (item,owner))
             return
@@ -174,7 +182,7 @@ def handle(db, owner, form):
                 raise ValueError("Paiement indisponible.")
             db.execute("INSERT INTO paid VALUES(?,?,?)", (item, month, form["entry"]))
             return
-        if db.execute(
+        if action == "plan_version" and form.get("edit_scope") != "once" and db.execute(
             "SELECT 1 FROM paid WHERE item=? AND period>=?", (item, month)
         ).fetchone():
             raise ValueError("Dissociez les paiements futurs avant modification.")
@@ -190,8 +198,12 @@ def handle(db, owner, form):
         or not 1 <= int(day) <= 31
     ):
         raise ValueError("Montant positif et jour de 1 à 31 requis.")
+    once = action == "plan_version" and form.get("edit_scope") == "once"
+    table = "recurrence_override" if once else "recurrence_version"
+    if action == "plan_version" and not once:
+        db.execute("DELETE FROM recurrence_override WHERE item=? AND period=?", (item,month))
     db.execute(
-        """INSERT INTO recurrence_version VALUES(?,?,?,?,?)
+        f"""INSERT INTO {table} VALUES(?,?,?,?,?)
         ON CONFLICT(item,period) DO UPDATE SET amount=excluded.amount,
         due=excluded.due,enabled=excluded.enabled""",
         (item, month, str(amount), int(day), int(form.get("enabled") == "yes")),
