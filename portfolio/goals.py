@@ -20,7 +20,7 @@ def migrate(db):
 def sources(db, owner, rows):
     data = {}
     for a in accounts.overview(db, owner)["rows"]:
-        if not a["archived"] and a["kind"] != "Dette":
+        if not a["archived"] and a["kind"] not in ("Dette", "Crédit", "Dette personnelle"):
             data["a" + str(a["id"])] = (a["name"], a["currency"], a["amount"])
     for book in db.execute(
         """SELECT b.id,b.name,b.kind,c.amount FROM book b LEFT JOIN cash_balance c
