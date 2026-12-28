@@ -1,14 +1,14 @@
 <section>
 <h2>Ajouter un relevé · {{ active.name }}</h2>
-<p>Choisissez un CSV bancaire ou Trade Republic. Vous pourrez vérifier les opérations avant de les enregistrer.</p>
+<p>Choisissez un relevé CSV bancaire ou Trade Republic, ou Excel Crédit Mutuel. Vous pourrez vérifier les opérations avant de les enregistrer.</p>
 <form method="post" enctype="multipart/form-data" id="statement-upload">
 {{ token('statement_preview') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
-<label>Relevé CSV · moins de 4 Mio<input type="file" name="file" accept=".csv,.tsv" required></label>
+<label>Relevé CSV ou XLSX · moins de 4 Mio<input type="file" name="file" accept=".csv,.tsv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
 <div data-bank>
 <label>Compte de destination du relevé bancaire
 <select name="account"><option value="">Choisir un compte</option>
-{% for a in manual.rows if not a.archived and a.kind!='Dette' %}
+{% for a in manual.rows if not a.archived and a.kind not in ('Dette','Crédit','Dette personnelle') %}
 <option value="{{ a.id }}">{{ a.bank }} · {{ a.name }} · {{ a.currency }}</option>
 {% endfor %}</select></label>
 <a href="/patrimoine?tab=courant#new-account">Ajouter un compte</a>
