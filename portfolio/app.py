@@ -268,6 +268,9 @@ def write(db, session, form, owner, context):
         from . import schedule
         return schedule.handle(db,owner,form)
 
+    if action in ("expense_match","expense_unmatch"):
+        from . import expense_matching
+        return expense_matching.handle(db,owner,form)
     if action in ("expense_new","expense_edit","expense_delete"):
         from . import envelopes
         return envelopes.declare(db,owner,form)
