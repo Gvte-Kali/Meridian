@@ -159,10 +159,21 @@ post(
     category="Dépense fixe",
     amount="50",
 )
-for stamp, nav, flow in [("2023-01-01","100","0"),("2024-01-01","160","50")]:
-    post("performance_mark",scope_profile="1",book="1",day=stamp,nav=nav,flow=flow)
+for stamp, nav, flow in [("2023-01-01", "100", "0"), ("2024-01-01", "160", "50")]:
+    post("performance_mark", scope_profile="1", book="1", day=stamp, nav=nav, flow=flow)
 assert "TWR net 10.00 %" in c.get("/patrimoine?tab=analysis").text
+post(
+    "goal_create",
+    scope_profile="1",
+    name="Objectif test",
+    target="100",
+    monthly="10",
+    source=["a1", "a1", "b1"],
+)
+assert "78.25 %" in c.get("/patrimoine?tab=projection").text
 tables = (
+    "wealth_goal",
+    "goal_source",
     "performance_mark",
     "manual_account",
     "manual_mark",

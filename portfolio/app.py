@@ -192,6 +192,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action in ("goal_create","goal_archive"):
+        from . import goals
+        return goals.save(db,owner,form)
+
     if action=="performance_mark":
         from . import performance
         return performance.save(db,owner,form)
@@ -732,6 +736,9 @@ async def index(request: Request, page: str = "patrimoine"):
             if page == "patrimoine" and context["tab"] == "courant":
                 context["benefits"] = imports.benefits(db, owner)
             rows = list(positions(db, owner).values())
+            if page=="patrimoine" and context["tab"]=="projection":
+                from . import goals
+                context["goals"] = goals.view(db,owner,rows,datetime.now(UTC).date())
             for position in rows:
                 if position.get("at"):
                     age = datetime.now(UTC) - datetime.fromisoformat(position["at"])

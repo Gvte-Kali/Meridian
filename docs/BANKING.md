@@ -55,3 +55,7 @@ Le net additionne les soldes manuels pondérés actifs, les soldes courants et l
 Dans Épargne, choisir un ISIN du référentiel et un PEA ou CTO. Les fréquences suivent le jour de départ chaque semaine, chaque mois ou tous les trois mois avec plafonnement au dernier jour. Deux fois par mois correspond aux 1er et 15. Jours calendaires, sans décalage boursier. Les prévisions utilisent le dernier montant actif pour la fin du mois et les douze mois glissants, échéances liées exclues. Les versions du montant et du statut restent consultables. Ces hypothèses ne changent ni les positions ni le simulateur.
 
 Saveback et Round-up sont des estimations séparées. Seuls les achats identifiés explicitement par le parseur peuvent y être reliés. Un achat ordinaire du même titre et portefeuille sous trois jours peut être proposé pour un plan programmé. Vérifier le montant et la nature avant de confirmer, car le CSV ne prouve pas toujours le mode d’achat. Si le lot disparaît, le lien est signalé et peut être dissocié.
+
+## Objectifs
+
+Épargne permet de rattacher plusieurs soldes de même devise, en utilisant les quotes-parts et les titres valorisés des PEA et CTO. Une source manquante rend l’objectif incomplet. Les sources sont uniques par objectif. Deux objectifs peuvent observer le même compte sans créer de nouvel actif. La projection utilise le nombre entier supérieur de versements mensuels nécessaires sans rendement, à compter du mois suivant. L’archivage garde les associations.

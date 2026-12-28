@@ -1,0 +1,14 @@
+<section><h2>Objectifs · {{ active.name }}</h2>
+<p>Chaque objectif suit ses comptes indépendamment. Les objectifs ne sont jamais additionnés au patrimoine. Projection sans rendement, premier versement dans un mois. PEA et CTO limités aux titres valorisés.</p>
+{% for g in goals.items_list %}
+<details><summary>{{ g.name }} · {{ g.current if g.current is not none else 'Valeur incomplète' }} / {{ g.target }} {{ g.currency }}{% if g.progress is not none %} · {{ g.progress }} %{% endif %}</summary>
+<p>{{ g.labels|join(', ') }} · Cible {{ g.deadline or 'sans échéance' }} · {{ g.monthly }} par mois · projection {{ g.estimate or 'indisponible' }}</p>
+<form method="post">{{ token('goal_archive') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="goal" value="{{ g.id }}"><button>Archiver</button></form></details>
+{% endfor %}
+<details><summary>Nouvel objectif</summary>
+<form method="post">{{ token('goal_create') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
+{{ field('Nom','name') }}{{ field('Cible','target') }}{{ field('Échéance','deadline','','date',false) }}{{ field('Versement mensuel supposé','monthly','0') }}
+<fieldset><legend>Comptes associés</legend>
+{% for key,a in goals.sources.items() %}<label><input type="checkbox" name="source" value="{{ key }}">{{ a[0] }} · {{ a[1] }} · {{ a[2] if a[2] is not none else 'Solde inconnu' }}</label>{% endfor %}
+</fieldset><button>Créer l’objectif</button></form></details></section>

@@ -35,3 +35,5 @@ M14 TESTED — 59 + 38 tests, achats simulés et création ASGI. Première atten
 Contrôles M5–M14 TESTED — 97 tests unitaires après formatage et transfert sur base vierge vérifié. Recette physique différée.
 
 M15 TESTED — 59 + 40 tests et 15 tables restaurées. TWR, XIRR, frais, repli et indices sur relevés déclarés. Pas de reconstitution automatique des flux manquants.
+
+M16 TESTED — 99 tests et contrôle ASGI de déduplication des sources sur deux comptes. Restauration de 17 tables vérifiée.
