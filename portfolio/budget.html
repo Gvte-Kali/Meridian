@@ -1,5 +1,5 @@
 <div class="tabs" aria-label="Budget">
-{% for key,label in [('actual','Ce mois-ci'),('monthly','Budget prévisionnel'),('expenses','Dépenses'),('journal','Transactions')] %}
+{% for key,label in [('actual','Ce mois-ci'),('monthly','Budget prévisionnel'),('expenses','Enveloppes'),('journal','Transactions')] %}
 <a href="?tab=budget&amp;view={{ key }}{% if key=="monthly" %}&amp;month={{ budget.month }}{% endif %}" {% if budget_view==key %}aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}</div>
 {% if budget_view=='journal' %}
