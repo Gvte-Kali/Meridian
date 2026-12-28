@@ -87,3 +87,14 @@ class Performance(unittest.TestCase):
         self.assertEqual(chart["change"],2)
         self.assertTrue(chart["partial"])
         self.assertEqual(chart["low"],-12)
+
+
+class PeriodTests(unittest.TestCase):
+    def test_calendar_boundaries_and_period_change(self):
+        from datetime import date
+        from portfolio.wealth import chart_start, evolution
+        self.assertEqual(chart_start(date(2024, 3, 31), 1), date(2024, 2, 29))
+        self.assertEqual(chart_start(date(2024, 2, 29), 12), date(2023, 2, 28))
+        history = [dict(currency="EUR", recorded="2025-01-0"+str(i), net=n, missing=0)
+                   for i,n in [(3,"20"),(2,"15"),(1,"10")]]
+        self.assertEqual(evolution(history)[0]["change"], 10)

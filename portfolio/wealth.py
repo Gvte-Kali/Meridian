@@ -90,7 +90,13 @@ def record(db, owner, form):
             )
 
 
-def view(db, owner, rows):
+def chart_start(today, months):
+    from calendar import monthrange
+    year, month = divmod(today.year * 12 + today.month - 1 - months, 12)
+    return date(year, month + 1, min(today.day, monthrange(year, month + 1)[1]))
+
+
+def view(db, owner, rows, period="all"):
     groups = totals(db, owner, rows)
     month = date.today().isoformat()[:7]
     for code, g in groups.items():
@@ -99,10 +105,18 @@ def view(db, owner, rows):
         """SELECT * FROM wealth_mark WHERE owner=? ORDER BY id DESC LIMIT 50""",
         (owner,),
     ).fetchall()
+    if period not in ("1", "3", "12", "all"):
+        period = "all"
+    start = chart_start(date.today(), int(period)).isoformat() if period != "all" else ""
+    visible = db.execute(
+        """SELECT currency,net,missing,recorded FROM wealth_mark
+           WHERE owner=? AND recorded>=? ORDER BY id DESC""", (owner, start)
+    ).fetchall()
     return dict(
+        period=period,
         groups=groups,
         history=history,
-        evolution=evolution(history),
+        evolution=evolution(visible),
         flows=[dict(name=g["book"]["name"], attribution=performance.attribution(g["rows"]))
                for g in performance.series(db,owner) if g["rows"]],
         available=any(g["observed"] for g in groups.values()),
@@ -127,6 +141,6 @@ def evolution(history):
             points.append(dict(x=f"{x:.2f}",y=f"{y:.2f}",day=r["recorded"],
                                net=value,partial=r["missing"]>0))
         result.append(dict(currency=currency,points=points,low=low,high=high,
-                           change=values[-1]-values[-2],
-                           partial=any(p["partial"] for p in points[-2:])))
+                           change=values[-1]-values[0],
+                           partial=any(p["partial"] for p in points)))
     return result

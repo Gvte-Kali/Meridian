@@ -916,7 +916,7 @@ async def index(request: Request, page: str = "patrimoine"):
             if page=="patrimoine" and context["tab"]=="dashboard" and selected_group is None:
                 from . import wealth
                 from . import accounts, schedule
-                context["wealth"] = wealth.view(db,owner,rows)
+                context["wealth"] = wealth.view(db,owner,rows,request.query_params.get("period","all"))
                 context["accounts_home"] = accounts.overview(db,owner)
                 context["upcoming"] = schedule.calendar_view(db,owner,context["accounts_home"]["today"][:7])
             for g in savings_groups:

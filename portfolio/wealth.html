@@ -6,17 +6,26 @@
 <div class="grid"><article>Actifs bruts<h3>{{ g.gross|plain_decimal }}</h3></article>
 <article>Passifs<h3>{{ g.debt|plain_decimal }}</h3></article>
 </div>
-<details><summary>Répartition · {{ code }}</summary>
-{% for k,v in g.breakdown.items() %}<p>{{ k }} · {{ v|plain_decimal }}</p>{% endfor %}</details>
 {% endif %}
 {% if g.missing %}<p>Valeurs absentes du total {{ code }} · {{ g.missing|join(', ') }}</p>{% endif %}
+{% endfor %}
+{% if wealth.history %}
+<div class="tabs periods" aria-label="Période">
+{% for key,label in [('1','1 mois'),('3','3 mois'),('12','1 an'),('all','Tout')] %}
+<a href="?period={{ key }}" {% if wealth.period==key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% endfor %}</div>
+{% include "evolution.html" %}
+{% endif %}
+{% for code,g in wealth.groups.items() if g.observed %}
+<details><summary>Répartition · {{ code }}</summary>
+{% for k,v in g.breakdown.items() %}<p>{{ k }} · {{ v|plain_decimal }}</p>{% endfor %}</details>
 {% endfor %}
 <details><summary>Calcul du patrimoine</summary><p>Hors espèces non renseignées et cours manquants. Les comptes joints sont pondérés pour le patrimoine. Le budget utilise les flux entiers. Ne saisissez un même compte qu’une fois.</p></details>
 {% if wealth.available %}<details><summary>Ajouter un point à l’historique</summary><form method="post">{{ token('wealth_mark') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
 <button>Enregistrer cette valorisation</button></form></details>
 {% else %}<a href="?tab=courant">Renseigner un solde →</a>{% endif %}
-{% include "evolution.html" %}
+
 {% if wealth.history %}<details><summary>Historique · 50 derniers relevés</summary>
 <p>Les variations incluent les apports et retraits. Elles ne mesurent pas la performance.</p>
 <div class="table-wrap"><table><thead><tr><th>Enregistré (UTC)</th><th>Devise</th><th>Brut</th><th>Passif</th><th>Net connu</th><th>Valeurs absentes</th></tr></thead>

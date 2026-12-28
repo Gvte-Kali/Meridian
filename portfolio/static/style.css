@@ -259,3 +259,6 @@ main .table-wrap {max-width:100%;overflow-x:auto}
 #statement-upload {display:grid;align-items:start}
 #statement-upload > * {min-width:0}
 #statement-upload a {display:inline-flex;align-items:center;min-height:44px}
+.periods {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding-bottom:0;border:0}
+.periods a {display:grid;place-items:center;min-height:44px;font-size:14px;padding:4px}
+.hero article>svg {color:var(--blue)}

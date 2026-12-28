@@ -1,18 +1,19 @@
 {% for series in wealth.evolution %}
 <article>
 <h3>Évolution du net connu · {{ series.currency }}</h3>
-<p>Écart entre les deux derniers relevés · {{ '+' if series.change>0 else '' }}{{ series.change|plain_decimal }} {{ series.currency }}
+<p>Variation sur les relevés de la période · {{ '+' if series.change>0 else '' }}{{ series.change|plain_decimal }} {{ series.currency }}
 {% if series.partial %} · données partielles{% endif %}</p>
 <svg viewBox="0 0 800 180" width="100%" role="img" aria-label="Valeurs observées par ordre de saisie en {{ series.currency }}">
 {% for point in series.points %}
-<circle cx="{{ point.x }}" cy="{{ point.y }}" r="6" stroke="currentColor" stroke-width="2" fill="{{ 'none' if point.partial else 'currentColor' }}">
+<circle cx="{{ point.x }}" cy="{{ point.y }}" r="8" stroke="currentColor" stroke-width="2" fill="{{ 'none' if point.partial else 'currentColor' }}">
 <title>{{ point.day }} UTC · {{ point.net|plain_decimal }} {{ series.currency }}{% if point.partial %} · partiel{% endif %}</title>
 </circle>
 {% endfor %}
 </svg>
 <p>{{ series.points[0].day }} → {{ series.points[-1].day }} UTC · minimum {{ series.low|plain_decimal }} · maximum {{ series.high|plain_decimal }}</p>
-<small>Un point par relevé, espacement uniforme. Cercle vide si des valeurs manquent. Un changement de périmètre, un apport ou un retrait peut modifier le net.</small>
+<details><summary>Lire le graphique</summary><small>Un point par relevé, espacement uniforme. Cercle vide si des valeurs manquent. Un changement de périmètre, un apport ou un retrait peut modifier le net.</small></details>
 </article>
+{% else %}<p>Deux relevés dans la même devise sont nécessaires pour comparer cette période.</p>
 {% endfor %}
 <details><summary>Apports, retraits et résultats par portefeuille</summary>
 <p>Les flux sont ceux des relevés déclarés dans Analyses. Un transfert entre vos comptes peut constituer un apport au portefeuille sans augmenter votre patrimoine.</p>
