@@ -53,7 +53,7 @@ def handle(db, owner, actor, form, context):
         return
     account = db.execute(
         """SELECT * FROM manual_account WHERE owner=? AND id=?
-        AND archived=0 AND kind!='Dette'""",
+        AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
         (owner, form["account"]),
     ).fetchone()
     if not account:
