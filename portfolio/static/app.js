@@ -452,3 +452,17 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  const update=()=>{for(const option of refund.options){option.hidden=option.disabled=!!option.dataset.source&&option.dataset.source!==source.value;}if(refund.selectedOptions[0]?.disabled)refund.value='';};
  source.addEventListener('change',update);update();
 }
+
+// Shared confirmation for scheduled operations; no inline handlers (CSP).
+{
+ const dialog=document.getElementById('execution-confirm-dialog');
+ if(dialog){let pending=null;
+ for(const form of document.querySelectorAll('[data-execution-form]')){
+ const checkbox=form.querySelector('input[type=checkbox]');
+ checkbox.addEventListener('change',()=>{checkbox.checked=form.dataset.confirmed==='yes';pending=form;const undo=checkbox.checked;dialog.querySelector('[data-execution-title]').textContent=undo?'Annuler la confirmation':'Confirmer l’exécution';for(const key of ['name','account','amount'])dialog.querySelector('[data-execution-'+key+']').textContent=form.dataset[key];dialog.querySelector('[data-execution-message]').textContent=undo?'Remettre cette opération parmi les échéances à exécuter ?':'Confirmer que cette opération a déjà été exécutée ? Les provisions seront recalculées.';dialog.showModal();});
+ }
+ dialog.querySelectorAll('[data-execution-cancel]').forEach(button=>button.addEventListener('click',()=>dialog.close()));
+ dialog.addEventListener('close',()=>{pending=null;});
+ dialog.querySelector('[data-execution-submit]').addEventListener('click',()=>{const form=pending;if(form){pending=null;dialog.close();form.requestSubmit();}});
+ }
+}

@@ -561,7 +561,7 @@ def treasury(db, owner, lines, start, end, today=None):
                     target["incoming_transfers"] += transit
             continue
         incoming=r["kind"] in ("Salaire","Contribution")
-        a["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount if incoming else -amount,overdue=r["when"]<today))
+        a["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount if incoming else -amount,overdue=r["when"]<today,operation=r))
         key="income" if incoming else "transfers" if r["kind"]=="Virement interne" else "investments" if r["kind"] in ("Épargne","Plan d’épargne") else "variable" if r["variable"] else "fixed"
         a[key]+=amount
         if r["kind"]=="Contribution":
