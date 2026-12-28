@@ -21,7 +21,7 @@
 {% if report %}
 <article>
   <h3>{{ report_state or 'Aperçu' }} · {{ report.filename or ('Lot #' ~ batch) }}</h3>
-  <p>{{ active.name }} · {{ preview[0].date }} au {{ preview[-1].date }}</p>
+  <p>{{ active.name }} · {{ (preview[0].date)|fr_date }} au {{ (preview[-1].date)|fr_date }}</p>
   {% if report.data %}
   <div class="csv-counts" aria-label="Compte-rendu de lecture">
   {% for label,count in [('Lignes lues',report.lines|length),('Nouvelles',added),('Déjà connues',report.known|length),('Répétées',report.repeats)] %}
@@ -36,7 +36,7 @@
   <form method="post" action="/activite">{{ draft('review_csv') }}
     {% for kind,rows in report.groups.items() %}
     <article><label>{{ kind }} · {{ rows|length }} opération(s) {{ choose('class_' ~ loop.index0) }}</label>
-    {% for e in rows[:3] %}<small>{{ e.date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }} · {{ e.amount }} €</small>{% endfor %}
+    {% for e in rows[:3] %}<small>{{ (e.date)|fr_date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }} · {{ e.amount }} €</small>{% endfor %}
     <label><input type="checkbox" name="remember_{{ loop.index0 }}" value="yes"> Mémoriser pour ce profil</label></article>
     {% endfor %}
     <button>Appliquer et revoir l’aperçu</button>
@@ -82,7 +82,7 @@
     {% for line in report.lines %}
     {% set e=report.index[line.uid] %}
     {% set status='Historique' if not report.data else 'Répétée' if line.duplicate else 'Connue' if line.uid in report.known else 'Nouvelle' %}
-    <p data-row data-kind="{{ status }}"><b>{{ line.line or '—' }} · {{ status }} · {{ e.date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }}</b>
+    <p data-row data-kind="{{ status }}"><b>{{ line.line or '—' }} · {{ status }} · {{ (e.date)|fr_date }} · {{ 'CTO' if e.account_type=='DEFAULT' else 'PEA' }}</b>
       <br>{{ e.type|transaction_label }} · {{ classes.get(e.classification,e.classification) }}{% if line.benefit %} · {{ line.benefit }}{% if line.inherited %} (historique){% endif %}{% endif %} · {{ e.amount }} €
       {% if e.isin %}<br>{{ e.isin }} · {{ e.shares }} titre(s) à {{ e.price }} €{% endif %}
       <small>Frais {{ e.fee or '—' }} · Taxe {{ e.tax or '—' }} · {{ e.type }} · {{ line.uid }}</small>
