@@ -58,8 +58,11 @@ CLI start, stop, restart et status sur le projet temporaire au moyen d’un chem
 4. Essayer mars inclus, février bissextile et Sans date de fin. Vérifier le téléphone, les notifications et l’URL privée. Attendre la revue humaine et la fusion autorisée avant meridian update.
 5. En cas d’écart, arrêter l’instance mise à jour, conserver ses volumes et restaurer l’archive antérieure avec le commit d’origine sur volume vierge. Ne basculer qu’après comparaison des données.
 
+La première exécution de la PR (52309911402) échouait aussi avant Python. La référence de fusion existe bien sur le serveur. Le dépôt utilise le format Git SHA-256. Remplacement de checkout v4 par v7.0.1 épinglée, qui détecte le format avant git init. Consulter le dernier contrôle de la PR pour le résultat distant.
+
 ## Inventaire de la branche
 
+- .github/workflows/meridian-tests.yml
 - docs/BUDGET_VALIDATION.md
 - docs/budget-validation/390-11.png
 - docs/budget-validation/expenses.png
