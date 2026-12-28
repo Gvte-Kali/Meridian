@@ -1005,6 +1005,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["upcoming"] = schedule.calendar_view(db,owner,schedule.cycle_month(datetime.fromisoformat(context["accounts_home"]["today"]).date(),schedule.cycle_settings(db,owner)),use_cycle=True)
             for g in savings_groups:
                 g["summary"]=portfolio_summary(g)
+            if context["tab"]=="courant" and request.query_params.get("view")=="savings":
+                from . import savings_history
+                context["savings_history"] = savings_history.view(db,owner,request.query_params.get("history","all"))
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
             if context["tab"] in ("investments","registry"):
