@@ -19,3 +19,6 @@ M11 IN_PROGRESS — 59 + 34 tests et contrôle ASGI de création et lecture de r
 M12 TESTED — 59 + 35 tests et parcours ASGI. Deux places distinctes, source PEA requise et liste de suivi isolée. Cours actifs limités à la référence EUR existante.
 M13 IN_PROGRESS — 59 + 36 tests et vente partielle ASGI sur 2,5 titres. Conversion multidevise, contraintes de lots entiers et opérations sur titres restent ouvertes.
 M14 TESTED — 59 + 38 tests, achats simulés et création ASGI. Première attente hebdomadaire erronée corrigée après vérification des quatre mercredis de février 2024. Aucun courtier contacté.
+
+Contrôle transversal M5–M14 — python3 tests/verify_wealth.py avec PYTHONPATH=. et httpx de test. Base temporaire, scénario ASGI, refus CSRF, transfert chiffré sur une base vierge, comparaison de 14 tables et vérification des clés étrangères. Exécution réussie. Avertissement de dépréciation Starlette TestClient/httpx. verify_archive.py exécuté séparément en Docker AMD64 sans réseau avec refus de remplacement et de fichier altéré. Nouveau contrôle Chromium 375 px de la vue Comptes après reconstruction. Pas de restauration physique sur un autre ordinateur.
+Contrôles M5–M14 TESTED — 97 tests unitaires après formatage et transfert sur base vierge vérifié. Recette physique différée.

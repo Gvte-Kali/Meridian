@@ -1,0 +1,201 @@
+"""Standalone synthetic ASGI and encrypted transfer smoke test, never use a real DB."""
+
+import os
+import tempfile
+from pathlib import Path
+from unittest.mock import patch
+from contextlib import closing
+
+if __name__ != "__main__":
+    raise RuntimeError("Run as a standalone script")
+
+sandbox = tempfile.TemporaryDirectory()
+os.environ["MERIDIAN_DATA"] = sandbox.name
+os.environ["MERIDIAN_BACKUPS"] = sandbox.name
+os.environ["MERIDIAN_HTTPS"] = "0"
+from portfolio import admin
+
+assert admin.DB.parent == Path(sandbox.name)
+from fastapi.testclient import TestClient
+from portfolio.app import app, connect
+import re, secrets
+
+c = TestClient(app, base_url="http://localhost")
+
+
+def post(action, **data):
+    url = "/patrimoine?tab=courant"
+    token = re.search('name="csrf" value="([^"]+)', c.get(url).text)[1]
+    return c.post(url, data=dict(data, csrf=token, action=action))
+
+
+r = post(
+    "login",
+    username="testuser",
+    password=secrets.token_urlsafe(24),
+    code=connect().execute("select value from config where key='setup'").fetchone()[0],
+)
+assert "Se déconnecter" in r.text, re.findall('role="alert".{0,80}', r.text)
+for tab, title in [
+    ("investments", "Voir les positions"),
+    ("analysis", "Allocation"),
+    ("courant", "Transactions et compte courant"),
+    ("dashboard", "Tous les portefeuilles d’épargne"),
+    ("projection", "Projection"),
+]:
+    r = c.get("/patrimoine?tab=" + tab)
+    assert r.status_code == 200 and title in r.text, tab
+print("ASGI OK")
+r = post(
+    "account_mark",
+    scope_profile="1",
+    kind="Joint",
+    currency="EUR",
+    name="Test <em>",
+    balance="120,50",
+    valued="2024-01-01",
+    share="50",
+)
+assert "60.25" in r.text and "Test &lt;em&gt;" in r.text
+print("account OK")
+url = "/patrimoine?tab=courant"
+
+
+def hidden(key):
+    return re.search('name="' + key + '" value="([^"]+)', r.text)[1]
+
+
+r = c.post(
+    url,
+    data=dict(
+        action="bank_preview", account="1", scope_profile="1", csrf=hidden("csrf")
+    ),
+    files=dict(statement=("x.csv", b"Date,Montant,Devise\n2025-01-01,-10.00,EUR")),
+)
+assert "Confirmer 1" in r.text
+r = post("bank_confirm", account="1", scope_profile="1", review=hidden("review"))
+assert "1 ajoutées" in r.text
+print("bank OK")
+r = c.get("/patrimoine?tab=budget&month=2025-01")
+assert "Résultats partiels" in r.text and "2024-12" in r.text
+print("budget OK")
+r = c.get("/patrimoine?tab=notifications")
+assert "Préférences personnelles" in r.text
+r = post(
+    "reminder_rule",
+    scope_profile="1",
+    item="0",
+    zone="Europe/Paris",
+    enabled="yes",
+    delays="0,1,7",
+    clock="09:00",
+)
+assert "checked" in c.get("/patrimoine?tab=notifications").text
+print("reminders OK")
+r = post("wealth_mark", scope_profile="1")
+r = c.get("/patrimoine")
+assert "Net connu" in r.text and "50 derniers" in r.text
+print("wealth OK")
+code = "FR0000000000"
+from portfolio.ledger import valid_isin
+
+code = next(code[:-1] + str(i) for i in range(10) if valid_isin(code[:-1] + str(i)))
+post("instrument_add", isin=code, name="Synthétique", ticker="TEST")
+r = c.get("/parametres?tab=registry")
+assert "Places de cotation documentées" in r.text
+post("watch", isin=code, scope_profile="1", follow="yes")
+r = c.get("/patrimoine?tab=investments")
+assert code in r.text
+print("catalog OK")
+post(
+    "holding",
+    book="1",
+    isin=code,
+    name="Synthétique",
+    units="2.5",
+    average="10",
+    price="12",
+)
+post("movement", book="1", isin=code, side="vente", quantity="1", amount="12", fees="1")
+r = c.get("/patrimoine?tab=dashboard&book=1")
+assert "Rendement latent" in r.text and "Historique des opérations · 1" in r.text
+print("position OK")
+post(
+    "saving_create",
+    scope_profile="1",
+    kind="Programmé",
+    frequency="Mensuel",
+    book="1",
+    isin=code,
+    amount="10",
+    enabled="yes",
+    starts="2025-01-31",
+)
+r = c.get("/patrimoine?tab=projection")
+assert "Reste prévu ce mois" in r.text
+print("plan OK")
+assert (
+    c.post(url, data=dict(action="bank_void", batch=1, agree="yes")).status_code == 403
+)
+post(
+    "plan_new",
+    scope_profile="1",
+    period="2025-01",
+    starts="2025-01-01",
+    account="1",
+    kind="Dépense",
+    name="Fictif",
+    note="",
+    category="",
+    due="31",
+    amount="10",
+    enabled="yes",
+)
+post(
+    "budget_limit",
+    scope_profile="1",
+    period="2025-01",
+    currency="EUR",
+    category="Dépense fixe",
+    amount="50",
+)
+tables = (
+    "manual_account",
+    "manual_mark",
+    "bank_entry",
+    "bank_batch",
+    "budget_limit",
+    "recurring",
+    "recurrence_version",
+    "reminder_rule",
+    "watch_item",
+    "saving_plan",
+    "plan_change",
+    "wealth_mark",
+    "holding",
+    "movement",
+)
+
+
+def snapshot():
+    with closing(admin.connect()) as db:
+        assert not db.execute("PRAGMA foreign_key_check").fetchall()
+        return {
+            name: [
+                tuple(row) for row in db.execute(f"SELECT * FROM {name} ORDER BY rowid")
+            ]
+            for name in tables
+        }
+
+
+before = snapshot()
+assert all(before.values())
+with patch("getpass.getpass", return_value=secrets.token_urlsafe(24)):
+    admin.archive("backup")
+    admin.DB = Path(sandbox.name) / "restored.sqlite"
+    admin.archive("restore")
+    admin.initialize()
+assert before == snapshot()
+print("Encrypted round trip OK")
+c.close()
+sandbox.cleanup()

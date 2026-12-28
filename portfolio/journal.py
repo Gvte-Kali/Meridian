@@ -1,12 +1,27 @@
 """Profile-scoped journal with explicit transfer matching."""
+
 from decimal import Decimal
 from datetime import date
 import secrets
 from .bank_csv import money, day
 
-CATEGORIES = ("À classer","Revenu","Dépense fixe","Dépense variable","Prélèvement",
-              "Frais","Remboursement","Dividende","Intérêts","Virement",
-              "Achat de titres","Vente de titres","Plan","Saveback","Round-up")
+CATEGORIES = (
+    "À classer",
+    "Revenu",
+    "Dépense fixe",
+    "Dépense variable",
+    "Prélèvement",
+    "Frais",
+    "Remboursement",
+    "Dividende",
+    "Intérêts",
+    "Virement",
+    "Achat de titres",
+    "Vente de titres",
+    "Plan",
+    "Saveback",
+    "Round-up",
+)
 
 QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.batch,a.id account,a.name,a.currency
  FROM bank_entry e JOIN bank_batch b ON e.batch=b.id JOIN manual_account a ON a.id=b.account
@@ -14,65 +29,95 @@ QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.batch,a.id account,a.name,
 
 
 def entries(db, owner, clause="", params=()):
-    return db.execute(QUERY+clause,(owner,*params)).fetchall()
+    return db.execute(QUERY + clause, (owner, *params)).fetchall()
 
 
-def manual(db,owner,actor,form):
-    account = db.execute("""SELECT id FROM manual_account WHERE id=? AND owner=?
-        AND archived=0 AND kind!='Dette'""",(form["account"],owner)).fetchone()
+def manual(db, owner, actor, form):
+    account = db.execute(
+        """SELECT id FROM manual_account WHERE id=? AND owner=?
+        AND archived=0 AND kind!='Dette'""",
+        (form["account"], owner),
+    ).fetchone()
     amount = money(form["amount"])
     booked = day(form["booked"])
-    if not account or not amount or date.fromisoformat(booked)>date.today():
+    if not account or not amount or date.fromisoformat(booked) > date.today():
         raise ValueError("Compte, date ou montant invalide.")
-    batch = db.execute("""INSERT INTO bank_batch(account,actor,source,state,added,skipped)
-        VALUES(?,?,'Manuel','active',1,0)""",(account[0],actor)).lastrowid
-    db.execute("""INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount)
-        VALUES(?,?,?, ?,?)""",(batch,secrets.token_hex(16),"manual",booked,format(amount,".2f")))
+    batch = db.execute(
+        """INSERT INTO bank_batch(account,actor,source,state,added,skipped)
+        VALUES(?,?,'Manuel','active',1,0)""",
+        (account[0], actor),
+    ).lastrowid
+    db.execute(
+        """INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount)
+        VALUES(?,?,?, ?,?)""",
+        (batch, secrets.token_hex(16), "manual", booked, format(amount, ".2f")),
+    )
 
 
 def candidates(db, owner, row):
-    return entries(db,owner,""" AND a.id!=? AND a.currency=? AND e.amount=?
+    return entries(
+        db,
+        owner,
+        """ AND a.id!=? AND a.currency=? AND e.amount=?
         AND e.booked BETWEEN date(?, '-3 days') AND date(?, '+3 days')
         AND e.category NOT LIKE 'Interne #%'
-        ORDER BY e.booked,e.id""",(row["account"],row["currency"],
-        format(-Decimal(row["amount"]),".2f"),row["booked"],row["booked"]))
+        ORDER BY e.booked,e.id""",
+        (
+            row["account"],
+            row["currency"],
+            format(-Decimal(row["amount"]), ".2f"),
+            row["booked"],
+            row["booked"],
+        ),
+    )
 
 
-def handle(db,owner,actor,form):
-    if str(owner)!=form.get("scope_profile"):
+def handle(db, owner, actor, form):
+    if str(owner) != form.get("scope_profile"):
         raise ValueError("Profil modifié.")
-    if form["action"]=="entry_manual":
-        return manual(db,owner,actor,form)
-    found = entries(db,owner," AND e.id=?",(form["entry"],))
+    if form["action"] == "entry_manual":
+        return manual(db, owner, actor, form)
+    found = entries(db, owner, " AND e.id=?", (form["entry"],))
     if not found:
         raise ValueError("Opération indisponible.")
     row = found[0]
-    if row["category"]!=form["previous"]:
+    if row["category"] != form["previous"]:
         raise ValueError("Catégorie modifiée. Rechargez la page.")
     if row["category"].startswith("Interne #"):
-        if form["action"]!="entry_unlink":
+        if form["action"] != "entry_unlink":
             raise ValueError("Dissociez le virement avant modification.")
-        db.execute("UPDATE bank_entry SET category='À classer' WHERE id IN (?,?)",
-                   (row["id"],int(row["category"].split("#")[1])))
+        db.execute(
+            "UPDATE bank_entry SET category='À classer' WHERE id IN (?,?)",
+            (row["id"], int(row["category"].split("#")[1])),
+        )
         return
     category = form["category"]
     if form.get("partner"):
-        partner = next((p for p in candidates(db,owner,row) if str(p["id"])==form["partner"]),None)
+        partner = next(
+            (p for p in candidates(db, owner, row) if str(p["id"]) == form["partner"]),
+            None,
+        )
         if not partner:
             raise ValueError("Rapprochement indisponible.")
         category = f"Interne #{partner['id']}"
-        db.execute("UPDATE bank_entry SET category=? WHERE id=?",
-                   (f"Interne #{row['id']}",partner["id"]))
+        db.execute(
+            "UPDATE bank_entry SET category=? WHERE id=?",
+            (f"Interne #{row['id']}", partner["id"]),
+        )
     elif category not in CATEGORIES:
         raise ValueError("Catégorie invalide.")
-    db.execute("UPDATE bank_entry SET category=? WHERE id=?",(category,row["id"]))
+    db.execute("UPDATE bank_entry SET category=? WHERE id=?", (category, row["id"]))
 
 
-def page(db,owner,index):
-    index = int(index) if index.isascii() and index.isdigit() and len(index)<=6 else 0
-    rows = entries(db,owner," ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?",(25*index,))
+def page(db, owner, index):
+    index = int(index) if index.isascii() and index.isdigit() and len(index) <= 6 else 0
+    rows = entries(
+        db, owner, " ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", (25 * index,)
+    )
     items = []
     for r in rows[:25]:
         linked = r["category"].startswith("Interne #")
-        items.append(dict(r,linked=linked,choices=[] if linked else candidates(db,owner,r)))
-    return dict(rows=items,more=len(rows)>25,index=index,categories=CATEGORIES)
+        items.append(
+            dict(r, linked=linked, choices=[] if linked else candidates(db, owner, r))
+        )
+    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES)
