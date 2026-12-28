@@ -41,6 +41,8 @@ def migrate(db):
     if "refund_envelope" not in {r[1] for r in db.execute("PRAGMA table_info(recurring)")}:
         db.execute("ALTER TABLE recurring ADD COLUMN refund_envelope INTEGER REFERENCES expense_envelope(id)")
 
+    db.execute("""CREATE TABLE IF NOT EXISTS occurrence_execution(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, executed TEXT NOT NULL, PRIMARY KEY(item,period))""")
+
     def additional(row, old, end):
         month = old.isoformat()[:7]
         rule = rule_at(db,row["id"],month)
@@ -303,8 +305,11 @@ def handle(db, owner, form):
             if row["variable"] and row["kind"] == "Dépense":
                 raise ValueError("Rapprochez les transactions réelles pour une dépense variable.")
             db.execute("INSERT OR IGNORE INTO confirmed_occurrence VALUES(?,?)",(item,month))
+            if form.get("quick_execution")=="yes":
+                db.execute("INSERT OR IGNORE INTO occurrence_execution VALUES(?,?,?)",(item,month,date.today().isoformat()))
             return
         if action == "plan_unpay":
+            db.execute("DELETE FROM occurrence_execution WHERE item=? AND period=?",(item,month))
             db.execute("DELETE FROM confirmed_occurrence WHERE item=? AND period=?",(item,month))
             db.execute("DELETE FROM paid WHERE item=? AND period=?", (item, month))
             db.execute("DELETE FROM partial_payment WHERE item=? AND period=?", (item,month))
@@ -316,6 +321,7 @@ def handle(db, owner, form):
                 str(e["id"]) == form["entry"] for e in choices(db, owner, row, month)
             ):
                 raise ValueError("Paiement indisponible.")
+            db.execute("DELETE FROM occurrence_execution WHERE item=? AND period=?",(item,month))
             db.execute("DELETE FROM confirmed_occurrence WHERE item=? AND period=?",(item,month))
             table = "partial_payment" if row["variable"] and row["kind"]=="Dépense" else "paid"
             db.execute(f"INSERT INTO {table} VALUES(?,?,?)", (item, month, form["entry"]))
@@ -403,6 +409,7 @@ def calendar_view(db, owner, month, use_cycle=False):
         linked = payments(db,row["id"],period)
         variable, actual, remaining = settlement(row, linked)
         confirmed = bool(db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(row["id"],period)).fetchone())
+        execution = db.execute("SELECT executed FROM occurrence_execution WHERE item=? AND period=?",(row["id"],period)).fetchone() if confirmed else None
         if confirmed:
             remaining = Decimal(0)
         paid = confirmed or bool(linked) and not remaining
@@ -411,10 +418,10 @@ def calendar_view(db, owner, month, use_cycle=False):
                 row,
                 when=when,
                 timing=timing(db,row["id"]),
-                overrun=max(Decimal(0),actual-Decimal(row["amount"])), destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, confirmed=confirmed, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
+                overrun=max(Decimal(0),actual-Decimal(row["amount"])), destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, confirmed=confirmed, executed=execution[0] if execution else None, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
                 options=(
                     choices(db, owner, row, period)
-                    if row["enabled"] and not confirmed and (not paid or variable)
+                    if row["enabled"] and (execution or not confirmed and (not paid or variable))
                     else []
                 ),
             )
@@ -534,6 +541,14 @@ def treasury(db, owner, lines, start, end, today=None):
         amount=r["remaining"]
         when=max(today,r["when"])
         if not amount:
+            if r.get("executed") and not r["linked"]:
+                value=Decimal(r["amount"])
+                if r["executed"] > (a["reference"] or ""):
+                    a["balance"] += value if r["kind"] in ("Salaire","Contribution") else -value
+                if r["kind"]=="Virement interne" and r["destination"] in result:
+                    target=result[r["destination"]]
+                    if r["executed"] > (target["reference"] or ""):
+                        target["balance"] += value
             # Only a confirmed journal pair proves receipt on the destination.
             if r["kind"] == "Virement interne" and r["destination"] in result and r["linked"]:
                 debit = r["linked"][0]
