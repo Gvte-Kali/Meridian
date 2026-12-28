@@ -1,6 +1,6 @@
 {% macro mark(a=none, liability=false, default_kind="Crédit") %}
 {% set debts = ("Dette", "Crédit", "Dette personnelle") %}
-{% set liability = liability or (a and a.kind in debts) %}
+{% set liability = liability or (a is not none and a.kind in debts) %}
 <form method="post">
 {{ token('account_mark') }}
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
@@ -12,13 +12,13 @@
 {% endif %}
 {{ field("Nom", "name", a.name if a else "") }}
 {{ field("Établissement", "bank", a.bank if a else "", required=false) }}
-{{ field("Capital restant dû / montant à rembourser" if liability else "Solde actuel", "balance", a.latest.balance if a else "") }}
-{% if liability %}<small>Saisissez le montant restant à rembourser en positif, hors intérêts futurs non dus.</small>{% else %}<small>Solde du compte à la date indiquée, négatif en cas de découvert.</small>{% endif %}
+{{ field("Capital restant dû / montant à rembourser" if liability else "Solde de référence", "balance", a.latest.balance if a else "") }}
+{% if liability %}<small>Saisissez le montant restant à rembourser en positif, hors intérêts futurs non dus.</small>{% else %}<small>Solde bancaire en fin de journée à la date indiquée, opérations de cette date incluses. Négatif en cas de découvert.</small>{% endif %}
 {{ field("Part personnelle (%)", "share", a.latest.share if a else "100") }}
 {{ field("Taux annuel indicatif (%)", "rate", (a.latest.rate or "") if a else "", required=false) }}
-{{ field("Date du solde", "valued", manual.today, "date") }}
+{{ field("Date de référence", "valued", manual.today, "date") }}
 {{ field("Commentaire", "note", a.note if a else "", required=false) }}
-<button>Enregistrer le relevé</button>
+<button>Enregistrer le solde de référence</button>
 </form>
 {% endmacro %}
 {% macro amount(v,c) %}{{ v|eur if c=="EUR" else (v|plain_decimal ~ " " ~ c) }}{% endmacro %}
@@ -38,14 +38,14 @@
 <article class="account-card">
 <div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if kind else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div></div>
 <div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
-<small>Au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
+<small>Référence au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
 <button type="button" class="account-secondary" data-account-open="account-{{ a.id }}">Voir le compte →</button>
 </article>
 <dialog class="account-dialog" id="account-{{ a.id }}">
 <div class="accounts-heading"><h3>{{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ a.bank }} · {{ a.kind }}</p><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
-{% if not a.archived %}<details><summary>Modifier ou actualiser le solde</summary>{{ mark(a) }}</details>{% endif %}
-<h3>Historique des soldes</h3>
+{% if not a.archived %}<details><summary>Actualiser le solde de référence</summary>{{ mark(a) }}</details>{% endif %}
+<h3>Historique des soldes de référence</h3>
 {% for m in a.history %}<div class="account-history"><span>{{ m.valued|fr_date }}</span><span>{{ m.share }} %</span><span>{{ amount(m.balance,a.currency) }}</span></div>{% endfor %}
 {% if not a.archived %}<form method="post">{{ token('account_archive') }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>{% endif %}
 </dialog>
