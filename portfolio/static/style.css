@@ -367,3 +367,10 @@ main .table-wrap tbody tr:hover{background:color-mix(in srgb,var(--accent-sky) 1
 main .tabs a[aria-current]{box-shadow:inset 0 -3px 0 var(--accent-sky)}
 main .current-available:not(.negative){border-left:3px solid var(--accent-teal)}
 main .current-available.negative{border-left:3px solid var(--accent-amber)}
+
+/* High-contrast available balance in the current budget. */
+main .current-available:not(.negative){color:#1257bb;border-left-color:#1257bb;padding-left:10px}
+:root.dark main .current-available:not(.negative){color:#93c5fd;border-left-color:#93c5fd}
+main .current-available.negative{color:#a64100;padding-left:10px}
+:root.dark main .current-available.negative{color:#ffb86b}
+main .current-available strong{color:inherit}
