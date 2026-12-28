@@ -192,6 +192,11 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action=="rebalance":
+        from . import allocation
+        context["rebalance"] = allocation.simulate(db,owner,form)
+        return
+
     if action=="weight":
         from . import allocation
         return allocation.save(db,owner,form)
@@ -673,7 +678,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if action == "confirm":
                     return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview","rebalance")
                 ):
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):

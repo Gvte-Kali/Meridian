@@ -11,3 +11,7 @@ Repli maximal sur la série chaînée divisée par son maximum courant moins un.
 ## Allocation
 
 Les titres valorisés du profil sont regroupés par ISIN, même si plusieurs portefeuilles les détiennent. Chaque poids divise la valeur connue par la somme valorisée. Un cours absent est signalé, sans valorisation au PRU. Les cibles en pourcentage restent mémorisées par profil et ISIN. Seuls les titres présents et valorisés participent au total des cibles. Le pays ne décrit pas les composants sous-jacents des ETF. Aucune composition de fonds ou exposition de change n’est supposée.
+
+## Simulation par apport
+
+Cibles des titres détenus totalisant 100 %, aucune valorisation absente. Déficit par titre égal au maximum entre zéro et la valeur cible après apport moins la valeur actuelle. Le plafond de chaque achat est proportionnel au déficit, arrondi vers le bas au centime. Retirer les frais fixes déclarés avant de diviser par le prix. Arrondir la quantité vers le bas à l’unité ou à dix décimales si les fractions sont cochées. Arrondir le coût vers le haut au centime. Aucun frais si quantité nulle. Le reliquat reste liquide sans redistribution. Le poids final est calculé sur les titres seuls. Cette méthode indicative ne garantit pas une répartition optimale. Elle ne modifie aucune position.

@@ -12,3 +12,20 @@
 <input type="hidden" name="isin" value="{{ a.isin }}">{{ field('Poids cible (%)','weight',a.target) }}<button>Enregistrer</button></form></details>
 {% endfor %}
 {% else %}<p>Ajoutez des positions avec leurs cours pour mesurer la répartition.</p>{% endif %}</section>
+{% if alloc.total %}
+<section><h2>Simulation par nouvel apport</h2>
+<p>Aucune vente. Les sommes sont réparties au prorata des écarts sous la cible. Les coûts sont arrondis au centime supérieur. Les cours disponibles sont indicatifs. Vérifiez leur date, les frais et les fractions autorisées.</p>
+<form method="post">{{ token('rebalance') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+{{ field('Apport disponible (€)','contribution',form.get('contribution','')) }}
+{{ field('Frais fixes par achat (€)','fee',form.get('fee','')) }}
+<fieldset><legend>Fractions autorisées pour cette simulation</legend>
+{% for a in alloc.assets %}<label><input type="checkbox" name="fraction" value="{{ a.isin }}" {% if rebalance and a.isin in form.getlist('fraction') %}checked{% endif %}>{{ a.name }} · {{ a.isin }} · {{ a.price|eur }}</label>{% endfor %}
+</fieldset><button>Simuler la répartition</button></form>
+{% if rebalance %}
+<h3>Apport {{ rebalance.budget|eur }} · frais {{ rebalance.fees|eur }} · liquidités restantes {{ rebalance.left|eur }}</h3>
+<div class="table-wrap"><table><thead><tr><th>Titre</th><th>Quantité simulée</th><th>Montant</th><th>Frais</th><th>Poids après</th><th>Écart cible</th></tr></thead>
+<tbody>{% for a in rebalance.lines %}<tr><td>{{ a.isin }}</td><td>{{ a.qty|plain_decimal }}</td><td>{{ a.cost|eur }}</td>
+<td>{{ a.charge|eur }}</td><td>{{ a.after }} %</td><td>{{ a.remaining_gap }} points</td></tr>{% endfor %}</tbody></table></div>
+<p>Poids calculés sur les titres uniquement, hors liquidités restantes. Aucune position modifiée.</p>
+{% endif %}</section>{% endif %}

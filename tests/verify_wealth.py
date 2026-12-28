@@ -171,8 +171,23 @@ post(
     source=["a1", "a1", "b1"],
 )
 assert "78.25 %" in c.get("/patrimoine?tab=projection").text
-post("weight",scope_profile="1",isin=code,weight="100")
+post("weight", scope_profile="1", isin=code, weight="100")
 assert "Allocation cible · 100 / 100" in c.get("/patrimoine?tab=analysis").text
+analysis_url = "/patrimoine?tab=analysis"
+r = c.get(analysis_url)
+r = c.post(
+    analysis_url,
+    data=dict(
+        csrf=hidden("csrf"),
+        action="rebalance",
+        scope_profile="1",
+        fee="1",
+        contribution="25",
+        fraction=code,
+    ),
+)
+assert "Aucune position modifiée" in r.text and "liquidités restantes 0,00" in r.text
+assert connect().execute("SELECT units FROM holding").fetchone()[0] == "1.5"
 tables = (
     "target_weight",
     "wealth_goal",
