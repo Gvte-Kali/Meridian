@@ -272,6 +272,9 @@ def write(db, session, form, owner, context):
         from . import budget
         return budget.save(db,owner,form)
 
+    if action in ("expense_category_save","expense_category_toggle"):
+        from . import journal
+        return journal.category_handle(db,owner,form)
     if action in ("entry_manual","entry_classify","entry_unlink"):
         from . import journal
         return journal.handle(db,owner,actor["id"],form)
@@ -959,6 +962,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 context.update(export_settings=exports.last(db,actor["id"],owner),
                                export_tabs=exports.TABS,actor_id=actor["id"])
             if page == "parametres":
+                from . import journal
+                context["expense_categories"] = journal.expense_categories(db,owner)
                 context["tracking_accounts"] = accounts.overview(db,owner)["rows"]
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}
