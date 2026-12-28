@@ -44,7 +44,7 @@ def generic(row):
 
 
 def revolut(row):
-    if row["state"].upper() != "COMPLETED":
+    if row["state"].upper() not in ("COMPLETED", "TERMINÉ", "TERMINÉE", "TERMINÉES", "TERMINÉS", "EFFECTUÉ", "EFFECTUÉE"):
         raise ValueError("opération Revolut non finalisée")
     if row["fee"] and money(row["fee"]):
         raise ValueError("frais Revolut non nuls, montant net à vérifier")
@@ -161,6 +161,14 @@ def parse(raw, currency):
         )
         try:
             header = [k.strip().casefold() for k in next(reader)]
+            aliases = {
+                "date de fin": "completed date", "date de réalisation": "completed date",
+                "date d’achèvement": "completed date", "date d'achèvement": "completed date",
+                "montant": "amount", "devise": "currency", "description": "description",
+                "état": "state", "statut": "state", "frais": "fee",
+            }
+            if ("état" in header or "statut" in header) and "frais" in header:
+                header = [aliases.get(k, k) for k in header]
         except (csv.Error, StopIteration):
             continue
         if {"transaction_id", "account_type", "asset_class", "datetime"} <= set(header):
@@ -187,6 +195,8 @@ def parse(raw, currency):
                     "nombre de colonnes incorrect ou limite de 10 000 opérations"
                 )
             row = dict(zip(header, (s.strip() for s in cells)))
+            if adapt is revolut and row["state"].upper() in ("PENDING", "EN ATTENTE", "REVERTED", "ANNULÉ", "ANNULÉE", "FAILED", "ÉCHOUÉ", "ÉCHOUÉE"):
+                continue
             stamp, amount, code, label = adapt(row)
             if code.upper() != currency or not amount:
                 raise ValueError("devise différente ou montant nul")
