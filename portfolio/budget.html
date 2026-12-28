@@ -18,7 +18,7 @@
 {% for g in budget.groups %}
 <section><h2>{{ g.currency }} · {{ g.now.month }}</h2>
 {% for s in [g.now,g.before] %}
-<h3>{{ s.month }} · {{ s.count }} opération(s)</h3>
+<h3>{{ s.start|fr_date }} – {{ s.end|fr_date }} · {{ s.count }} opération(s)</h3>
 {% if s.missing %}<p role="alert">Résultats partiels · {{ s.missing }} opération(s) à classer ou de signe incohérent.</p>{% endif %}
 {% if s.count %}
 <div class="grid">
