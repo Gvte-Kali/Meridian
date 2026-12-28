@@ -6,7 +6,7 @@
 <input type="hidden" name="scope_profile" value="{{ active.id }}">
 <label>Relevé CSV ou XLSX · moins de 4 Mio<input type="file" name="file" accept=".csv,.tsv,.xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required></label>
 <div data-bank>
-<label>Compte de destination du relevé bancaire
+<label>Compte bancaire de destination (Trade Republic : compte courant)
 <select name="account"><option value="">Choisir un compte</option>
 {% for a in manual.rows if not a.archived and a.kind not in ('Dette','Crédit','Dette personnelle') %}
 <option value="{{ a.id }}">{{ a.bank }} · {{ a.name }} · {{ a.currency }}</option>
@@ -14,7 +14,7 @@
 <a href="/patrimoine?tab=courant#new-account">Ajouter un compte</a>
 </div>
 <div data-tr>
-<h3>Trade Republic</h3>
+<h3>Trade Republic</h3><p>Les opérations courantes identifiées seront enregistrées dans le compte bancaire sélectionné ci-dessus.</p>
 {% for kind in ('PEA','CTO') %}
 {% set key='DEFAULT' if kind=='CTO' else kind %}
 {% if kind in duplicate_kinds %}
