@@ -87,6 +87,12 @@ def preview(db, owner, actor, form, context):
     read_count = len(audit) + len(issues)
     if not parsed and not issues:
         raise ValueError("Le fichier ne contient aucune opération.")
+    account = form.get("account")
+    if not account or not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint') AND currency='EUR'", (account,owner)).fetchone():
+        raise ValueError("Choisissez le compte courant Trade Republic en euros.")
+    labels = {}
+    for item in csv.DictReader(__import__("io").StringIO(source.lstrip("\ufeff"))):
+        labels[item["transaction_id"].lower()] = (item.get("description") or item.get("counterparty_name") or item["type"])[:250]
     mapping = {}
     for account in {e["account_type"] for e in parsed}:
         if not form.get(account):
@@ -130,7 +136,7 @@ def preview(db, owner, actor, form, context):
         db.execute("INSERT INTO transfer_hint VALUES (?,?,?)", (key,uid,hint))
     for code, label in trade.instrument_names(source, valid_isin).items():
         db.execute("INSERT INTO broker_identity VALUES (?,?,?)", (key,code,label))
-    data = dict(lines=audit, known=known, sha256=hashlib.sha256(raw).hexdigest(),
+    data = dict(lines=audit, known=known, current_account=int(account), current_labels=labels, sha256=hashlib.sha256(raw).hexdigest(),
                 applied={e["type"]:current[e["type"]] for e in parsed if e["type"] in current
                          and e["type"] not in trade.TYPES and e["transaction_id"] not in history})
     token = secrets.token_urlsafe(24)
@@ -199,6 +205,7 @@ def confirm(db, owner, actor, form):
     if set(data["known"]) != {e["transaction_id"] for e in parsed} & existing:
         raise ValueError("L’historique a changé. Recommencez l’aperçu.")
     events(db, owner, key)
+    import_current(db, owner, actor, parsed, data)
     for kind, category in data.get("proposed", {}).items():
         if kind in trade.TYPES or category not in trade.CASH_CLASSES:
             raise ValueError("Règle invalide.")
@@ -233,3 +240,46 @@ def benefits(db, owner):
             if line["benefit"]:
                 labels[line["uid"]] = line["benefit"]
     return labels
+
+# DEFAULT also contains securities. Only explicitly identified current-account
+# cash operations are mirrored into the bank journal; keep broker history intact.
+CURRENT_TYPES = {
+    "CARD_TRANSACTION": "Dépense variable",
+    "CARD_TRANSACTION_INTERNATIONAL": "Dépense variable",
+    "CARD_ORDERING_FEE": "Frais",
+    "CUSTOMER_INPAYMENT": "Virement",
+    "CUSTOMER_INBOUND": "Virement",
+    "TRANSFER_IN": "Virement",
+    "TRANSFER_OUT": "Virement",
+    "TRANSFER_INSTANT_INBOUND": "Virement",
+    "TRANSFER_INSTANT_OUTBOUND": "Virement",
+    "TRANSFER_DIRECT_DEBIT_INBOUND": "Prélèvement",
+    "INTEREST_PAYMENT": "Intérêts",
+}
+
+
+def import_current(db, owner, actor, parsed, data):
+    from . import expense_matching, merchant_rules
+    account = data.get("current_account")
+    if not account or not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint') AND currency='EUR'", (account,owner)).fetchone():
+        raise ValueError("Compte courant indisponible. Recommencez l’aperçu.")
+    rows = []
+    for e in parsed:
+        if e["account_type"] != "DEFAULT" or e["type"] not in CURRENT_TYPES:
+            continue
+        uid = "tr:" + e["transaction_id"]
+        old = db.execute("""SELECT a.id,e.booked,e.amount FROM bank_entry e
+            JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account
+            WHERE a.owner=? AND b.state='active' AND e.uid=?""",(owner,uid)).fetchone()
+        if old:
+            if old[0]!=account or old[1]!=e["date"] or Decimal(old[2])!=Decimal(e["amount"]):
+                raise ValueError("Opération Trade Republic déjà associée à un autre compte ou montant.")
+            continue
+        rows.append((uid,uid,e["date"],e["amount"],CURRENT_TYPES[e["type"]],
+                     data.get("current_labels",{}).get(e["transaction_id"],e["type"])))
+    if not rows:
+        return
+    batch = db.execute("""INSERT INTO bank_batch(account,actor,source,state,added,skipped)
+        VALUES (?,?,'Trade Republic','active',?,0)""",(account,actor,len(rows))).lastrowid
+    db.executemany("INSERT INTO bank_entry(batch,uid,fingerprint,booked,amount,category,label) VALUES (?,?,?,?,?,?,?)",
+                   [(batch,*row) for row in rows])
