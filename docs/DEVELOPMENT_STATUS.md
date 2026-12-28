@@ -61,3 +61,5 @@ M26 IN_PROGRESS — 104 tests, ASGI et archives avec contrôles 0600, CSRF, XSS,
 M27 IN_PROGRESS — mise à jour Docker AMD64 testée. ARM64, UmbrelOS, migration intermachine et retour arrière physique non exécutés.
 
 M28 TESTED — 104 tests et microtest XIRR sur AMD64. Charge en conditions réelles sur Pi à qualifier.
+
+M26 IN_PROGRESS — audit pip-audit des 20 paquets Python sans avis connu après correction. Politique de partage des administrateurs inchangée.
