@@ -65,13 +65,12 @@
 {% if tab=='dashboard' %}
 {% if selected_group %}<a href="?tab=investments">← Investissements</a>{% endif %}
 {% if not selected_group %}
-{% if wealth %}{% include "wealth.html" %}{% endif %}
-{% include "overview.html" %}
-<details><summary>Détail des placements</summary><section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
+<nav class="tabs" aria-label="Vue d’ensemble"><a href="?tab=dashboard" {% if request.query_params.get("view")!="placements" %}aria-current="page"{% endif %}>Synthèse</a><a href="?tab=dashboard&amp;view=placements" {% if request.query_params.get("view")=="placements" %}aria-current="page"{% endif %}>Détail des placements</a></nav>
+{% if request.query_params.get("view")!="placements" %}{% if wealth %}{% include "wealth.html" %}{% endif %}{% include "overview.html" %}{% else %}<section class="hero savings"><small>{{ "Épargne totale" if savings.complete else "Épargne connue (partielle)" }} · {{ active.name }}</small><h2>{{ savings.known|eur }}</h2><p>Tous les portefeuilles d’épargne du profil · hors compte courant et espèces non valorisées. Les estimations au prix de revient sont signalées.</p>{{ pie(savings,"Portefeuille") }}<small>{{ eod_status }}</small></section><section class="hero"><small>Valeur des titres · {{ active.name }}</small><h2>{{ total|eur }}</h2>
 Capital investi {{ cost|eur }} · Gain latent {{ delta(gain) }}
 {% if rows and total is none %}<p>Valorisation incomplète. Vérifiez les cours et l’historique.</p>{% endif %}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
-</details>{% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
+{% endif %}{% if summaries %}<section><h3>Tous les profils actifs · Titres {{ combined|eur }}</h3>
 {% for name,value in summaries %}<p>{{ name }} · {{ value|eur }}</p>{% endfor %}
 <a href="/patrimoine">Fermer le récapitulatif</a></section>
 {% elif profiles|length>1 %}<a href="/patrimoine?view=all">Voir tous les profils actifs</a>{% endif %}
