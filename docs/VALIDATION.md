@@ -13,7 +13,7 @@ docker compose -p meridian-review -f compose.yaml -f compose.review.yaml restart
 docker compose -p meridian-review -f compose.yaml -f compose.review.yaml up -d --wait --no-build
 ```
 
-Le script de test emploie la commande Docker de l’hôte et une base éphémère. Aucun socket Docker dans le service. Pour les développeurs, tests/verify_wealth.py exécute le parcours HTTP et la comparaison de 19 tables après restauration dans un répertoire temporaire, avec les dépendances Python de requirements.txt et httpx de test. Lancer depuis la racine avec PYTHONPATH=. et les assertions actives.
+Le script de test emploie la commande Docker de l’hôte et une base éphémère. Aucun socket Docker dans le service. Pour les développeurs, tests/verify_wealth.py exécute le parcours HTTP et la comparaison de 25 tables après restauration dans un répertoire temporaire, avec les dépendances Python de requirements.txt et httpx de test. Lancer depuis la racine avec PYTHONPATH=. et les assertions actives.
 
 ## Contrôles restants
 
@@ -26,3 +26,5 @@ Le script de test emploie la commande Docker de l’hôte et une base éphémèr
 - [ ] Rejouer les parcours précédents sous Docker Desktop, NAS et UmbrelOS lorsque ces systèmes sont disponibles. Aucun de ces environnements n’est certifié ici.
 
 En cas d’erreur de démarrage, contrôler l’espace disque, le port, les droits du volume pour UID 10001 et les journaux du projet de recette. Ne pas communiquer les fichiers SQLite, clés ou relevés.
+
+Exécuter également `python tests/verify_readers.py` dans le même environnement pour contrôler le cloisonnement des lecteurs et la révocation. Pour Docker avec le pilote vfs, prévoir plusieurs Gio libres avant de reconstruire. Contrôler avec `df -h .` et `docker system df`. Conserver les volumes de données et de sauvegarde.

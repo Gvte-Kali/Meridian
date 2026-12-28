@@ -5,8 +5,8 @@
 | Statut | Modules et portée |
 |---|---|
 | IMPLEMENTED | M0 audit, M29 documentation de recette |
-| TESTED | M1–M2 sur AMD64, M4–M10 sur données synthétiques, M12, M14–M16, M18, M20, M22 hors ligne, M23–M25, M28 |
-| IN_PROGRESS | M3 revue ergonomique, M11 rapprochement automatique des variations et apports, M13 devises et opérations sur titres, M17 exposition ETF détaillée, M19 fournisseurs, M21 fondamentaux, M26 isolation et sécurité, M27 déploiement matériel |
+| TESTED | M1–M2 sur AMD64, M3 sur Chromium (largeurs), M4–M18 sur données synthétiques et saisies manuelles, M20, M21 sur relevés manuels, M22 hors ligne, M23–M25, M26 lecteurs limités, M28 |
+| IN_PROGRESS | M3 ergonomie tactile, M11 automatisation des flux, M13 imports hors EUR, M19 fournisseurs, M26 audit complet, M27 déploiement matériel |
 | BLOCKED | Validation sur exports réels autorisés, Google Sheets réel, matériel ARM64 et autres systèmes absents de la recette |
 | NOT_STARTED | Recette humaine finale et mise en production |
 | VALIDATED | Aucun module déclaré validé par l’utilisateur |
@@ -92,3 +92,5 @@ M21 TESTED — 109 tests, formulaire ETF et lecture ASGI, 22 tables restaurées.
 M11 TESTED — 110 tests, dont dates, retraits, valeurs négatives, devises et couverture. Rendu ASGI et transferts vérifiés. Flux déclarés dans Analyses.
 
 M13 TESTED — 111 tests et contrôle ASGI de division, ancien cours écarté et nouveau cours valorisé. 25 tables restaurées. Imports courtier en EUR, pas de soulte ni de changement d’ISIN.
+
+M3 TESTED — montant net et devise séparés sur la synthèse. Migration v4 et contrôle Chromium sur 12 pages en deux largeurs. Recette tactile en attente.

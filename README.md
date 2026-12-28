@@ -38,3 +38,7 @@ Pour une vérification automatisée sans réseau après construction, lancer `te
 ## Partager une synthèse en lecture seule
 
 Dans **Paramètres → Utilisateurs**, choisir **Créer un accès en lecture seule** et sélectionner le profil. Le lecteur voit les totaux, la capacité d’épargne et les positions de ce seul profil. Il ne voit ni les libellés bancaires ni les autres patrimoines et ne peut pas modifier les opérations. Désactiver le compte pour révoquer son accès. Les anciens comptes restent administrateurs de toute l’installation.
+
+## Suivre ses investissements
+
+Pour les opérations manuelles en devises, conserver le justificatif du taux et saisir les frais en euros. Après une division de titres, renseigner un nouveau cours. Les imports de titres restent limités aux opérations en euros. Les compositions d’ETF et relevés annuels sont à renseigner avec leur date et leur source. Voir le [guide du marché](docs/MARKET.md) et les [limites de la recette](docs/DEVELOPMENT_STATUS.md).

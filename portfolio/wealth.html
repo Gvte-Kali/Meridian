@@ -2,7 +2,7 @@
 <small>Patrimoine · {{ active.name }} · dernières valeurs disponibles</small>
 {% for code,g in wealth.groups.items() %}
 {% if g.observed %}
-<h2>Net connu · {{ g.net|plain_decimal }} {{ code }}</h2>
+<h2 class="net-total"><span>Net connu</span> {{ g.net|plain_decimal }} <span>{{ code }}</span></h2>
 <div class="grid"><article>Actifs bruts<h3>{{ g.gross|plain_decimal }}</h3></article>
 <article>Passifs<h3>{{ g.debt|plain_decimal }}</h3></article>
 {% if g.budget.count %}<article>Capacité d’épargne · journal {{ g.budget.month }}

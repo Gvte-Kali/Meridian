@@ -200,3 +200,7 @@ nav a[aria-current="page"] {font-weight:750;text-decoration:underline;text-under
 .mobile-tools details[open] > nav {max-height:70dvh;overflow-y:auto}
 #research-prompt {width:100%;max-width:100%;box-sizing:border-box;font:inherit;color:inherit;background:transparent}
 main.reader {padding-inline:clamp(14px,4vw,36px)}
+.hero .net-total {line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.net-total span {font-size:0.55em;letter-spacing:normal}
+.net-total span:first-child {display:block;font-size:1rem;margin-block:1rem .25rem}
+.hero article h3 {overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

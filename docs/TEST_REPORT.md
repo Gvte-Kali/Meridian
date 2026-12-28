@@ -57,3 +57,11 @@ M21 TESTED — 109 tests, formulaire ETF et lecture ASGI, 22 tables restaurées.
 M11 TESTED — 110 tests, dont dates, retraits, valeurs négatives, devises et couverture. Rendu ASGI et transferts vérifiés. Flux déclarés dans Analyses.
 
 M13 TESTED — 111 tests et contrôle ASGI de division, ancien cours écarté et nouveau cours valorisé. 25 tables restaurées. Imports courtier en EUR, pas de soulte ni de changement d’ISIN.
+
+## Recette M3 et migration v4
+
+Après saturation du stockage vfs et libération de caches et d’images de construction Meridian sans étiquette, démarrage sain de la nouvelle image AMD64 sur les volumes de recette conservés. Une valorisation manuelle présente, user_version 4, quick_check ok, aucune violation de clé étrangère, copie préalable en 0600.
+
+Chromium automatisé sur le service de recette connecté, 375 et 1280 px de large, hauteur 812 px. Douze parcours par largeur (sept vues patrimoine, simulateur, activité et trois vues paramètres). Réponses finales 200, en-têtes présents, aucun débordement horizontal du document ni exception JavaScript observée. Ce contrôle accepte les redirections et ne valide ni le tactile ni chaque interaction.
+
+Suite Python hors conteneur de recette, 59 + 52 tests réussis, verify_wealth, verify_archive, verify_readers et verify_sheets réussis. Google simulé. Avertissement de dépréciation Starlette sur httpx dans le client de test. Aucune nouvelle dépendance applicative.
