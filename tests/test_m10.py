@@ -143,3 +143,42 @@ class Acceptance(unittest.TestCase):
         self.pay("-120")
         reminders.tick(self.db,now)
         self.assertFalse(self.db.execute("SELECT 1 FROM reminder WHERE visible").fetchall())
+
+    def test_savings_excluded_even_after_manual_classification(self):
+        self.plan(kind="Plan d’épargne")
+        self.pay("-200")
+        self.db.execute("UPDATE bank_entry SET category='Dépense fixe' WHERE id=1")
+        result=budget.summary(self.db,1,"2024-02","EUR")
+        self.assertEqual((result["expenses"],result["excluded"]),(0,1))
+        self.assertEqual(accounts.overview(self.db,1)["rows"][0]["balance"],440)
+
+    def test_suspended_and_wrong_account(self):
+        self.account("B")
+        self.plan(enabled="")
+        with self.assertRaises(ValueError):
+            self.pay("-1")
+        self.plan()
+        with self.assertRaises(ValueError):
+            self.pay("-1",item="2",account="2")
+        with self.assertRaises(ValueError):
+            self.plan("plan_pay",item="2",period="2024-03",entry="1")
+        with self.assertRaises(ValueError):
+            self.plan("plan_pay",item="2",scope_profile="2",entry="1")
+
+    def test_cash_shortfall_and_distinct_currencies(self):
+        self.account("B",currency="USD",balance="-5")
+        self.plan(amount="700")
+        self.plan(kind="Salaire",amount="100")
+        a,b=schedule.treasury(self.db,1,self.view()["lines"],"2024-02-01","2024-03-01","2024-02-28")
+        self.assertEqual((a["shortfall"],a["shortfall_date"],a["closing"]),(60,"2024-02-28",40))
+        self.assertEqual((b["currency"],b["available"],b["shortfall"]),("USD",-5,5))
+
+    def test_cycle_real_and_forecast(self):
+        self.plan("cycle_save",mode="end",cycle_day="28")
+        self.plan(starts="2024-12-28",ends="2024-12-28",kind="Salaire",amount="1000")
+        self.plan(due="27",starts="2025-01-27",ends="2025-01-27")
+        for day in ("2024-12-27","2024-12-28","2025-01-27","2025-01-28"):
+            journal.manual(self.db,1,1,dict(account="1",booked=day,amount="-15"))
+        self.db.execute("UPDATE bank_entry SET category='Frais'")
+        self.assertEqual(budget.view(self.db,1,"2025-01")["groups"][0]["now"]["expenses"],30)
+        self.assertEqual([r["when"] for r in self.view("2025-01")["lines"]],["2024-12-28","2025-01-27"])

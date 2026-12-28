@@ -1,6 +1,7 @@
 """Standalone synthetic ASGI and encrypted transfer smoke test, never use a real DB."""
 
 import os
+import sqlite3
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -32,7 +33,7 @@ def post(action, **data):
 r = post(
     "login",
     username="testuser",
-    password=secrets.token_urlsafe(24),
+    password=os.environ["UX_PASSWORD"] if os.environ.get("M10_UI")=="1" else secrets.token_urlsafe(24),
     code=connect().execute("select value from config where key='setup'").fetchone()[0],
 )
 assert "Se déconnecter" in r.text, re.findall('role="alert".{0,80}', r.text)
@@ -97,6 +98,9 @@ r = c.post(
 assert "Confirmer 1" in r.text
 r = post("bank_confirm", account="1", scope_profile="1", review=hidden("review"))
 assert "1 ajoutées" in r.text
+with closing(sqlite3.connect(next(admin.ROOT.glob("import-*.sqlite")))) as saved:
+    assert saved.execute("PRAGMA integrity_check").fetchone()[0]=="ok"
+    assert saved.execute("SELECT COUNT(*) FROM bank_entry").fetchone()[0]==1
 print("bank OK")
 r = c.get("/patrimoine?tab=budget&month=2025-01")
 assert "Résultats partiels" in r.text and "01/12/2024" in r.text and "31/12/2024" in r.text
@@ -376,6 +380,14 @@ assert c.get(url).headers["cache-control"] == "no-store"
 assert (
     "Se déconnecter" not in TestClient(app, base_url="http://localhost").get(url).text
 )
+if os.environ.get("M10_UI")=="1":
+    from datetime import date
+    import uvicorn
+    first=date.today().isoformat()[:7]+"-01"
+    post("account_mark",scope_profile="1",account="1",name="Compte partagé",balance="120,50",valued="2025-01-02",share="50")
+    for name,kind,amount,day in [("Salaire démo","Salaire","1800","2"),("Courses","Dépense","200","15"),("Placement","Plan d’épargne","120","19")]:
+        post("plan_new",scope_profile="1",period=first[:7],starts=first,account="1",kind=kind,name=name,note="",category="Test",due=day,amount=amount,enabled="yes",variable="yes" if name=="Courses" else "")
+    uvicorn.run(app,host="127.0.0.1",port=8108,access_log=False)
 before = snapshot()
 assert all(before.values())
 with patch("getpass.getpass", return_value=secrets.token_urlsafe(24)):

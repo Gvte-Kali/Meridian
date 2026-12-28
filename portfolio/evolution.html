@@ -6,11 +6,11 @@
 <svg viewBox="0 0 800 180" width="100%" role="img" aria-label="Valeurs observées par ordre de saisie en {{ series.currency }}">
 {% for point in series.points %}
 <circle cx="{{ point.x }}" cy="{{ point.y }}" r="8" stroke="currentColor" stroke-width="2" fill="{{ 'none' if point.partial else 'currentColor' }}">
-<title>{{ point.day }} UTC · {{ point.net|plain_decimal }} {{ series.currency }}{% if point.partial %} · partiel{% endif %}</title>
+<title>{{ (point.day)|fr_date }} UTC · {{ point.net|plain_decimal }} {{ series.currency }}{% if point.partial %} · partiel{% endif %}</title>
 </circle>
 {% endfor %}
 </svg>
-<p>{{ series.points[0].day }} → {{ series.points[-1].day }} UTC · minimum {{ series.low|plain_decimal }} · maximum {{ series.high|plain_decimal }}</p>
+<p>{{ (series.points[0].day)|fr_date }} → {{ (series.points[-1].day)|fr_date }} UTC · minimum {{ series.low|plain_decimal }} · maximum {{ series.high|plain_decimal }}</p>
 <details><summary>Lire le graphique</summary><small>Un point par relevé, espacement uniforme. Cercle vide si des valeurs manquent. Un changement de périmètre, un apport ou un retrait peut modifier le net.</small></details>
 </article>
 {% else %}<p>Deux relevés dans la même devise sont nécessaires pour comparer cette période.</p>
@@ -21,7 +21,7 @@
 <h3>{{ f.name }}</h3>
 {% if f.attribution %}
 {% set a=f.attribution %}
-<p>{{ a.start }} → {{ a.end }} · variation du portefeuille {{ delta(a.change) }}</p>
+<p>{{ (a.start)|fr_date }} → {{ (a.end)|fr_date }} · variation du portefeuille {{ delta(a.change) }}</p>
 <div class="grid"><article>Apports<h3>{{ a.inflow|eur }}</h3></article>
 <article>Retraits<h3>{{ a.outflow|eur }}</h3></article>
 <article>Résultat hors flux<h3>{{ delta(a.profit) }}</h3></article></div>

@@ -350,7 +350,7 @@ def treasury(db, owner, lines, start, end, today=None):
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
             balance=a["balance"],reference=a["latest"]["valued"],events=[],days=[],
-            fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
+            saving=Decimal(0),plans=Decimal(0),fixed=Decimal(0),variable=Decimal(0),investments=Decimal(0),transfers=Decimal(0),income=Decimal(0))
     for r in lines:
         if not r["enabled"] or r["account"] not in result:
             continue
@@ -372,6 +372,8 @@ def treasury(db, owner, lines, start, end, today=None):
         a["events"].append(dict(when=when,name=r["name"],amount=amount if incoming else -amount,overdue=r["when"]<today))
         key="income" if incoming else "transfers" if r["kind"]=="Virement interne" else "investments" if r["kind"] in ("Épargne","Plan d’épargne") else "variable" if r["variable"] else "fixed"
         a[key]+=amount
+        if key=="investments":
+            a["plans" if r["kind"]=="Plan d’épargne" else "saving"] += amount
         if r["kind"]=="Virement interne" and r["destination"] in result:
             target=result[r["destination"]]
             if target["currency"]==a["currency"]:

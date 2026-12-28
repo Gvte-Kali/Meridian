@@ -737,7 +737,7 @@ async def index(request: Request, page: str = "patrimoine"):
                         persistence.remember(db, session["uid"], owner, form)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
-                if action == "confirm":
+                if action in ("confirm","bank_confirm"):
                     try:
                         persistence.snapshot(db)
                     except (OSError, sqlite3.Error):

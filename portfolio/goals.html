@@ -2,7 +2,7 @@
 <p>Chaque objectif suit ses comptes indépendamment. Les objectifs ne sont jamais additionnés au patrimoine. Projection sans rendement, premier versement dans un mois. PEA et CTO limités aux titres valorisés.</p>
 {% for g in goals.items_list %}
 <details><summary>{{ g.name }} · {{ g.current if g.current is not none else 'Valeur incomplète' }} / {{ g.target }} {{ g.currency }}{% if g.progress is not none %} · {{ g.progress }} %{% endif %}</summary>
-<p>{{ g.labels|join(', ') }} · Cible {{ g.deadline or 'sans échéance' }} · {{ g.monthly }} par mois · projection {{ g.estimate or 'indisponible' }}</p>
+<p>{{ g.labels|join(', ') }} · Cible {{ (g.deadline or 'sans échéance')|fr_date }} · {{ g.monthly }} par mois · projection {{ (g.estimate or 'indisponible')|fr_date }}</p>
 <form method="post">{{ token('goal_archive') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
 <input type="hidden" name="goal" value="{{ g.id }}"><button>Archiver</button></form></details>
 {% endfor %}
