@@ -1,0 +1,14 @@
+<section><h2>Diversification des titres · {{ active.name }}</h2>
+<p>Base connue {{ alloc.total|eur }} · hors espèces. Le pays et le secteur décrivent le titre, sans transparisation des ETF. La devise de valorisation ne mesure pas le risque de change.</p>
+{% if alloc.missing %}<p>Couverture partielle · {{ alloc.missing|join(', ') }} sans valeur exploitable.</p>{% endif %}
+{% if alloc.total %}
+{% for label,d in alloc.breakdown.items() %}
+<details><summary>{{ label }} · renseigné pour {{ d.coverage }} % de la valeur connue</summary>
+{% for k,v,w in d.lines %}<p>{{ k }} · {{ v|eur }} · {{ w }} %</p>{% endfor %}</details>{% endfor %}
+<h3>Allocation cible · {{ alloc.assigned }} / 100 %</h3>
+{% for a in alloc.assets %}
+<details><summary>{{ a.name }} · {{ a.isin }} · {{ a.weight }} % · cible {{ a.target }} % · écart {{ a.gap }} points</summary>
+<form method="post">{{ token('weight') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="isin" value="{{ a.isin }}">{{ field('Poids cible (%)','weight',a.target) }}<button>Enregistrer</button></form></details>
+{% endfor %}
+{% else %}<p>Ajoutez des positions avec leurs cours pour mesurer la répartition.</p>{% endif %}</section>

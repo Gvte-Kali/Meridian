@@ -171,7 +171,10 @@ post(
     source=["a1", "a1", "b1"],
 )
 assert "78.25 %" in c.get("/patrimoine?tab=projection").text
+post("weight",scope_profile="1",isin=code,weight="100")
+assert "Allocation cible · 100 / 100" in c.get("/patrimoine?tab=analysis").text
 tables = (
+    "target_weight",
     "wealth_goal",
     "goal_source",
     "performance_mark",

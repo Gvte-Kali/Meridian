@@ -102,6 +102,7 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% elif tab=='budget' %}{% include 'budget.html' %}
 {% elif tab=='analysis' %}
 {% include 'performance.html' %}
+{% include 'allocation.html' %}
 <section><h2>Allocation · {{ active.name }}</h2>
 {{ pie(savings,"Portefeuilles") }}</section>
 <section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>

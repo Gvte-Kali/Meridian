@@ -7,3 +7,7 @@ Pour chaque intervalle, le facteur net est (valeur finale − flux externe sign�
 Le XIRR annualisé résout la somme des flux investisseur actualisés à zéro, convention jours réels / 365. Capital initial et apports négatifs, retraits positifs et liquidation fictive à la dernière valeur. Dichotomie sur 1 + taux entre 0,000001 et 1001, seulement pour un changement de signe et une racine encadrée. Une base nulle en cours de série empêche le calcul de l’ensemble des ratios.
 
 Repli maximal sur la série chaînée divisée par son maximum courant moins un. Volatilité par intervalle égale à l’écart-type échantillonnal sur au moins deux rendements espacés du même nombre de jours. Pas d’annualisation implicite. Benchmark égal au rapport des niveaux final et initial moins un. Performance réelle égale au facteur TWR divisé par le rapport des indices de prix moins un. Utiliser des séries cohérentes. Taux arrondis au centième de point, demi au supérieur en valeur absolue. Ces mesures décrivent la période observée.
+
+## Allocation
+
+Les titres valorisés du profil sont regroupés par ISIN, même si plusieurs portefeuilles les détiennent. Chaque poids divise la valeur connue par la somme valorisée. Un cours absent est signalé, sans valorisation au PRU. Les cibles en pourcentage restent mémorisées par profil et ISIN. Seuls les titres présents et valorisés participent au total des cibles. Le pays ne décrit pas les composants sous-jacents des ETF. Aucune composition de fonds ou exposition de change n’est supposée.

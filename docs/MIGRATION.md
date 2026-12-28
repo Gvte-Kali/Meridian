@@ -30,3 +30,4 @@ M12 — La présence de watch_item indique désormais que les ajouts cumulés M5
 M14 — Le repère cumulatif v3 devient plan_fill. Copie avant création du module de plans. Tables incluses dans les archives SQLite, restauration spécifique à requalifier.
 M15 — performance_mark devient le repère de sauvegarde préalable v3. Les relevés déclaratifs sont distincts des positions et du patrimoine.
 M16 — goal_source sert de repère de sauvegarde v3. Les associations et objectifs ont été vérifiés après transfert.
+M17 — target_weight est le repère v3 de la copie cumulative avant migration.

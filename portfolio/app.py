@@ -192,6 +192,10 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if action=="weight":
+        from . import allocation
+        return allocation.save(db,owner,form)
+
     if action in ("goal_create","goal_archive"):
         from . import goals
         return goals.save(db,owner,form)
@@ -743,6 +747,9 @@ async def index(request: Request, page: str = "patrimoine"):
                 if position.get("at"):
                     age = datetime.now(UTC) - datetime.fromisoformat(position["at"])
                     position["stale"] = age.total_seconds() > (4*86400 if position.get("source","").startswith("EODHD") else 3600)
+            if page=="patrimoine" and context["tab"]=="analysis":
+                from . import allocation
+                context["alloc"] = allocation.view(db,owner,rows)
             opened = [p for p in rows if p["quantity"] != 0]
             total = (
                 sum(p["value"] for p in opened)
