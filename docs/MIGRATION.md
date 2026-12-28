@@ -39,3 +39,19 @@ Les archives locales de migration restent sensibles et ne remplacent pas une sau
 Cette version remplace le mécanisme de repérage v3 décrit plus haut. Une base v1, v2 ou v3 est sauvegardée dans /data/before-v4-*.sqlite avant modification. La colonne nullable login_user.access_profile conserve les comptes existants comme administrateurs. Les nouveaux lecteurs ne peuvent voir que le profil lié. Les anciens programmes ne comprennent pas ce rôle. Ne jamais abaisser user_version. Pour revenir à l’ancienne version, utiliser exclusivement une sauvegarde créée avant le passage en v4, sur un volume séparé.
 
 La présence de share_split sert de repère cumulatif sur les premières bases v4. Le transfert inclut fund_report, constituent, issuer_record, whole_security, conversion_note et share_split.
+
+## M10 — Essai et retour arrière
+
+Rester dans un clone de recette distinct. La CLI meridian update cible main et ne doit pas servir à installer cette branche. Le démarrage sur une base v4 dépourvue de share_split, bank_balance_mark, partial_payment, recurrence_override ou budget_cycle crée une copie locale 0600 avant ajout des tables. Le numéro de version reste 4. La copie locale est en clair.
+
+Pour une première recette sur Pi, choisir un port libre et un nom de projet inutilisé. Ces commandes n’utilisent ni le répertoire ni les volumes historiques.
+
+```bash
+git clone --branch fix/m10-financial-validation https://github.com/Gvte-Kali/Meridian.git meridian-m10
+cd meridian-m10
+export MERIDIAN_PORT=8117
+docker compose -p meridian-m10 -f compose.yaml -f compose.review.yaml up -d --build --wait
+docker compose -p meridian-m10 -f compose.yaml -f compose.review.yaml exec -T app python -m portfolio.admin setup
+```
+
+Avant une mise à jour de cette recette, relever le commit par git rev-parse HEAD et suivre la sauvegarde chiffrée ci-dessus en remplaçant meridian-review par meridian-m10. Vérifier la copie hors machine, puis git pull --ff-only et répéter la commande up. Pour revenir en arrière, arrêter ce projet par la commande Compose stop. Repartir du commit précédent avec son archive antérieure dans un projet de restauration distinct comme indiqué plus haut. Ne jamais présenter le volume migré à un ancien programme. Ne pas supprimer les volumes.

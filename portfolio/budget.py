@@ -66,6 +66,14 @@ def summary(db, owner, month, currency, settings=None):
         " AND e.booked >= ? AND e.booked < ? AND a.currency=?",
         (start.isoformat(), end.isoformat(), currency),
     )
+    # Explicit matches take precedence over a later generic category.
+    # Unlinking restores the original classification without rewriting the journal.
+    matched = dict(db.execute(
+        """SELECT p.entry,r.kind FROM paid p JOIN recurring r ON r.id=p.item
+           JOIN bank_entry e ON e.id=p.entry JOIN bank_batch b ON b.id=e.batch
+           WHERE r.owner=? AND r.account=b.account AND b.state='active'
+             AND e.booked>=? AND e.booked<?""",
+        (owner,start.isoformat(),end.isoformat())))
     limits = {
         r[0]: Decimal(r[1])
         for r in db.execute(
@@ -79,8 +87,13 @@ def summary(db, owner, month, currency, settings=None):
     missing = transfers = excluded = 0
     for row in rows:
         kind, amount = row["category"], Decimal(row["amount"])
-        if kind.startswith("Interne #") or kind == "Virement":
+        purpose = matched.get(row["id"])
+        if purpose=="Virement interne" or kind.startswith("Interne #") or kind == "Virement":
             transfers += 1
+        elif purpose in ("Plan d’épargne","Épargne"):
+            excluded += 1
+        elif purpose=="Salaire" and amount > 0:
+            revenue += amount
         elif kind in SPENDING and amount < 0:
             spent[kind] -= amount
         elif kind in INCOME and amount > 0:

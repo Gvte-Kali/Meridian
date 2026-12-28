@@ -1,10 +1,10 @@
-{% macro rule(item,pref,profile,csrf) %}
+{% macro rule(item,pref,profile,csrf,period='') %}
 <form method="post">
 <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reminder_rule">
 <input type="hidden" name="scope_profile" value="{{ profile }}"><input type="hidden" name="item" value="{{ item }}">
 <label><input type="checkbox" name="enabled" value="yes" {% if pref.enabled %}checked{% endif %}>Activer</label>
-<label>Jours avant (0 = jour même)<input list="delays-{{ item }}" name="delays" value="{{ pref.delays }}" required></label>
-<datalist id="delays-{{ item }}">{% for n in [0,1,2,3,5,7,14,30] %}<option value="{{ n }}">{{ "Jour même" if n==0 else "J−" ~ n }}</option>{% endfor %}</datalist>
+<label>Jours avant (0 = jour même)<input list="delays-{{ item }}-{{ period }}" name="delays" value="{{ pref.delays }}" required></label>
+<datalist id="delays-{{ item }}-{{ period }}">{% for n in [0,1,2,3,5,7,14,30] %}<option value="{{ n }}">{{ "Jour même" if n==0 else "J−" ~ n }}</option>{% endfor %}</datalist>
 <label>Heure<input type="time" name="clock" value="{{ pref.clock }}" required></label>
 <label>Fuseau horaire IANA<input name="zone" value="{{ pref.zone }}" required></label>
 {% if item %}<label><input type="checkbox" name="inherit" value="yes">Reprendre les préférences générales</label>{% endif %}

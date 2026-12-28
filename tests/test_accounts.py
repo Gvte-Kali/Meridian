@@ -13,6 +13,8 @@ class Accounts(unittest.TestCase):
             CREATE TABLE profile(id INTEGER PRIMARY KEY);
             INSERT INTO profile VALUES(1),(2);""")
         accounts.migrate(self.db)
+        from portfolio import banking
+        banking.migrate(self.db)
         self.form = dict(name="Test",bank="Banque",kind="Joint",currency="EUR",
                          balance="100,01",share="50",valued="2025-01-31")
 

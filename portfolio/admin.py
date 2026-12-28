@@ -85,7 +85,9 @@ def initialize():
             raise RuntimeError("Schéma SQLite incompatible")
         if version in (1, 2, 3):
             before_migration(4)
-        elif version == 4 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='share_split'").fetchone():
+        elif version == 4 and db.execute("""SELECT count(*) FROM sqlite_master WHERE type='table'
+                AND name IN ('share_split','bank_balance_mark','partial_payment',
+                             'recurrence_override','budget_cycle')""").fetchone()[0] != 5:
             before_migration(4)
         if version == 0:
             for statement in SCHEMA.split(";"):

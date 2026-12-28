@@ -43,7 +43,7 @@
 </article>
 <dialog class="account-dialog" id="account-{{ a.id }}">
 <div class="accounts-heading"><h3>{{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
-<p>{{ a.bank }} · {{ a.kind }}</p><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
+<p>{{ a.bank }} · {{ a.kind }}</p><small>Part personnelle · {{ a.latest.share }} %</small><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
 {% if not a.archived %}<details><summary>Actualiser le solde de référence</summary>{{ mark(a) }}</details>{% endif %}
 {% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<div class="account-history"><span>Solde de référence</span><span>{{ a.latest.valued|fr_date }}</span><span>{{ amount(a.latest.balance,a.currency) }}</span></div><div class="account-history"><span>Flux depuis la référence</span><span>{{ a.movement_count }} op.</span><span>{{ amount(a.movements,a.currency) }}</span></div>{% endif %}<h3>Historique des soldes de référence</h3>
 {% for m in a.history %}<div class="account-history"><span>{{ m.valued|fr_date }}</span><span>{{ m.share }} %</span><span>{{ amount(m.balance,a.currency) }}</span></div>{% endfor %}

@@ -73,3 +73,7 @@ Suite Python hors conteneur de recette, 59 + 52 tests réussis, verify_wealth, v
 Après la dernière correction de l’état vide, tests/ux.cjs sur service ASGI synthétique local 127.0.0.1:8108 avec Chromium et Playwright de test. Utilisateur testuser et mot de passe éphémère UX_PASSWORD. 10 routes × 8 largeurs (320, 360, 375, 390, 430, 768, 1024, 1440), hauteur 830. Contrôle du débordement document et main, accès import, taille des raccourcis et liens d’en-tête. Navigation Plus, journal, dépenses, instrument, aperçu CSV et changement de thème aller-retour réussis. Premier essai de thème corrigé pour attendre le contenu visible dans main sous html.dark, la racine seule étant sans hauteur avec le conteneur mobile fixe. [Captures](UX_REVIEW.md).
 
 Non exécutés dans ce cycle — reconstruction Docker (espace limité), installation et mise à jour réelles, ARM64, restauration sur matériel, Tailscale réel, interactions tactiles physiques, Google réel, audit exhaustif de sécurité. Aucun déploiement.
+
+## M10 — recette financière
+
+[Rapport, preuves et captures](M10_REPORT.md). Base d91195d. 135 tests Python réussis sans échec ni test ignoré sur l’environnement temporaire et dans Docker AMD64. Deux parcours Chromium réussis après adaptation aux écrans en vigueur. Restauration chiffrée supplémentaire de 13 tables remplies. ARM64, Serve réel et installation physique non validés.

@@ -16,7 +16,7 @@
 {% else %}
 <p>Journal bancaire du profil, montants entiers des comptes joints, hors registre Trade Republic. Les virements et investissements sont exclus. <a href="?tab=budget&amp;view=journal">Classer les opérations →</a></p>
 {% for g in budget.groups %}
-<section><h2>{{ g.currency }} · {{ g.now.month }}</h2>
+<section><h2>{{ g.currency }} · Budget réel</h2>
 {% for s in [g.now,g.before] %}
 <h3>{{ s.start|fr_date }} – {{ s.end|fr_date }} · {{ s.count }} opération(s)</h3>
 {% if s.missing %}<p role="alert">Résultats partiels · {{ s.missing }} opération(s) à classer ou de signe incohérent.</p>{% endif %}

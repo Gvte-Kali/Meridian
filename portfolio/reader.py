@@ -1,7 +1,7 @@
 """Small, explicit data projection for a single-profile reader."""
 from datetime import date
 
-from . import budget, ledger, wealth
+from . import budget, ledger, wealth, schedule
 
 
 def summary(db, owner):
@@ -12,10 +12,12 @@ def summary(db, owner):
         return None
     positions = list(ledger.positions(db, owner).values())
     totals = wealth.totals(db, owner, positions)
-    month = date.today().isoformat()[:7]
+    settings = schedule.cycle_settings(db,owner)
+    month = schedule.cycle_month(date.today(),settings)
+    start, end = schedule.cycle_bounds(month, settings)
     balances = []
     for currency, group in totals.items():
-        current = budget.summary(db, owner, month, currency)
+        current = budget.summary(db, owner, month, currency, settings)
         balances.append(dict(
             currency=currency,
             net=group["net"] if group["observed"] else None,
@@ -29,4 +31,4 @@ def summary(db, owner):
         {key: p.get(key) for key in ("kind","isin","name","quantity","cost","value","gain")}
         for p in positions if p["quantity"] != 0
     ]
-    return dict(name=profile["name"],month=month,balances=balances,holdings=holdings)
+    return dict(name=profile["name"],start=start,end=date.fromordinal(end.toordinal()-1),balances=balances,holdings=holdings)
