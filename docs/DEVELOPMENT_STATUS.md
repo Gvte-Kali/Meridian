@@ -25,3 +25,7 @@ M10 TESTED — 59 + 33 tests, ASGI et Chromium 375 px. Image AMD64 isolée sans 
 M11 IN_PROGRESS — 59 + 34 tests et contrôle ASGI de création et lecture de relevé. Attribution des variations entre flux et performance en attente de M15.
 
 M12 TESTED — 59 + 35 tests et parcours ASGI. Deux places distinctes, source PEA requise et liste de suivi isolée. Cours actifs limités à la référence EUR existante.
+
+Les statuts M5 et suivants remplacent la mention initiale NOT_STARTED du jalon M4. Les statuts TESTED sont limités aux parcours décrits dans TEST_REPORT.md. Aucune validation utilisateur sollicitée avant la fin de la refonte.
+
+M13 IN_PROGRESS — 59 + 36 tests et vente partielle ASGI sur 2,5 titres. Conversion multidevise, contraintes de lots entiers et opérations sur titres restent ouvertes.

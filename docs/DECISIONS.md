@@ -10,3 +10,5 @@ M4 — manual_account appartient au profil financier et manual_mark garde chaque
 M5 — Séparer le registre bancaire des lots de titres dont la reconstruction et les règles dépendent du format Trade Republic. Copie avant création de bank_batch sur les bases v3. Les confirmations passent dans la transaction immédiate existante.
 
 M12 — Le référentiel ISIN existant reste commun. Les informations documentaires de cotation sont identifiées par ISIN, MIC et devise. Le fournisseur EUR utilisé pour les cours reste explicitement configuré dans quote_listing. Les autres places ne sont pas valorisées automatiquement. Les listes de suivi sont propres au profil. L’éligibilité PEA déclarée doit avoir une source et une date, sans validation externe automatique.
+
+M13 — Les frais manuels sont saisis en coûts positifs, les frais des opérations CSV sont des flux signés. Le cumul de coûts soustrait donc les flux des coûts manuels. Les données originales restent visibles. Le rendement latent est le gain latent divisé par le coût restant, hors dividendes et sortie hypothétique. Les dividendes agrégés restent indisponibles lorsque leur rattachement au titre manque.

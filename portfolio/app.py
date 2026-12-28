@@ -33,7 +33,6 @@ from .ledger import (
 from .sheets import synchronize
 from . import imports
 from . import reminders
-from datetime import UTC, datetime as instant
 from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
@@ -203,7 +202,7 @@ def write(db, session, form, owner, context):
 
     if action in ("reminder_rule","dismiss"):
         reminders.save(db,owner,actor["id"],form)
-        return reminders.tick(db,instant.now(UTC))
+        return reminders.tick(db,datetime.now(UTC))
 
     if action in ("plan_new","plan_version","plan_pay","plan_unpay"):
         from . import schedule
@@ -684,7 +683,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
-            context["inbox"] = reminders.view(db,owner,actor["id"],instant.now(UTC))
+            context["inbox"] = reminders.view(db,owner,actor["id"],datetime.now(UTC))
             if page=="patrimoine" and context["tab"]=="budget":
                 from . import budget
                 context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
@@ -855,4 +854,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 entries=events(db, owner)[::-1],
                 book_names=book_names,
             )
+            if selected_group and not selected_group["cash"]:
+                from .dashboard import position_history
+                position_history(selected_group,context["movements"],context["entries"])
     return templates.TemplateResponse(request, "index.html", context)

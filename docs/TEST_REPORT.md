@@ -17,3 +17,4 @@ M9 TESTED — 59 + 32 tests dont février bissextile, versions, rapprochement et
 M10 TESTED — 59 + 33 tests, ASGI et Chromium 375 px. Image AMD64 isolée sans réseau, deux démarrages du cycle ASGI et un seul rappel. Pas de test sur téléphone ni redémarrage matériel.
 M11 IN_PROGRESS — 59 + 34 tests et contrôle ASGI de création et lecture de relevé. Attribution des variations entre flux et performance en attente de M15.
 M12 TESTED — 59 + 35 tests et parcours ASGI. Deux places distinctes, source PEA requise et liste de suivi isolée. Cours actifs limités à la référence EUR existante.
+M13 IN_PROGRESS — 59 + 36 tests et vente partielle ASGI sur 2,5 titres. Conversion multidevise, contraintes de lots entiers et opérations sur titres restent ouvertes.
