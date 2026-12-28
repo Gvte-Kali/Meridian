@@ -64,7 +64,7 @@ def handle(db, owner, form):
             str(r[0]): r[1]
             for r in db.execute(
                 """SELECT id,currency FROM manual_account
-                 WHERE owner=? AND archived=0 AND kind!='Dette'""",
+                 WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
                 (owner,),
             )
         }
@@ -74,6 +74,7 @@ def handle(db, owner, form):
             or len(name) > 100
             or kind not in KINDS
             or account not in valid
+            or (kind == "Virement interne" and not dest)
             or (
                 dest
                 and (
@@ -196,12 +197,27 @@ def calendar_view(db, owner, month):
                 actual=Decimal(0),
                 remaining=Decimal(0),
                 accounts={},
+                funding={},
+                savings=Decimal(0),
+                transfers=Decimal(0),
             ),
         )
         amount = Decimal(row["amount"])
+        f = t["funding"].setdefault(row["account"], dict(name=row["bank"], income=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
         if row["kind"] == "Salaire":
             t["salary"] += amount
+            f["income"] += amount
+        elif row["kind"] == "Virement interne":
+            t["transfers"] += amount
+            f["transfers"] += amount
+            dest = db.execute("SELECT id,name,currency FROM manual_account WHERE id=? AND owner=? AND archived=0", (row["destination"],owner)).fetchone()
+            if dest and dest["currency"]==row["currency"]:
+                target = t["funding"].setdefault(dest["id"], dict(name=dest["name"], income=Decimal(0), outgoing=Decimal(0), incoming=Decimal(0), transfers=Decimal(0)))
+                target["incoming"] += amount
         else:
+            f["outgoing"] += amount
+            if row["kind"]=="Épargne":
+                t["savings"] += amount
             t["out"] += amount
             if paid:
                 t["actual"] += abs(Decimal(row["actual"]))
@@ -211,13 +227,17 @@ def calendar_view(db, owner, month):
                 t["accounts"][label] = t["accounts"].get(label, Decimal(0)) + amount
         t["free"] = t["salary"] - t["out"]
         t["variance"] = t["actual"] + t["remaining"] - t["out"]
+    for t in totals.values():
+        for f in t["funding"].values():
+            f["required"] = max(Decimal(0), f["outgoing"] + f["transfers"] - f["income"] - f["incoming"])
+            f["net"] = f["income"] + f["incoming"] - f["outgoing"] - f["transfers"]
     return dict(
         lines=sorted(lines, key=lambda x: x["when"]),
         totals=totals,
         kinds=KINDS,
         accounts=db.execute(
             """SELECT id,name,currency FROM manual_account
-                    WHERE owner=? AND archived=0 AND kind!='Dette'""",
+                    WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
             (owner,),
         ).fetchall(),
     )
