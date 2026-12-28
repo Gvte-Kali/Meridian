@@ -215,6 +215,8 @@ def parse(raw, currency):
                     booked=when,
                     amount=value,
                     inferred=not ref,
+                    statement_balance=(row.get("balance") or row.get("solde") or "") if adapt is revolut else "",
+                    statement_stamp=stamp,
                 )
             )
     except (csv.Error, ValueError) as exc:
