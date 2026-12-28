@@ -12,7 +12,7 @@
 {% if wealth.history %}
 <div class="tabs periods" aria-label="Période">
 {% for key,label in [('1','1 mois'),('3','3 mois'),('12','1 an'),('all','Tout')] %}
-<a href="?period={{ key }}" {% if wealth.period==key %}aria-current="page"{% endif %}>{{ label }}</a>
+<a href="?tab=analysis&amp;view=wealth&amp;period={{ key }}" {% if wealth.period==key %}aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}</div>
 {% include "evolution.html" %}
 {% endif %}
