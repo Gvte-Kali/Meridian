@@ -1,4 +1,4 @@
-{% macro mark(a=none, liability=false) %}
+{% macro mark(a=none, liability=false, default_kind="Crédit") %}
 {% set debts = ("Dette", "Crédit", "Dette personnelle") %}
 {% set liability = liability or (a and a.kind in debts) %}
 <form method="post">
@@ -7,12 +7,12 @@
 {% if a %}<input type="hidden" name="account" value="{{ a.id }}">
 {% if liability %}<label>Type<select name="kind">{% for k in debts %}<option {% if k==a.kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>{% endif %}
 {% else %}
-<label>Type<select name="kind">{% for k in manual.kinds if (k in debts)==liability %}<option>{{ k }}</option>{% endfor %}</select></label>
+<label>Type<select name="kind">{% for k in manual.kinds if (k in debts)==liability %}<option {% if k==default_kind %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
 {{ field("Devise", "currency", "EUR") }}
 {% endif %}
 {{ field("Nom", "name", a.name if a else "") }}
 {{ field("Établissement", "bank", a.bank if a else "", required=false) }}
-{{ field("Montant restant dû (€ ou devise choisie)" if liability else "Solde actuel", "balance", a.latest.balance if a else "") }}
+{{ field("Capital restant dû / montant à rembourser" if liability else "Solde actuel", "balance", a.latest.balance if a else "") }}
 {% if liability %}<small>Saisissez le montant restant à rembourser en positif, hors intérêts futurs non dus.</small>{% else %}<small>Solde du compte à la date indiquée, négatif en cas de découvert.</small>{% endif %}
 {{ field("Part personnelle (%)", "share", a.latest.share if a else "100") }}
 {{ field("Taux annuel indicatif (%)", "rate", (a.latest.rate or "") if a else "", required=false) }}
@@ -31,7 +31,7 @@ Actifs {{ t.gross }} · Passifs {{ t.debt }}</article>
 <details id="new-account"><summary>Ajouter un compte</summary>{{ mark() }}</details>
 {% for group in ("Comptes","Crédits","Dettes personnelles","Dettes à classer") %}
 <h3>{{ group }}</h3>
-{% if group=="Crédits" or group=="Dettes personnelles" %}<details><summary>Ajouter un {{ "crédit" if group=="Crédits" else "montant de dette personnelle" }}</summary>{{ mark(none,true) }}</details>{% endif %}
+{% if group=="Crédits" or group=="Dettes personnelles" %}<details><summary>Ajouter un {{ "crédit" if group=="Crédits" else "montant de dette personnelle" }}</summary>{{ mark(none,true,"Crédit" if group=="Crédits" else "Dette personnelle") }}</details>{% endif %}
 {% for a in manual.rows if (group=="Comptes" and a.kind not in ("Dette","Crédit","Dette personnelle")) or (group=="Crédits" and a.kind=="Crédit") or (group=="Dettes personnelles" and a.kind=="Dette personnelle") or (group=="Dettes à classer" and a.kind=="Dette") %}
 <details id="account-{{ a.id }}"><summary>{{ a.name }} · {{ a.bank }} · {{ a.kind }} · {{ a.amount }} {{ a.currency }} au {{ a.latest.valued }} {% if a.archived %} (archivé){% endif %}</summary>
 {% if not a.archived %}
