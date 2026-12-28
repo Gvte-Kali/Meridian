@@ -79,3 +79,20 @@ def snapshot(db):
             temp.replace(final)
         for old in copies[:-1]:
             old.unlink()
+
+
+def before_reset():
+    """Create a separate durable backup before any destructive transaction."""
+    from .admin import connect
+    with _lock:
+        BACKUPS.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=BACKUPS) as folder:
+            temp = Path(folder) / "snapshot"
+            temp.touch(mode=0o600)
+            with closing(connect()) as source, closing(sqlite3.connect(temp)) as target:
+                source.backup(target)
+                if target.execute("PRAGMA quick_check").fetchone()[0] != "ok":
+                    raise sqlite3.DatabaseError("Sauvegarde invalide")
+            final = BACKUPS / f"before-reset-{time.time_ns()}.sqlite"
+            temp.replace(final)
+            return final
