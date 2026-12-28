@@ -90,6 +90,7 @@ def candidates(db, owner, row):
         """ AND a.id!=? AND a.currency=? AND e.amount=?
         AND e.booked BETWEEN date(?, '-3 days') AND date(?, '+3 days')
         AND e.category NOT LIKE 'Interne #%'
+        AND NOT EXISTS(SELECT 1 FROM declared_expense WHERE entry=e.id)
         ORDER BY e.booked,e.id""",
         (
             row["account"],
@@ -111,6 +112,8 @@ def handle(db, owner, actor, form):
     if not found:
         raise ValueError("Opération indisponible.")
     row = found[0]
+    if db.execute("SELECT 1 FROM declared_expense WHERE entry=?",(row["id"],)).fetchone():
+        raise ValueError("Dissociez la dépense déclarée avant modification.")
     if row["category"] != form["previous"]:
         raise ValueError("Catégorie modifiée. Rechargez la page.")
     if row["category"].startswith("Interne #"):
