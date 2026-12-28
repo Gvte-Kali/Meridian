@@ -1,0 +1,6 @@
+<details><summary>Opération en devise étrangère</summary>
+<p>Par défaut, saisir le prix en EUR. Pour une autre devise, indiquer le taux en euros pour une unité de la devise. Les frais séparés et le cours de référence restent en euros.</p>
+{{ field('Devise du prix','currency','EUR') }}
+{{ field('Taux vers EUR','fx',required=false) }}
+{{ field('Date du taux','effective','','date',false) }}
+{{ field('Source du taux (sans référence bancaire)','evidence',required=false) }}</details>

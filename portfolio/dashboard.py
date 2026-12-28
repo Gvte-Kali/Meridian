@@ -6,7 +6,7 @@ def savings_summary(groups):
     entries=[]
     for i,g in enumerate(g for g in groups if g["book"]["kind"]!="CURRENT"):
         book=g["book"]
-        label=book["name"]
+        label=book["name"] if "name" in book.keys() else book["kind"]
         entries.append(dict(label=label,value=g["value"],idx=i%8,pct=None,path="",estimated=bool(g.get("estimated"))))
     return allocation(entries)
 
@@ -55,8 +55,31 @@ def portfolio_summary(group):
         invested=sum_field(opened,"cost") if not group["cash"] else None,
         gain=sum_field(opened,"gain") if not group["cash"] else None,
         realized=sum_field(rows,"realized") if not group["cash"] else None,
-        fees=sum_field(rows,"fees") if not group["cash"] else None,
+        fees=sum((p["fees"] if p.get("manual") else -p["fees"] for p in rows),D(0))
+            if not group["cash"] and all(p.get("fees") is not None for p in rows) else None,
+        dividends=sum_field(rows,"dividend") if not group["cash"] else None,
         active=sum(p["quantity"] is not None and p["quantity"]>0 for p in rows),
         closed=sum(p["quantity"]==0 for p in rows),
         unknown=sum(p["quantity"] is None for p in rows),
     )
+
+
+def position_history(group, movements, entries):
+    """Use only the selected book. Imported cash includes the broker's sign convention."""
+    by_code = {p["isin"]:p for p in group["rows"]}
+    book = group["book"]["id"]
+    for row in by_code.values():
+        row["history"] = []
+        cost = row.get("cost")
+        if cost and row.get("gain") is not None:
+            row["open_return"] = row["gain"]*100/cost
+    for m in movements:
+        if m["book"]==book and m["isin"] in by_code:
+            by_code[m["isin"]]["history"].append(dict(
+                day=m["created"],side=m["side"],quantity=m["units"],amount=m["amount"],
+                fee=m["fees"],basis="Dividende total" if m["side"]=="dividende" else "Prix unitaire"))
+    for dest,e in entries:
+        if dest==book and e.get("isin") in by_code and e["classification"]=="security":
+            by_code[e["isin"]]["history"].append(dict(
+                day=e["date"],side=e["type"],quantity=e["shares"],amount=e["amount"],
+                fee=e.get("fee") or "—",basis="Montant déclaré"))

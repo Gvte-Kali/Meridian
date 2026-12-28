@@ -1,0 +1,26 @@
+<section class="hero">
+<small>Patrimoine · {{ active.name }} · dernières valeurs disponibles</small>
+{% for code,g in wealth.groups.items() %}
+{% if g.observed %}
+<h2 class="net-total"><span>Net connu</span> {{ g.net|plain_decimal }} <span>{{ code }}</span></h2>
+<div class="grid"><article>Actifs bruts<h3>{{ g.gross|plain_decimal }}</h3></article>
+<article>Passifs<h3>{{ g.debt|plain_decimal }}</h3></article>
+{% if g.budget.count %}<article>Capacité d’épargne · journal {{ g.budget.month }}
+<h3>{{ g.budget.capacity }}</h3>{{ g.budget.rate|string ~ ' %' if g.budget.rate is not none else 'Sans taux calculable' }}
+{% if g.budget.missing %} · budget partiel{% endif %}</article>{% endif %}</div>
+<details><summary>Répartition · {{ code }}</summary>
+{% for k,v in g.breakdown.items() %}<p>{{ k }} · {{ v|plain_decimal }}</p>{% endfor %}</details>
+{% endif %}
+{% if g.missing %}<p>Valeurs absentes du total {{ code }} · {{ g.missing|join(', ') }}</p>{% endif %}
+{% endfor %}
+<p>Hors espèces non renseignées et cours manquants. Les comptes joints sont pondérés pour le patrimoine. Le budget utilise les flux entiers. Ne saisissez un même compte qu’une fois.</p>
+{% if wealth.available %}<form method="post">{{ token('wealth_mark') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<button>Enregistrer cette valorisation</button></form>
+{% else %}<a href="?tab=courant">Renseigner un solde →</a>{% endif %}
+{% include "evolution.html" %}
+{% if wealth.history %}<details><summary>Historique · 50 derniers relevés</summary>
+<p>Les variations incluent les apports et retraits. Elles ne mesurent pas la performance.</p>
+<div class="table-wrap"><table><thead><tr><th>Enregistré (UTC)</th><th>Devise</th><th>Brut</th><th>Passif</th><th>Net connu</th><th>Valeurs absentes</th></tr></thead>
+<tbody>{% for h in wealth.history %}<tr><td>{{ h.recorded }}</td><td>{{ h.currency }}</td><td>{{ h.gross }}</td><td>{{ h.debt }}</td><td>{{ h.net }}</td><td>{{ h.missing }}</td></tr>{% endfor %}</tbody></table></div></details>{% endif %}
+</section>

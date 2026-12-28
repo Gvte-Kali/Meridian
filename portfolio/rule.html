@@ -1,0 +1,11 @@
+{% macro rule(item,pref,profile,csrf) %}
+<form method="post">
+<input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="action" value="reminder_rule">
+<input type="hidden" name="scope_profile" value="{{ profile }}"><input type="hidden" name="item" value="{{ item }}">
+<label><input type="checkbox" name="enabled" value="yes" {% if pref.enabled %}checked{% endif %}>Activer</label>
+<label>Jours avant (0 = jour même)<input name="delays" value="{{ pref.delays }}" required></label>
+<label>Heure<input type="time" name="clock" value="{{ pref.clock }}" required></label>
+<label>Fuseau horaire IANA<input name="zone" value="{{ pref.zone }}" required></label>
+{% if item %}<label><input type="checkbox" name="inherit" value="yes">Reprendre les préférences générales</label>{% endif %}
+<button>Enregistrer les rappels</button></form>
+{% endmacro %}

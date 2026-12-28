@@ -1,0 +1,7 @@
+<h3>Composants déclarés · {{ fund.asof }}</h3>
+<p>{{ fund.source }} · couverture {{ fund.coverage }} % · part inconnue {{ 100-fund.coverage }} %</p>
+{% for label,lines in fund.groups.items() %}<details><summary>{{ label }}</summary>
+{% for name,w in lines|dictsort(by='value',reverse=true) %}<p>{{ name }} · {{ w }} %</p>{% endfor %}</details>{% endfor %}
+<details><summary>Principales lignes documentées</summary>
+{% for code,w in (fund.weights|dictsort(by='value',reverse=true))[:30] %}<p>{{ code }} · {{ w }} %</p>{% endfor %}</details>
+<p>Les devises déclarées ne permettent pas de déduire une couverture de change.</p>

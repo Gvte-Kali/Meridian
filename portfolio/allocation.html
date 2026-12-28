@@ -1,0 +1,41 @@
+<section><h2>Diversification des titres · {{ active.name }}</h2>
+<p>Base connue {{ alloc.total|eur }} · hors espèces. Le pays et le secteur décrivent le titre, sans transparisation des ETF. La devise de valorisation ne mesure pas le risque de change.</p>
+{% if alloc.missing %}<p>Couverture partielle · {{ alloc.missing|join(', ') }} sans valeur exploitable.</p>{% endif %}
+{% if alloc.total %}
+{% for label,d in alloc.breakdown.items() %}
+<details><summary>{{ label }} · renseigné pour {{ d.coverage }} % de la valeur connue</summary>
+{% for k,v,w in d.lines %}<p>{{ k }} · {{ v|eur }} · {{ w }} %</p>{% endfor %}</details>{% endfor %}
+<h3>Allocation cible · {{ alloc.assigned }} / 100 %</h3>
+{% for a in alloc.assets %}
+<details><summary>{{ a.name }} · {{ a.isin }} · {{ a.weight }} % · cible {{ a.target }} % · écart {{ a.gap }} points</summary>
+<form method="post">{{ token('weight') }}<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="isin" value="{{ a.isin }}">{{ field('Poids cible (%)','weight',a.target) }}<button>Enregistrer</button></form></details>
+{% endfor %}
+{% else %}<p>Ajoutez des positions avec leurs cours pour mesurer la répartition.</p>{% endif %}</section>
+{% if alloc.total %}
+<section><h2>Simulation par nouvel apport</h2>
+<p>Aucune vente. Les sommes sont réparties au prorata des écarts sous la cible. Les coûts sont arrondis au centime supérieur. Les cours disponibles sont indicatifs. Vérifiez leur date, les frais et les fractions autorisées.</p>
+<form method="post">{{ token('rebalance') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+{{ field('Apport disponible (€)','contribution',form.get('contribution','')) }}
+{{ field('Frais fixes par achat (€)','fee',form.get('fee','')) }}
+<fieldset><legend>Fractions autorisées pour cette simulation</legend>
+{% for a in alloc.assets %}<label><input type="checkbox" name="fraction" value="{{ a.isin }}" {% if rebalance and a.isin in form.getlist('fraction') %}checked{% endif %}>{{ a.name }} · {{ a.isin }} · {{ a.price|eur }}</label>{% endfor %}
+</fieldset><button>Simuler la répartition</button></form>
+{% if rebalance %}
+<h3>Apport {{ rebalance.budget|eur }} · frais {{ rebalance.fees|eur }} · liquidités restantes {{ rebalance.left|eur }}</h3>
+<div class="table-wrap"><table><thead><tr><th>Titre</th><th>Quantité simulée</th><th>Montant</th><th>Frais</th><th>Poids après</th><th>Écart cible</th></tr></thead>
+<tbody>{% for a in rebalance.lines %}<tr><td>{{ a.isin }}</td><td>{{ a.qty|plain_decimal }}</td><td>{{ a.cost|eur }}</td>
+<td>{{ a.charge|eur }}</td><td>{{ a.after }} %</td><td>{{ a.remaining_gap }} points</td></tr>{% endfor %}</tbody></table></div>
+<p>Poids calculés sur les titres uniquement, hors liquidités restantes. Aucune position modifiée.</p>
+{% endif %}</section>{% endif %}
+{% if overlap.funds %}
+<section><h2>Chevauchement des ETF détenus</h2>
+<p>Somme des plus petits poids de chaque ISIN commun, sans extrapolation. Les dates et la part documentée de chaque fonds figurent ci-dessous.</p>
+{% for isin,f in overlap.funds.items() %}
+<p><a href="?tab=investments&amp;isin={{ isin }}">{{ isin }}</a> · {% if f %}{{ f.asof }} · couverture {{ f.coverage }} % · {{ f.source }}{% else %}Composition absente{% endif %}</p>
+{% endfor %}
+{% for p in overlap.pairs %}<article><b>{{ p.first }} / {{ p.second }}</b>
+<p>{{ p.count }} ISIN commun(s) · {{ 'Part commune' if p.complete else 'Part commune observée, données partielles' }} {{ p.weight }} %{% if not p.same_day %} · Dates différentes{% endif %}</p></article>
+{% else %}<p>Deux fonds documentés sont nécessaires pour comparer les compositions.</p>{% endfor %}</section>
+{% endif %}

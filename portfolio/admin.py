@@ -57,11 +57,40 @@ def account_name(value):
     return value.lower()
 
 
+def before_migration(version):
+    """Caller holds a reserved write lock. SQLite backup includes committed WAL data."""
+    with tempfile.TemporaryDirectory(dir=ROOT) as folder:
+        snapshot = Path(folder) / "snapshot"
+        snapshot.touch(mode=0o600)
+        with closing(connect()) as source, closing(sqlite3.connect(snapshot)) as target:
+            source.backup(target)
+            if target.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise RuntimeError("Copie avant migration invalide")
+        snapshot.replace(ROOT / f"before-v{version}-{secrets.token_hex(8)}.sqlite")
+
+
 def initialize():
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if DB.is_symlink():
+        raise RuntimeError("Lien symbolique interdit pour la base.")
+    if DB.exists():
+        if os.name == "posix":
+            DB.chmod(0o600)
+    else:
+        DB.touch(mode=0o600,exist_ok=True)
     with closing(connect()) as db, db:
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
-            db.executescript("BEGIN IMMEDIATE;" + SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (0, 1, 2, 3, 4):
+            raise RuntimeError("Schéma SQLite incompatible")
+        if version in (1, 2, 3):
+            before_migration(4)
+        elif version == 4 and not db.execute("SELECT 1 FROM sqlite_master WHERE name='share_split'").fetchone():
+            before_migration(4)
+        if version == 0:
+            for statement in SCHEMA.split(";"):
+                if statement.strip():
+                    db.execute(statement)
             for key in ("setup", "signing"):
                 db.execute(
                     "INSERT INTO config VALUES (?,?)", (key, secrets.token_urlsafe(32))
@@ -70,7 +99,7 @@ def initialize():
             db.execute("""CREATE TABLE movement(id INTEGER PRIMARY KEY, holding INTEGER REFERENCES holding,
                        side TEXT, units TEXT, amount TEXT, fees TEXT, realized TEXT, dividend TEXT, created TEXT)""")
             db.execute("PRAGMA user_version=2")
-        if db.execute("PRAGMA user_version").fetchone()[0] != 2:
+        if db.execute("PRAGMA user_version").fetchone()[0] not in (2,3,4):
             raise RuntimeError("Schéma SQLite incompatible")
         if "filename" not in {r["name"] for r in db.execute("PRAGMA table_info(batch)")}:
             db.execute("ALTER TABLE batch ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
@@ -104,6 +133,37 @@ def initialize():
         persistence.migrate(db)
         from . import imports
         imports.migrate(db)
+        from . import accounts
+        accounts.migrate(db)
+        from . import banking
+        banking.migrate(db)
+        from . import budget
+        budget.migrate(db)
+        from . import schedule
+        schedule.migrate(db)
+        from . import reminders
+        reminders.migrate(db)
+        from . import wealth
+        wealth.migrate(db)
+        from . import catalog
+        catalog.migrate(db)
+        from . import plans
+        plans.migrate(db)
+        from . import performance
+        performance.migrate(db)
+        from . import goals
+        goals.migrate(db)
+        from . import allocation
+        allocation.migrate(db)
+        from . import market
+        market.migrate(db)
+        from . import composition
+        composition.migrate(db)
+        from . import fundamentals
+        fundamentals.migrate(db)
+        from . import operations
+        operations.migrate(db)
+        db.execute("PRAGMA user_version=4")
         return db.execute("SELECT value FROM config WHERE key='signing'").fetchone()[0]
 
 
@@ -138,11 +198,13 @@ def archive(mode):
             with closing(connect()) as db, closing(sqlite3.connect(tmp)) as copy:
                 db.backup(copy)
             blob = Path(folder) / "encrypted"
+            blob.touch(mode=0o600)
             blob.write_bytes(
                 header + cipher.encrypt(header[20:], tmp.read_bytes(), header)
             )
             blob.replace(path)
         else:
+            tmp.touch(mode=0o600)
             tmp.write_bytes(cipher.decrypt(header[20:], data[32:], header))
             with closing(sqlite3.connect(tmp)) as db, db:
                 if db.execute("PRAGMA integrity_check").fetchone()[
@@ -150,6 +212,8 @@ def archive(mode):
                 ] != "ok" or db.execute("PRAGMA user_version").fetchone()[0] not in (
                     1,
                     2,
+                    3,
+                    4,
                 ):
                     sys.exit("Base incompatible")
                 db.execute(
@@ -173,7 +237,7 @@ if __name__ == "__main__":
         with closing(connect()) as db:
             from .users import list_users
             for row in list_users(db):
-                print("Administrateur : " + row["username"] + (" (actif)" if row["enabled"] else " (désactivé)"))
+                print(("Administrateur : " if row["access_profile"] is None else f"Lecture profil {row['access_profile']} : ") + row["username"] + (" (actif)" if row["enabled"] else " (désactivé)"))
             print("Profils patrimoniaux (distincts des comptes de connexion) :")
             for profile in db.execute("SELECT id,name,archived FROM profile ORDER BY id"):
                 print(f"  {profile['id']} — {profile['name']!r}" + (" (archivé)" if profile["archived"] else ""))

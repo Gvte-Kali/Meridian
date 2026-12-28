@@ -1,0 +1,38 @@
+{% macro item(action) %}{{ token(action) }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="isin" value="{{ code }}">{% endmacro %}
+<form method="post">{{ item('watch') }}
+{% if code not in catalog.watch %}<input type="hidden" name="follow" value="yes">{% endif %}
+<button>{{ 'Retirer de' if code in catalog.watch else 'Ajouter à' }} la liste de suivi · {{ active.name }}</button></form>
+{% set fact=catalog.facts.get(code,{}) %}
+<details><summary>Caractéristiques · PEA {{ fact.get('pea','Inconnu') }} (vérification manuelle)</summary>
+<form method="post">{{ item('instrument_fact') }}
+<label>Type<select name="asset">{% for k in catalog.types %}<option value="{{ k }}" {% if fact.asset==k %}selected{% endif %}>{{ k or 'Inconnu' }}</option>{% endfor %}</select></label>
+{% for key,label in [('sector','Secteur'),('country','Pays'),('benchmark','Indice de référence'),('evidence','Source de vérification PEA')] %}
+{{ field(label,key,fact.get(key,''),required=false) }}{% endfor %}
+<label>Éligibilité PEA<select name="pea">{% for k in ['Inconnu','Oui','Non'] %}<option {% if fact.pea==k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+{{ field('Date de vérification','checked',fact.get('checked',''),'date',false) }}
+<button>Enregistrer les caractéristiques partagées</button></form></details>
+<details><summary>Places de cotation documentées</summary>
+{% for m in catalog.markets.get(code,[]) %}<p>{{ m.symbol }} · {{ m.mic }} · {{ m.currency }} · {{ m.provider }}</p>{% endfor %}
+<p>Ces références ne changent pas la cotation EUR utilisée pour la valorisation. Même place et même devise mettent à jour le symbole.</p>
+<form method="post">{{ item('market_listing') }}{{ field('Ticker','symbol') }}{{ field('Place MIC','mic') }}
+{{ field('Devise','currency') }}{{ field('Fournisseur','provider',required=false) }}
+<button>Enregistrer la cotation</button></form></details>
+{% if fact.asset=='ETF' %}
+<details><summary>Renseigner la composition de l’ETF</summary>
+<p>Recopiez les poids publiés en pourcentage, une ligne par ISIN. Format court ISIN;poids ou format étendu ISIN;poids;pays;secteur;devise. Sans en-tête. Les poids absents resteront inconnus.</p>
+<form method="post">{{ item('composition') }}
+{{ field('Date de composition','asof','','date') }}{{ field('Source du relevé','source') }}
+<label>Composants<textarea name="components" rows="6" maxlength="800000" required></textarea></label>
+<button>Enregistrer cette composition</button></form></details>
+{% endif %}
+{% if fact.asset in ('Action','ETF') %}
+<details><summary>Ajouter les données publiées · {{ fact.asset }}</summary>
+<p>Reporter des chiffres annuels en unités de la devise indiquée, sans séparateur de milliers. Laisser les valeurs absentes vides. Chaque enregistrement constitue un relevé distinct.</p>
+<form method="post">{{ item('fundamentals') }}<input type="hidden" name="asset" value="{{ fact.asset }}">
+{{ field('Fin de période','period_end','','date') }}{{ field('Date de publication','asof','','date') }}
+{{ field('Source publique','source') }}{{ field('Devise des chiffres','currency') }}
+{% set fields=stock_fields if fact.asset=='Action' else etf_fields %}
+{% for key,label in fields.items() %}{{ field(label,key,required=false) }}{% endfor %}
+{% if fact.asset=='ETF' %}<label>Politique<select name="policy">{% for k in policies %}<option>{{ k }}</option>{% endfor %}</select></label>{% endif %}
+<button>Ajouter le relevé</button></form></details>
+{% endif %}

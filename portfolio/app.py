@@ -32,6 +32,7 @@ from .ledger import (
 )
 from .sheets import synchronize
 from . import imports
+from . import reminders
 from . import registry, users, persistence
 from .dashboard import savings_summary, asset_summary, portfolio_summary
 from .projection import project_plan
@@ -43,12 +44,15 @@ async def lifespan(app):
     registry.STOP.clear()
     thread = threading.Thread(target=registry.worker, daemon=True)
     thread.start()
+    timer = threading.Thread(target=reminders.worker,args=(registry.STOP,),daemon=True)
+    timer.start()
     try:
         yield
     finally:
         registry.STOP.set()
         registry.WAKE.set()
         thread.join(timeout=2)
+        timer.join(timeout=2)
 
 
 app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
@@ -105,7 +109,7 @@ templates.env.filters["transaction_label"] = transaction_label
 async def protect(request, call_next):
     if request.method == "POST":
         size = request.headers.get("content-length", "")
-        if not size.isdigit() or int(size) > 4 * 1024**2:
+        if not size.isascii() or not size.isdigit() or len(size)>10 or int(size) > 4 * 1024**2:
             return Response(status_code=413)
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
@@ -121,7 +125,8 @@ def logo(request: Request, code: str):
     if not valid_isin(code):
         raise HTTPException(404)
     with closing(connect()) as db:
-        if not users.current(db, request.session):
+        viewer = users.current(db, request.session)
+        if not viewer or viewer["access_profile"] is not None:
             raise HTTPException(404)
         row = db.execute("SELECT image,media FROM instrument_logo WHERE isin=?", (code,)).fetchone()
         if not row:
@@ -151,8 +156,12 @@ def authenticate(db, session, form):
     row = users.verify(db, username, password)
     if not row:
         raise ValueError("Connexion refusée.")
+    if row["access_profile"] is not None and not db.execute(
+        "SELECT 1 FROM profile WHERE id=? AND archived=0", (row["access_profile"],)
+    ).fetchone():
+        raise ValueError("Connexion refusée.")
     failures.clear()
-    preferred = persistence.get(db, row["id"], "profile", 1)
+    preferred = row["access_profile"] or persistence.get(db, row["id"], "profile", 1)
     if not db.execute("SELECT 1 FROM profile WHERE id=? AND archived=0", (preferred,)).fetchone():
         preferred = 1
     if persistence.get(db, row["id"], "display") is None:
@@ -188,6 +197,80 @@ def write(db, session, form, owner, context):
     if not actor:
         raise HTTPException(403)
 
+    if actor["access_profile"] is not None:
+        if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
+            raise HTTPException(403)
+
+    if action in ("whole","split"):
+        from . import operations
+        return operations.change(db,owner,form)
+
+    if action=="fundamentals":
+        from . import fundamentals
+        return fundamentals.save(db,owner,form)
+
+    if action=="composition":
+        from . import composition
+        return composition.save(db,owner,form)
+
+    if action=="rebalance":
+        from . import allocation
+        context["rebalance"] = allocation.simulate(db,owner,form)
+        return
+
+    if action=="history_allowed":
+        return registry.put(db,"history_allowed","1" if form.get("allow")=="yes" else "0")
+
+    if action=="weight":
+        from . import allocation
+        return allocation.save(db,owner,form)
+
+    if action in ("goal_create","goal_archive"):
+        from . import goals
+        return goals.save(db,owner,form)
+
+    if action=="performance_mark":
+        from . import performance
+        return performance.save(db,owner,form)
+
+    if action in ("saving_create","saving_change","saving_link","saving_unlink"):
+        from . import plans
+        return plans.save(db,owner,form)
+
+    if action in ("instrument_fact","market_listing","watch"):
+        from . import catalog
+        return catalog.save(db,owner,form)
+
+    if action=="wealth_mark":
+        from . import wealth
+        return wealth.record(db,owner,form)
+
+    if action in ("reminder_rule","dismiss"):
+        reminders.save(db,owner,actor["id"],form)
+        return reminders.tick(db,datetime.now(UTC))
+
+    if action in ("plan_new","plan_version","plan_pay","plan_unpay"):
+        from . import schedule
+        return schedule.handle(db,owner,form)
+
+    if action=="budget_limit":
+        from . import budget
+        return budget.save(db,owner,form)
+
+    if action in ("entry_manual","entry_classify","entry_unlink"):
+        from . import journal
+        return journal.handle(db,owner,actor["id"],form)
+
+    if action in ("bank_preview","bank_confirm","bank_void"):
+        from . import banking
+        return banking.handle(db,owner,actor["id"],form,context)
+
+    if action in ("account_mark", "account_archive"):
+        from . import accounts
+        if form.get("scope_profile") != str(owner):
+            raise ValueError("Profil modifié. Rechargez la page.")
+        return accounts.save(db, owner, form)
+
     if action in ("display", "theme_toggle", "mobile_hand"):
         prefs = persistence.get(db, actor["id"], "display", {})
         if action == "theme_toggle":
@@ -209,6 +292,8 @@ def write(db, session, form, owner, context):
     if action in ("profile", "rename", "book", "holding") and not 1 <= len(name) <= 80:
         raise ValueError("Nom obligatoire, 80 caractères maximum.")
     if action in ("provider_config", "figi_config", "prices_config"):
+        if action=="figi_config":
+            registry.put(db,"reference_consent","1" if form.get("reference_consent")=="yes" else "0")
         keys = ("figi_key",) if action == "figi_config" else ("prices_key",) if action == "prices_config" else ("figi_key", "prices_key")
         for key in keys:
             value = form.get(key, "").strip()
@@ -257,10 +342,14 @@ def write(db, session, form, owner, context):
             registry.put(db,"enrichment_pending","new")
             registry.put(db,"enrichment_status","Recherche des logos demandée…")
     elif action == "logo_sync":
+        if registry.setting(db,"reference_consent")!="1":
+            raise ValueError("Autorisez les recherches externes dans Sources de données.")
         db.execute("DELETE FROM logo_attempt")
         registry.put(db,"enrichment_pending","new")
         registry.put(db,"enrichment_status","Recherche des logos demandée…")
     elif action == "reference_sync":
+        if registry.setting(db,"reference_consent")!="1":
+            raise ValueError("Autorisez les recherches externes dans Paramètres, Sources de données.")
         registry.put(db, "reference_pending", "all" if form.get("refresh") == "yes" else "new")
         registry.put(db, "reference_status", "Synchronisation demandée…")
         registry.put(db,"enrichment_pending","all" if form.get("refresh")=="yes" else "new")
@@ -297,14 +386,27 @@ def write(db, session, form, owner, context):
         else:
             operation, target = form.get("operation", ""), form.get("target", "")
             value = form.get("new_username", "") if operation == "rename" else form.get("new_password", "")
-            if operation in ("add", "passwd") and value != form.get("confirm_password", ""):
+            if operation in ("add", "reader", "passwd") and value != form.get("confirm_password", ""):
                 raise ValueError("Les mots de passe diffèrent.")
             if operation == "delete" and form.get("confirmation") != "SUPPRIMER":
                 raise ValueError("Saisissez SUPPRIMER pour confirmer.")
-        users.change(db, operation, target, value)
+        if operation=="reader":
+            users.create(db,target,value,access_profile=form["reader_profile"])
+        else:
+            users.change(db, operation, target, value)
         if not users.current(db, session):
             session.clear()
+    elif action=="sheets_stop":
+        if str(owner)!=form["scope_profile"]:
+            raise ValueError("Profil modifié.")
+        from . import exports
+        settings=exports.last(db,actor["id"],owner)
+        settings["scheduled"]=False
+        persistence.put(db,actor["id"],f"export:{owner}",settings)
     elif action == "sheets":
+        from . import exports
+        if str(owner)!=form.get("scope_profile"):
+            raise ValueError("Profil modifié.")
         if form.get("consent") != "yes":
             raise ValueError("Confirmez le remplacement de l’onglet.")
         sheet = form["spreadsheet"].strip()
@@ -314,20 +416,11 @@ def write(db, session, form, owner, context):
             (pref, sheet),
         ).fetchone():
             raise ValueError("Classeur déjà associé à un autre profil.")
-        cells = [
-            ["Profil", "Portefeuille", "ISIN", "Quantité", "Coût EUR", "Valeur EUR"]
-        ]
-        for p in positions(db, owner).values():
-            cells.append(
-                [
-                    owner,
-                    p["book"],
-                    p["isin"],
-                    p["quantity"] if p["quantity"] is not None else "",
-                    p["cost"] if p["cost"] is not None else "",
-                    p.get("value", ""),
-                ]
-            )
+        exports.ensure_private(db,actor["id"],owner,sheet)
+        tabs=form.getlist("tabs")
+        if "Transactions" in tabs and form.get("bank_consent")!="yes":
+            raise ValueError("Confirmez séparément l’export des opérations bancaires.")
+        cells=exports.build(db,owner,tabs)
         try:
             synchronize(json.loads(form["key"].file.read(16384)), sheet, cells)
         except (
@@ -339,12 +432,17 @@ def write(db, session, form, owner, context):
             StopIteration,
         ):
             raise ValueError(
-                "Échec Sheets. Vérifiez la clé, les droits et l’onglet Positions."
+                "Échec Sheets. Vérifiez la clé, les droits, la taille et les onglets sélectionnés."
             ) from None
+        persistence.put(db,actor["id"],f"export:{owner}",dict(sheet=sheet,tabs=tabs,
+            scheduled=form.get("scheduled")=="yes",sent=now()))
         db.execute("INSERT OR REPLACE INTO config VALUES (?,?)", (pref, sheet))
         db.execute(
             "INSERT OR REPLACE INTO config VALUES (?,?)", (f"sync:{owner}", now())
         )
+    elif action=="compare_scenarios":
+        from .projection import compare_scenarios
+        context["scenarios"] = compare_scenarios(form)
     elif action == "project":
         context["scenarios"] = projection(form)
     elif action == "project_plan":
@@ -364,6 +462,9 @@ def write(db, session, form, owner, context):
         db.execute("UPDATE profile SET name=? WHERE id=?", (name, owner))
     elif action == "archive":
         db.execute("UPDATE profile SET archived=1 WHERE id=? AND id<>1", (owner,))
+        if owner != 1:
+            db.execute("UPDATE login_user SET revision=? WHERE access_profile=?",
+                       (secrets.token_urlsafe(32),owner))
         session["profile"] = 1
     elif action == "restore":
         db.execute("UPDATE profile SET archived=0 WHERE id=?", (int(form["profile"]),))
@@ -387,7 +488,7 @@ def write(db, session, form, owner, context):
         # Logo facultatif : image locale uniquement, pas de requête à un tiers.
         if logo and (not logo.startswith("/static/logos/") or "/" in logo[len("/static/logos/"):] or not logo.endswith((".png", ".webp", ".svg"))):
             raise ValueError("Logo local invalide.")
-        db.execute("INSERT OR REPLACE INTO instrument VALUES (?,?,?,?)", (code, name, ticker, logo))
+        db.execute("INSERT INTO instrument VALUES (?,?,?,?) ON CONFLICT(isin) DO UPDATE SET name=excluded.name,ticker=excluded.ticker,logo=excluded.logo", (code, name, ticker, logo))
     elif action == "preview":
         imports.preview(db, owner, actor["id"], form, context)
     elif action == "review_csv":
@@ -493,29 +594,38 @@ def write(db, session, form, owner, context):
         if action == "holding":
             if (book, code) in rows:
                 raise ValueError("Position existante dans ce portefeuille.")
+            from . import operations
             units = number(form["units"])
-            db.execute(
+            average,note = operations.conversion(form,number(form["average"]))
+            if form.get("whole")=="yes":
+                operations.require_whole(units)
+            holding = db.execute(
                 "INSERT INTO holding(book,isin,name,units,cost,created) VALUES (?,?,?,?,?,?)",
                 (
                     book,
                     code,
                     name,
                     str(units),
-                    str(units * number(form["average"])),
+                    str(units * average),
                     now(),
                 ),
-            )
+            ).lastrowid
+            operations.record(db,holding,None,note)
+            if form.get("whole")=="yes":
+                db.execute("INSERT INTO whole_security VALUES(?)",(holding,))
         elif (book, code) not in rows:
             raise ValueError("Position introuvable.")
         if action == "movement":
+            from . import operations
+            converted,note = operations.conversion(form,number(form["amount"]))
             qty, cost, units, amount, fees, realized, dividend = manual_change(
-                rows[book, code], form
+                rows[book, code], form, converted=converted
             )
             holding = db.execute(
                 "UPDATE holding SET units=?, cost=? WHERE book=? AND isin=? RETURNING id",
                 (str(qty), str(cost), book, code),
             ).fetchone()[0]
-            db.execute(
+            movement = db.execute(
                 """INSERT INTO movement(holding,side,units,amount,fees,realized,dividend,created)
                           VALUES (?,?,?,?,?,?,?,?)""",
                 (
@@ -528,7 +638,8 @@ def write(db, session, form, owner, context):
                     str(dividend),
                     now(),
                 ),
-            )
+            ).lastrowid
+            operations.record(db,holding,movement,note)
         if action == "previous_close":
             from datetime import date
             session_date = date.fromisoformat(form["close_session"])
@@ -540,7 +651,7 @@ def write(db, session, form, owner, context):
         if action in ("holding", "quote") and form.get("price"):
             db.execute(
                 "INSERT OR REPLACE INTO quote VALUES (?,?,?)",
-                (code, str(number(form["price"])), now()),
+                (code, str(number(form["price"])), datetime.now(UTC).isoformat(timespec="microseconds")),
             )
         if action in ("simulate", "order"):
             row = rows[book, code]
@@ -619,8 +730,10 @@ async def index(request: Request, page: str = "patrimoine"):
                 if action == "confirm":
                     return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview","rebalance")
                 ):
+                    if action=="login" and users.current(db,session)["access_profile"] is not None:
+                        return RedirectResponse("/patrimoine",303)
                     return RedirectResponse("/" + page + ("?" + request.url.query if request.url.query else ""), 303)
             except (KeyError, UnicodeError, csv.Error, sqlite3.IntegrityError):
                 context["error"] = "Données invalides ou doublon."
@@ -628,6 +741,17 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["error"] = str(exc)
         context["csrf"] = session.setdefault("csrf", secrets.token_urlsafe())
         actor = users.current(db, session)
+        if actor and actor["access_profile"] is not None:
+            # Never render an administrator template or fall back to another profile.
+            if page != "patrimoine" or actor["access_profile"] != owner:
+                raise HTTPException(403)
+            from .reader import summary
+            data = summary(db,owner)
+            if data is None:
+                session.clear()
+                return RedirectResponse("/",303)
+            return templates.TemplateResponse(request,"reader.html",dict(
+                data,csrf=context["csrf"],display=persistence.get(db,actor["id"],"display",{})))
         if not actor:
             context["setup"] = bool(
                 db.execute("SELECT 1 FROM config WHERE key='setup'").fetchone()
@@ -645,6 +769,25 @@ async def index(request: Request, page: str = "patrimoine"):
                 profiles[0],
             )
             session["profile"] = owner = active["id"]
+            if page=="patrimoine" and context["tab"]=="analysis":
+                from . import performance
+                context["returns"] = performance.view(db,owner)
+            if page=="patrimoine" and context["tab"]=="projection":
+                from . import plans
+                context["saving"] = plans.view(db,owner,datetime.now(UTC).date())
+            context["inbox"] = reminders.view(db,owner,actor["id"],datetime.now(UTC))
+            if page=="patrimoine" and context["tab"]=="budget":
+                from . import budget
+                context["budget"] = budget.view(db,owner,request.query_params.get("month",""))
+                from . import schedule
+                context["calendar"] = schedule.calendar_view(db,owner,context["budget"]["month"])
+            if page == "patrimoine" and context["tab"] == "courant":
+                from . import accounts
+                context["manual"] = accounts.overview(db, owner)
+                from . import banking
+                context["bank_history"] = banking.history(db,owner)
+                from . import journal
+                context["journal"] = journal.page(db,owner,request.query_params.get("offset","0"))
             if page == "simulateur":
                 scope = (f"free:{owner}:{context['envelope']}" if context["simulation_mode"] == "free"
                          else f"sale:{owner}:{context['pick']}")
@@ -666,11 +809,20 @@ async def index(request: Request, page: str = "patrimoine"):
                         context["error"] = str(exc)
             if page == "patrimoine" and context["tab"] == "courant":
                 context["benefits"] = imports.benefits(db, owner)
-            rows = list(positions(db, owner).values())
+            broker_entries = events(db,owner)
+            rows = list(positions(db, owner, entries=broker_entries).values())
+            if page=="patrimoine" and context["tab"]=="projection":
+                from . import goals
+                context["goals"] = goals.view(db,owner,rows,datetime.now(UTC).date())
             for position in rows:
                 if position.get("at"):
                     age = datetime.now(UTC) - datetime.fromisoformat(position["at"])
                     position["stale"] = age.total_seconds() > (4*86400 if position.get("source","").startswith("EODHD") else 3600)
+            if page=="patrimoine" and context["tab"]=="analysis":
+                from . import allocation
+                context["alloc"] = allocation.view(db,owner,rows)
+                from . import composition
+                context["overlap"] = composition.overlap(db,rows)
             opened = [p for p in rows if p["quantity"] != 0]
             total = (
                 sum(p["value"] for p in opened)
@@ -724,7 +876,7 @@ async def index(request: Request, page: str = "patrimoine"):
             from decimal import Decimal
             assigned=dict(db.execute("SELECT uid,book FROM savings_transfer WHERE owner=?",(owner,)))
             hints=dict(db.execute("SELECT h.uid,h.hint FROM transfer_hint h JOIN batch b ON b.id=h.batch WHERE b.owner=? AND b.state='validé'",(owner,)))
-            transfers=[dict(e, hint=hints.get(e["transaction_id"],""), assigned=assigned.get(e["transaction_id"])) for _,e in events(db,owner) if e["classification"]=="transfer" and e["account_type"]=="DEFAULT"]
+            transfers=[dict(e, hint=hints.get(e["transaction_id"],""), assigned=assigned.get(e["transaction_id"])) for _,e in broker_entries if e["classification"]=="transfer" and e["account_type"]=="DEFAULT"]
             context["savings_candidates"]=transfers[::-1]
             groups = []
             for book in books:
@@ -748,10 +900,34 @@ async def index(request: Request, page: str = "patrimoine"):
             selected_group=next((g for g in savings_groups if str(g["book"]["id"])==context["selected_book"]),None)
             if selected_group is None and (request.query_params.get("tab")=="epargne" or request.query_params.get("kind")):
                 selected_group=next((g for g in savings_groups if g["book"]["kind"]==context["envelope"] or (context["envelope"]=="OTHER" and g["book"]["kind"] not in ("CTO","PEA","LIVRET_A"))),None)
+            if page=="patrimoine" and context["tab"]=="dashboard" and selected_group is None:
+                from . import wealth
+                context["wealth"] = wealth.view(db,owner,rows)
             for g in savings_groups:
                 g["summary"]=portfolio_summary(g)
             context.update(savings=savings_summary(savings_groups), assets=asset_summary([p for g in savings_groups for p in g["rows"]]), savings_groups=savings_groups, selected_group=selected_group, eod_status=registry.setting(db,"eod_status"))
             metadata = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM instrument")}
+            if context["tab"] in ("investments","registry"):
+                from . import catalog
+                context["catalog"] = catalog.view(db,owner)
+                from . import fundamentals
+                context.update(stock_fields=fundamentals.STOCK,etf_fields=fundamentals.ETF,policies=fundamentals.POLICIES)
+                if page=="patrimoine" and context["tab"]=="investments":
+                    from . import market
+                    context["detail"] = market.detail(db,request.query_params.get("isin",""),request.query_params)
+                    if context["detail"]:
+                        from . import composition
+                        context["fund"] = composition.latest(db,context["detail"]["instrument"]["isin"])
+                        from . import fundamentals
+                        context["detail"]["reports"] = fundamentals.history(db,context["detail"])
+                        from . import exports,research
+                        topic=request.query_params.get("topic","")
+                        context.update(topics=research.TOPICS,topic=topic,analysis_prompt=research.prompt(
+                            context["detail"],exports.last(db,actor["id"],owner),topic))
+            if page=="parametres" and context["tab"]=="sheets":
+                from . import exports
+                context.update(export_settings=exports.last(db,actor["id"],owner),
+                               export_tabs=exports.TABS,actor_id=actor["id"])
             if page == "parametres":
                 context["provider"] = {k: registry.setting(db,k) for k in ("reference_status","prices_status","prices_enabled","enrichment_status")}
                 context["api_health"]={name:registry.api_audit.overview(db,name) for name in ("OpenFIGI","Twelve Data","Logo.dev","EODHD")}
@@ -763,6 +939,8 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["eod_enabled"] = registry.setting(db,"eod_enabled")=="1"
                 context["logo_configured"] = bool(registry.setting(db,"logo_key"))
                 context["figi_configured"] = bool(registry.setting(db,"figi_key"))
+                context["reference_consent"] = registry.setting(db,"reference_consent")=="1"
+                context["history_allowed"] = registry.setting(db,"history_allowed")=="1"
                 context["prices_configured"] = bool(registry.setting(db,"prices_key"))
                 cached = {r["isin"]: json.loads(r["candidates"]) for r in db.execute("SELECT * FROM reference_cache")}
                 listings = {r["isin"]: dict(r) for r in db.execute("SELECT * FROM quote_listing")}
@@ -788,13 +966,16 @@ async def index(request: Request, page: str = "patrimoine"):
                 ).fetchall(),
                 batches=[dict(b, count=len(json.loads(b["events"]))) for b in db.execute(
                     "SELECT * FROM batch WHERE owner=? AND state!='aperçu' ORDER BY id DESC", (owner,)
-                )],
+                )] if page=="activite" else [],
                 movements=db.execute(
                     """SELECT m.*,h.isin,h.book FROM movement m JOIN holding h ON h.id=m.holding
                                        JOIN book b ON b.id=h.book WHERE b.owner=? ORDER BY m.id DESC""",
                     (owner,),
-                ).fetchall(),
-                entries=events(db, owner)[::-1],
+                ).fetchall() if selected_group or context["tab"]=="courant" else [],
+                entries=broker_entries[::-1],
                 book_names=book_names,
             )
+            if selected_group and not selected_group["cash"]:
+                from .dashboard import position_history
+                position_history(selected_group,context["movements"],context["entries"])
     return templates.TemplateResponse(request, "index.html", context)

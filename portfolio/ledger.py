@@ -51,11 +51,13 @@ def events(db, owner, incoming=None):
     return sorted(mapped.values(), key=lambda pair: pair[1]["datetime"])
 
 
-def positions(db, owner):
+def positions(db, owner, *, entries=None):
     books = {
         b["id"]: b for b in db.execute("SELECT * FROM book WHERE owner=?", (owner,))
     }
-    entries = events(db, owner)
+    if entries is None:
+        entries = events(db, owner)
+    whole = {r[0] for r in db.execute("SELECT holding FROM whole_security")}
     rows = {}
     totals = defaultdict(lambda: [D(0), D(0), D(0)])
     for movement in db.execute(
@@ -85,6 +87,7 @@ def positions(db, owner):
                 "book": key,
                 "label": book["name"],
                 "manual": True,
+                "whole": h["id"] in whole,
                 "fees": totals[h["id"]][0],
                 "realized": totals[h["id"]][1],
                 "dividend": totals[h["id"]][2],
@@ -95,10 +98,12 @@ def positions(db, owner):
     closes = {r["isin"]:r for r in db.execute("SELECT * FROM previous_close")}
     daily = {r["isin"]:r for r in db.execute("SELECT * FROM daily_close")}
     daily_enabled = db.execute("SELECT 1 FROM config WHERE key='eod_enabled' AND value='1'").fetchone() is not None
+    from . import operations
+    operations.annotate(db,owner,rows)
     for row in rows.values():
         if row.get("buy_units"):
             row["acquisition_average"] = row["buy_notional"] / row["buy_units"]
-        if row["isin"] in closes:
+        if row["isin"] in closes and operations.valid_after_split(row,closes[row["isin"]]):
             close = closes[row["isin"]]
             row.update(previous_close=D(close["price"]), close_session=close["session"], close_source=close["source"])
         row["kind"] = books[row["book"]]["kind"]
@@ -107,7 +112,8 @@ def positions(db, owner):
             row["name"] = info["name"]
             row["ticker"] = info["ticker"]
             row["logo"] = info["logo"]
-        if row["isin"] in daily:
+        has_daily = row["isin"] in daily and operations.valid_after_split(row,daily[row["isin"]])
+        if has_daily:
             close = daily[row["isin"]]
             row.update(previous_close=D(close["price"]),close_session=close["session"],close_source="EODHD",close_fetched=close["fetched"],close_mic=close["mic"])
         qty = row["quantity"]
@@ -117,14 +123,14 @@ def positions(db, owner):
         if qty:
             row["average"] = row["cost"] / qty
             quote = quotes.get(row["isin"])
-            if daily_enabled and row["isin"] in daily:
+            if daily_enabled and has_daily:
                 close = daily[row["isin"]]
                 value = D(close["price"])*qty
                 row.update(price=D(close["price"]),at=close["fetched"],source="EODHD · clôture",value=value,gain=value-row["cost"])
             elif row.get("close_source")=="Manuel":
                 value=row["previous_close"]*qty
                 row.update(price=row["previous_close"],source="Clôture manuelle",value=value,gain=value-row["cost"])
-            elif quote:
+            elif quote and operations.valid_after_split(row,quote):
                 value = D(quote["price"]) * qty
                 row.update(
                     price=D(quote["price"]),
@@ -133,6 +139,8 @@ def positions(db, owner):
                     value=value,
                     gain=value - row["cost"],
                 )
+            elif row.get("splits"):
+                row["needs_quote"] = True
     return rows
 
 
@@ -222,14 +230,17 @@ def simulate(row, form):
     }
 
 
-def manual_change(row, form):
+def manual_change(row, form, *, converted=None):
     if not row["manual"]:
         raise ValueError("Cette ligne est gérée par import.")
     side = form["side"]
-    amount = number(form["amount"])
+    amount = converted if converted is not None else number(form["amount"])
     fees = number(form["fees"], True)
     quantity, cost = row["quantity"], row["cost"]
     units = D(0) if side == "dividende" else number(form["quantity"])
+    if row.get("whole"):
+        from .operations import require_whole
+        require_whole(units)
     realized = dividend = D(0)
     if side == "achat":
         quantity += units

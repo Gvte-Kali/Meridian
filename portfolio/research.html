@@ -1,0 +1,9 @@
+<details {% if topic %}open{% endif %}><summary>Préparer une analyse ChatGPT</summary>
+<p>Relisez le texte avant de le copier. Aucun envoi automatique. Les onglets indiqués correspondent au dernier envoi connu, sans garantie d’accès.</p>
+<form method="get">
+<input type="hidden" name="tab" value="investments"><input type="hidden" name="isin" value="{{ d.instrument.isin }}">
+<input type="hidden" name="series" value="{{ d.index }}"><input type="hidden" name="period" value="{{ d.period }}">
+<label>Analyse<select name="topic">{% for t in topics %}<option {% if t==topic %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<button>Préparer la demande</button></form>
+<label>Texte à copier<textarea id="research-prompt" rows="12" readonly>{{ analysis_prompt }}</textarea></label>
+<button type="button" id="research-copy">Copier la demande</button><span role="status" id="copy-status"></span></details>

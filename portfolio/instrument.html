@@ -1,0 +1,30 @@
+<section><h3>Fiche instrument</h3>
+{% if metadata %}
+<form method="get"><input type="hidden" name="tab" value="investments">
+<label>Instrument<select name="isin">
+{% for code,m in metadata.items() %}<option value="{{ code }}" {% if detail and detail.instrument.isin==code %}selected{% endif %}>{{ m.name }} · {{ code }}</option>{% endfor %}
+</select></label><button>Consulter</button></form>
+{% else %}<a href="/parametres?tab=registry">Ajouter un instrument</a>{% endif %}
+{% if detail %}
+{% set d=detail %}{{ asset(d.instrument.isin,d.instrument.name,d.instrument.ticker,d.instrument.logo) }}
+{% include "research.html" %}
+{% include "fundamentals.html" %}
+{% if fund and d.facts.asset=="ETF" %}{% include "fund.html" %}{% endif %}
+{% if d.facts %}
+<p>{{ d.facts.asset or 'Type inconnu' }} · {{ d.facts.country or 'Pays inconnu' }} · {{ d.facts.sector or 'Secteur inconnu' }} · Indice {{ d.facts.benchmark or '—' }}</p>
+<p>PEA déclaré · {{ d.facts.pea }} · {{ d.facts.checked }} · {{ d.facts.evidence }}</p>
+{% endif %}
+{% if d.series %}
+<form method="get"><input type="hidden" name="tab" value="investments"><input type="hidden" name="isin" value="{{ d.instrument.isin }}">
+<label>Série EUR<select name="series">{% for s in d.series %}<option value="{{ loop.index0 }}" {% if d.index==loop.index0 %}selected{% endif %}>{{ s.provider }} · {{ s.symbol }} · {{ s.mic }} · {{ s.basis }}</option>{% endfor %}</select></label>
+<label>Période<select name="period">{% for key,label in d.periods.items() %}<option value="{{ key }}" {% if key==d.period %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+<button>Afficher la série</button></form>
+{% if d.rows %}
+<p>{{ d.rows|length }} observations · {{ d.rows[0].session }} → {{ d.rows[-1].session }} · dernière clôture {{ d.rows[-1].close }} € · collecte {{ d.rows[-1].fetched }}</p>
+{% if d.points %}<svg viewBox="0 0 800 200" role="img" aria-label="Clôtures observées sur la période" width="100%"><polyline points="{{ d.points }}" fill="none" stroke="currentColor" stroke-width="3"/></svg>{% endif %}
+<p>Les segments relient les observations disponibles. Les variations brutes peuvent inclure des opérations sur titres. Les indicateurs utilisent seulement la période affichée.</p>
+<div class="grid">{% for k,v in d.metrics.items() %}<article><small>{{ k }}</small><b>{{ v|round(4) if v is not none else 'Indisponible' }}</b></article>{% endfor %}</div>
+<details><summary>Dernières clôtures (30 maximum)</summary>{% for r in d.rows[-30:]|reverse %}<p>{{ r.session }} · {{ r.close }} €</p>{% endfor %}</details>
+{% else %}<p>Aucune observation sur cette période.</p>{% endif %}
+{% else %}<p>Aucune série locale. Vérifiez la source et les droits de stockage dans <a href="/parametres?tab=api">Sources de données</a>.</p>{% endif %}
+{% endif %}</section>

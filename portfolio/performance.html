@@ -1,0 +1,18 @@
+<section><h2>Performance des placements · {{ active.name }}</h2>
+<p>Utilisez les relevés de votre portefeuille, titres et espèces inclus. Saisissez une ligne par date de flux externe, après apport (+) ou retrait (−). Sans flux, saisir 0. Le premier relevé sert de base. Les frais et dividendes doivent déjà être compris dans la valeur.</p>
+{% for g in returns %}
+<details><summary>{{ g.book.name }} · {{ g.rows|length }} relevé(s){% if g.metrics %} · TWR net {{ g.metrics.twr }} %{% endif %}</summary>
+{% if g.metrics %}
+<div class="grid">{% for k,label,unit in [('capital','Capital de départ et flux nets','€'),('profit','Résultat net','€'),('fees','Frais cumulés','€'),('dividends','Dividendes','€'),('gross','TWR avant frais','%'),('twr','TWR net','%'),('xirr','XIRR annualisé','%'),('drawdown','Repli maximal','%'),('volatility','Volatilité par intervalle','%'),('benchmark','Indice de référence','%'),('real','TWR corrigé de l’inflation','%')] %}
+<article>{{ label }}<h3>{{ g.metrics[k]|plain_decimal ~ ' ' ~ unit if g.metrics[k] is not none else '—' }}</h3></article>
+{% endfor %}</div>
+<p>— indique des données manquantes, des intervalles irréguliers pour la volatilité ou un rendement annualisé sans solution unique vérifiée.</p>
+{% else %}<p>Deux relevés minimum, avec une valeur de départ positive pour chaque intervalle.</p>{% endif %}
+{% for r in g.rows %}<p>{{ r.day }} · valeur {{ r.nav }} € · flux {{ r.flow }} € · frais {{ r.fees or '—' }} · dividendes {{ r.dividends or '—' }} · indice {{ r.benchmark or '—' }} · prix à la consommation {{ r.cpi or '—' }}</p>{% endfor %}
+<form method="post">{{ token('performance_mark') }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="book" value="{{ g.book.id }}">
+{{ field('Date du relevé','day','','date') }}{{ field('Valeur nette (€)','nav') }}{{ field('Flux externe signé (€)','flow') }}
+{{ field('Frais sur la période (€)','fees',required=false) }}{{ field('Dividendes sur la période (€)','dividends',required=false) }}
+{{ field('Niveau de l’indice de référence','benchmark',required=false) }}{{ field('Indice des prix à la consommation','cpi',required=false) }}
+<button>Enregistrer ou corriger cette date</button></form></details>
+{% endfor %}</section>

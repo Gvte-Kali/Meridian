@@ -35,6 +35,11 @@ def synchronize(key, sheet, rows):
         "[a-zA-Z0-9_-]{20,128}", sheet
     ):
         raise ValueError("Identifiants invalides.")
+    from .exports import TABS
+
+    tabs = rows if isinstance(rows, dict) else {"Positions": rows}
+    if not tabs or not set(tabs) <= set(TABS):
+        raise ValueError("Onglet protégé ou inconnu.")
     now = int(time.time())
     claims = {
         "iss": key["client_email"],
@@ -60,27 +65,27 @@ def synchronize(key, sheet, rows):
     headers = {"Authorization": "Bearer " + token, "Content-Type": "application/json"}
     url = BASE + sheet
     info = request(url + "?fields=sheets.properties", None, headers)
-    tab = next(
-        s["properties"]
-        for s in info["sheets"]
-        if s["properties"]["title"] == "Positions"
-    )
-    # Replace values atomically, removing stale rows. Explicit string cells prevent formula execution.
-    values = [
-        {"values": [{"userEnteredValue": {"stringValue": str(v)}} for v in row]}
-        for row in rows
-    ]
-    update = {
-        "range": {
-            "sheetId": tab["sheetId"],
-            "startColumnIndex": 0,
-            "endColumnIndex": 6,
-        },
-        "rows": values,
-        "fields": "userEnteredValue",
-    }
-    request(
-        url + ":batchUpdate",
-        json.dumps({"requests": [{"updateCells": update}]}).encode(),
-        headers,
-    )
+    ids = {s["properties"]["title"]: s["properties"]["sheetId"] for s in info["sheets"]}
+    updates = []
+    for title, lines in tabs.items():
+        values = [
+            {"values": [{"userEnteredValue": {"stringValue": str(v)}} for v in row]}
+            for row in lines
+        ]
+        updates.append(
+            {
+                "updateCells": {
+                    "range": {
+                        "sheetId": ids[title],
+                        "startColumnIndex": 0,
+                        "endColumnIndex": 6,
+                    },
+                    "rows": values,
+                    "fields": "userEnteredValue",
+                }
+            }
+        )
+    body = json.dumps({"requests": updates}).encode()
+    if len(body) > 2_000_000:
+        raise ValueError("Export trop volumineux.")
+    request(url + ":batchUpdate", body, headers)

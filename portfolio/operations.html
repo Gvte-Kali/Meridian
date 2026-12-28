@@ -1,0 +1,21 @@
+{% if p.needs_quote %}<p role="alert">Valorisation suspendue après changement du nombre de titres. Renseignez un cours après opération.</p>{% endif %}
+<details><summary>{{ 'Titres entiers uniquement' if p.whole else 'Fractions autorisées' }} · modifier</summary>
+<form method="post">{{ token('whole') }}{{ identity(p) }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<label><input name="whole" type="checkbox" value="yes" {% if p.whole %}checked{% endif %}>Titres entiers uniquement</label>
+<button>Enregistrer</button></form></details>
+{% if p.conversions %}<details><summary>Conversions en euros</summary>
+{% for n in p.conversions %}<p>{{ n.effective }} · {{ n.original }} {{ n.currency }} × {{ n.rate }} = {{ n.euros }} EUR · {{ n.source }}</p>{% endfor %}
+</details>{% endif %}
+{% for h in p.splits %}<p>{{ h.effective }} · {{ h.ratio_new }} pour {{ h.ratio_old }} · {{ h.original }} → {{ h.result }} titres · {{ h.source }}</p>{% endfor %}
+{% if p.quantity %}
+<details><summary>Division ou regroupement de titres</summary>
+<p>Applique le ratio à la quantité actuelle sans modifier le capital investi. N’utiliser que si elle représente les titres immédiatement avant l’opération. Ne pas utiliser en cas de soulte, de changement d’ISIN ou d’opérations postérieures déjà enregistrées.</p>
+<form method="post">{{ token('split') }}{{ identity(p) }}
+<input type="hidden" name="scope_profile" value="{{ active.id }}">
+<input type="hidden" name="expected" value="{{ p.quantity }}">
+{{ field('Nouveaux titres','new','','number') }}{{ field('Pour ce nombre d’anciens titres','old','','number') }}
+{{ field('Date d’effet','effective','','date') }}{{ field('Source de l’opération','evidence') }}
+<label><input type="checkbox" name="confirm" value="yes" required>Je confirme le ratio et la quantité avant opération de {{ p.quantity }} titres.</label>
+<button>Appliquer le ratio</button></form></details>
+{% endif %}
