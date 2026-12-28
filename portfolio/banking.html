@@ -8,7 +8,7 @@
 {{ field('Date','booked',manual.today,'date') }}{{ field('Montant signé','amount') }}
 <button>Ajouter au journal</button></form></dialog>
 <p>Rapprochements proposés entre comptes distincts, à trois jours près. Une confirmation remplace les catégories des deux lignes.</p>
-<div class="table-wrap"><table><thead><tr><th>Date</th><th>Compte</th><th>Montant</th><th>Catégorie / action</th></tr></thead><tbody>{% for e in journal.rows %}<tr><td>{{ e.booked|fr_date }}</td><td>{{ e.name }}</td><td>{{ e.amount|eur if e.currency=="EUR" else e.amount ~ " " ~ e.currency }}</td><td>
+<div class="finance-table"><div class="table-wrap"><table data-finance-table><thead><tr><th data-sort="date">Date</th><th data-sort="text" data-filter>Compte</th><th data-sort="number">Montant</th><th data-sort="text" data-filter>Catégorie</th><th>Actions</th></tr></thead><tbody>{% for e in journal.rows %}<tr data-priority="{{ 0 if e.category=='Revenu' else 1 }}"><td data-value="{{ e.booked }}">{{ e.booked|fr_date }}</td><td>{{ e.name }}</td><td data-value="{{ e.amount }}" class="{{ 'flow-in' if e.amount|float>0 else 'flow-out' if e.amount|float<0 else '' }}">{{ '+' if e.amount|float>0 else '' }}{{ e.amount|eur if e.currency=="EUR" else e.amount ~ " " ~ e.currency }}</td><td>{{ e.category }}</td><td>
 <form method="post">{{ scope('entry_unlink' if e.linked else 'entry_classify') }}
 <input type="hidden" name="entry" value="{{ e.id }}">
 <input type="hidden" name="previous" value="{{ e.category }}">
@@ -18,7 +18,7 @@
 {% if e.choices %}<label>Rapprochement prioritaire sur la catégorie<select name="partner"><option value="">Aucun</option>
 {% for c in e.choices %}<option value="{{ c.id }}">#{{ c.id }} · {{ c.name }} · {{ (c.booked)|fr_date }} · {{ c.amount }} · {{ c.category }}</option>{% endfor %}
 </select></label>{% endif %}<button>Enregistrer</button>{% endif %}</form></td></tr>
-{% else %}<tr><td colspan="4">Aucune opération sur cette page.</td></tr>{% endfor %}</tbody></table></div>
+{% else %}<tr data-empty><td colspan="5">Aucune opération sur cette page.</td></tr>{% endfor %}</tbody></table></div></div>
 {% if journal.index %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index-1 }}">← Plus récentes</a>{% endif %}
 {% if journal.more %}<a href="?tab=budget&amp;view=journal&amp;classified={{ 1 if journal.classified else 0 }}&amp;offset={{ journal.index+1 }}">Plus anciennes →</a>{% endif %}
 </section>
