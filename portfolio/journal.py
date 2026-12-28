@@ -109,10 +109,10 @@ def handle(db, owner, actor, form):
     db.execute("UPDATE bank_entry SET category=? WHERE id=?", (category, row["id"]))
 
 
-def page(db, owner, index):
+def page(db, owner, index, classified=False):
     index = int(index) if index.isascii() and index.isdigit() and len(index) <= 6 else 0
     rows = entries(
-        db, owner, " ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", (25 * index,)
+        db, owner, " AND e.category " + ("!=" if classified else "=") + " ? ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", ("À classer", 25 * index,)
     )
     items = []
     for r in rows[:25]:
@@ -120,4 +120,4 @@ def page(db, owner, index):
         items.append(
             dict(r, linked=linked, choices=[] if linked else candidates(db, owner, r))
         )
-    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES)
+    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
