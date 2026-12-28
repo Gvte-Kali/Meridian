@@ -216,6 +216,20 @@ def write(db, session, form, owner, context):
         if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
             raise HTTPException(403)
 
+    if action in ("profile_export", "profile_archive_check"):
+        from . import profile_archive
+        if str(owner) != form.get("scope_profile"):
+            raise ValueError("Profil modifié.")
+        password = form.get("archive_password", "")
+        if action == "profile_export":
+            if password != form.get("archive_confirmation"):
+                raise ValueError("Les phrases de sauvegarde diffèrent.")
+            context["archive_download"] = profile_archive.export(db, owner, password)
+        else:
+            data = form["archive_file"].file.read(128 * 1024 * 1024 + 1)
+            context["archive_report"] = profile_archive.inspect(data, password)
+        return
+
     if action in ("whole","split"):
         from . import operations
         return operations.change(db,owner,form)
@@ -770,6 +784,10 @@ async def index(request: Request, page: str = "patrimoine"):
                         persistence.remember(db, session["uid"], owner, form)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
+                if "archive_download" in context:
+                    return Response(content=context["archive_download"], media_type="application/octet-stream",
+                        headers={"Content-Disposition": "attachment; filename=meridian-profile.meridian",
+                                 "Cache-Control": "no-store"})
                 if action in ("confirm","bank_confirm"):
                     try:
                         persistence.snapshot(db)
@@ -782,7 +800,7 @@ async def index(request: Request, page: str = "patrimoine"):
                 if action == "confirm":
                     return RedirectResponse("/activite?report=" + str(imports.batch_id(form)), 303)
                 if not any(
-                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview","rebalance")
+                    k in context for k in ("calculation", "preview", "scenarios", "plan_result", "import_issues","bank_preview","rebalance","archive_report")
                 ):
                     if action=="login" and users.current(db,session)["access_profile"] is not None:
                         return RedirectResponse("/patrimoine",303)
