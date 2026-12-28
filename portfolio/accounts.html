@@ -12,7 +12,7 @@
 {% endif %}
 {{ field("Nom", "name", a.name if a else "") }}
 {{ field("Établissement", "bank", a.bank if a else "", required=false) }}
-{{ field("Capital restant dû / montant à rembourser" if liability else "Solde de référence", "balance", a.latest.balance if a else "") }}
+{{ field("Capital restant dû / montant à rembourser" if liability else "Solde de référence", "balance", a.balance if a else "") }}
 {% if liability %}<small>Saisissez le montant restant à rembourser en positif, hors intérêts futurs non dus.</small>{% else %}<small>Solde bancaire en fin de journée à la date indiquée, opérations de cette date incluses. Négatif en cas de découvert.</small>{% endif %}
 {{ field("Part personnelle (%)", "share", a.latest.share if a else "100") }}
 {{ field("Taux annuel indicatif (%)", "rate", (a.latest.rate or "") if a else "", required=false) }}
@@ -37,7 +37,7 @@
 {% for a in items %}
 <article class="account-card">
 <div class="account-card-top"><span class="account-symbol" aria-hidden="true">{{ "−" if kind else "▤" }}</span><div><h4>{{ a.name }}</h4><small>{{ a.bank }}{% if a.bank %} · {% endif %}{{ a.kind }}</small></div></div>
-<div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
+<div class="account-balance">{{ amount(a.balance,a.currency) }}</div>{% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<small>Solde calculé · {{ a.movement_count }} opération(s) depuis la référence</small>{% endif %}
 <small>Référence au {{ a.latest.valued|fr_date }}{% if a.archived %} · Archivé{% endif %}</small>
 <button type="button" class="account-secondary" data-account-open="account-{{ a.id }}">Voir le compte →</button>
 </article>
@@ -45,7 +45,7 @@
 <div class="accounts-heading"><h3>{{ a.name }}</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <p>{{ a.bank }} · {{ a.kind }}</p><div class="account-balance">{{ amount(a.amount,a.currency) }}</div>
 {% if not a.archived %}<details><summary>Actualiser le solde de référence</summary>{{ mark(a) }}</details>{% endif %}
-<h3>Historique des soldes de référence</h3>
+{% if a.kind not in ("Dette","Crédit","Dette personnelle") %}<div class="account-history"><span>Solde de référence</span><span>{{ a.latest.valued|fr_date }}</span><span>{{ amount(a.latest.balance,a.currency) }}</span></div><div class="account-history"><span>Flux depuis la référence</span><span>{{ a.movement_count }} op.</span><span>{{ amount(a.movements,a.currency) }}</span></div>{% endif %}<h3>Historique des soldes de référence</h3>
 {% for m in a.history %}<div class="account-history"><span>{{ m.valued|fr_date }}</span><span>{{ m.share }} %</span><span>{{ amount(m.balance,a.currency) }}</span></div>{% endfor %}
 {% if not a.archived %}<form method="post">{{ token('account_archive') }}<input type="hidden" name="scope_profile" value="{{ active.id }}"><input type="hidden" name="account" value="{{ a.id }}"><button class="danger">Archiver et exclure du total</button></form>{% endif %}
 </dialog>
