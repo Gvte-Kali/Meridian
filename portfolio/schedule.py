@@ -33,6 +33,7 @@ def migrate(db):
         item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL,
         entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry, PRIMARY KEY(item,period))"""
     )
+    db.execute("""CREATE TABLE IF NOT EXISTS confirmed_occurrence(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, PRIMARY KEY(item,period))""")
     db.execute("""CREATE TABLE IF NOT EXISTS partial_payment(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, entry INTEGER UNIQUE NOT NULL REFERENCES bank_entry)""")
 
 
@@ -206,6 +207,8 @@ def handle(db, owner, form):
         if when < row["starts"] or (row["ends"] and when > row["ends"]):
             raise ValueError("Échéance hors période.")
         if action == "plan_delete":
+            if db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=?",(item,)).fetchone():
+                raise ValueError("Annulez les confirmations avant suppression.")
             if db.execute("SELECT 1 FROM partial_payment WHERE item=?", (item,)).fetchone():
                 raise ValueError("Dissociez les paiements partiels avant suppression.")
             if db.execute("SELECT 1 FROM paid WHERE item=?", (item,)).fetchone():
@@ -220,7 +223,13 @@ def handle(db, owner, form):
                 db.execute("DELETE FROM recurrence_version WHERE item=?", (item,))
                 db.execute("DELETE FROM recurring WHERE id=? AND owner=?", (item,owner))
             return
+        if action == "plan_confirm":
+            if not row["enabled"] or when > date.today().isoformat() or payments(db,item,month) or row["variable"]:
+                raise ValueError("Confirmation indisponible.")
+            db.execute("INSERT OR IGNORE INTO confirmed_occurrence VALUES(?,?)",(item,month))
+            return
         if action == "plan_unpay":
+            db.execute("DELETE FROM confirmed_occurrence WHERE item=? AND period=?",(item,month))
             db.execute("DELETE FROM paid WHERE item=? AND period=?", (item, month))
             db.execute("DELETE FROM partial_payment WHERE item=? AND period=?", (item,month))
             return
@@ -236,7 +245,7 @@ def handle(db, owner, form):
             "SELECT 1 FROM paid WHERE item=? AND period>=?", (item, month)
         ).fetchone():
             raise ValueError("Dissociez les paiements futurs avant modification.")
-        if month < date.today().isoformat()[:7] or payments(db,item,month):
+        if month < date.today().isoformat()[:7] or payments(db,item,month) or db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(item,month)).fetchone():
             raise ValueError("Mois passé ou déjà rapproché.")
     amount = money(form["amount"])
     day = form["due"]
@@ -300,16 +309,17 @@ def calendar_view(db, owner, month, use_cycle=False):
         linked = payments(db,row["id"],period)
         variable = row["variable"] and row["kind"]=="Dépense"
         actual = sum((abs(Decimal(e["amount"])) for e in linked),Decimal(0))
-        paid = bool(linked) and (not variable or actual >= Decimal(row["amount"]))
+        confirmed = bool(db.execute("SELECT 1 FROM confirmed_occurrence WHERE item=? AND period=?",(row["id"],period)).fetchone())
+        paid = confirmed or bool(linked) and (not variable or actual >= Decimal(row["amount"]))
         remaining = max(Decimal(0),Decimal(row["amount"])-actual) if variable else Decimal(0) if paid else Decimal(row["amount"])
         lines.append(
             dict(
                 row,
                 when=when,
-                destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
+                destination_name=next((a[0] for a in db.execute("SELECT name FROM manual_account WHERE id=? AND owner=?", (row["destination"],owner))),None), period=period, confirmed=confirmed, linked=linked, actual_total=actual, remaining=remaining, settled=paid,
                 options=(
                     choices(db, owner, row, period)
-                    if row["enabled"] and (not paid or variable)
+                    if row["enabled"] and not confirmed and (not paid or variable)
                     else []
                 ),
             )
