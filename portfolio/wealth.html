@@ -1,10 +1,10 @@
-<section class="hero">
+<section class="hero wealth-summary">
 <small>Patrimoine · {{ active.name }} · dernières valeurs disponibles</small>
 {% for code,g in wealth.groups.items() %}
 {% if g.observed %}
-<h2 class="net-total"><span>Net connu</span> {{ g.net|plain_decimal }} <span>{{ code }}</span></h2>
-<div class="grid"><article>Actifs bruts<h3>{{ g.gross|plain_decimal }}</h3></article>
-<article>Passifs<h3>{{ g.debt|plain_decimal }}</h3></article>
+<h2 class="net-total"><span>Net connu</span> {{ g.net|eur if code=="EUR" else "%.2f"|format(g.net) ~ " " ~ code }}</h2>
+<div class="grid wealth-kpis"><article>Actifs bruts<h3>{{ g.gross|eur if code=="EUR" else "%.2f"|format(g.gross) ~ " " ~ code }}</h3></article>
+<article>Passifs<h3>{{ g.debt|eur if code=="EUR" else "%.2f"|format(g.debt) ~ " " ~ code }}</h3></article>
 </div>
 {% endif %}
 {% if g.missing %}<p>Valeurs absentes du total {{ code }} · {{ g.missing|join(', ') }}</p>{% endif %}
@@ -17,8 +17,7 @@
 {% include "evolution.html" %}
 {% endif %}
 {% for code,g in wealth.groups.items() if g.observed %}
-<details><summary>Répartition · {{ code }}</summary>
-{% for k,v in g.breakdown.items() %}<p>{{ k }} · {{ v|plain_decimal }}</p>{% endfor %}</details>
+<div class="wealth-breakdown"><h3>Répartition des actifs · {{ code }}</h3>{% for k,v in g.breakdown.items() if v>0 %}<div class="wealth-segment"><span>{{ k }}</span><div class="wealth-track"><i style="width:{{ [100, (v/g.gross*100)|float]|min if g.gross>0 else 0 }}%"></i></div><b>{{ v|eur if code=="EUR" else "%.2f"|format(v) }}</b></div>{% endfor %}</div>
 {% endfor %}
 <details><summary>Calcul du patrimoine</summary><p>Hors espèces non renseignées et cours manquants. Les comptes joints sont pondérés pour le patrimoine. Le budget utilise les flux entiers. Ne saisissez un même compte qu’une fois.</p></details>
 {% if wealth.available %}<details><summary>Ajouter un point à l’historique</summary><form method="post">{{ token('wealth_mark') }}
