@@ -279,6 +279,9 @@ post("fundamentals",scope_profile="1",isin=code,asset="ETF",currency="EUR",
 detail=c.get("/patrimoine?tab=investments&isin="+code)
 assert "Frais annuels TER (%)" in detail.text and "0.18" in detail.text and "Notice fictive" in detail.text
 assert "Ajouter les données publiées" in c.get("/parametres?tab=registry").text
+post("wealth_mark",scope_profile="1")
+r=c.get("/patrimoine")
+assert "Évolution du net connu" in r.text and "Résultat hors flux" in r.text
 tables = (
     "issuer_record",
     "fund_report", "constituent",

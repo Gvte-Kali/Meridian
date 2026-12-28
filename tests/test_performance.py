@@ -70,3 +70,20 @@ class Performance(unittest.TestCase):
         self.assertEqual(c["nominal"].quantize(D(".01")), 121)
         with self.assertRaises(ValueError):
             compare_scenarios(dict(form, scenario_a="-100"))
+
+    def test_external_flows_and_separate_currencies(self):
+        from portfolio.performance import attribution
+        from portfolio.wealth import evolution
+
+        rows = [dict(day="2025-01-01",nav="100",flow="100"),
+                dict(day="2025-02-01",nav="160",flow="50"),
+                dict(day="2025-03-01",nav="132",flow="-30")]
+        a = attribution(rows)
+        self.assertEqual((a["inflow"],a["outflow"],a["change"],a["profit"]),(50,30,32,12))
+        self.assertIsNone(attribution(rows[:1]))
+        history = [dict(currency=c,net=v,missing=m,recorded="2025-01-01")
+                   for c,v,m in [("EUR","-10",1),("USD","10",0),("EUR","-12",0)]]
+        chart, = evolution(history)
+        self.assertEqual(chart["change"],2)
+        self.assertTrue(chart["partial"])
+        self.assertEqual(chart["low"],-12)

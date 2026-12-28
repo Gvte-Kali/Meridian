@@ -2,7 +2,7 @@
 
 from datetime import date
 from decimal import Decimal
-from . import accounts, admin, budget, ledger
+from . import accounts, admin, budget, ledger, performance
 
 
 def migrate(db):
@@ -102,5 +102,31 @@ def view(db, owner, rows):
     return dict(
         groups=groups,
         history=history,
+        evolution=evolution(history),
+        flows=[dict(name=g["book"]["name"], attribution=performance.attribution(g["rows"]))
+               for g in performance.series(db,owner) if g["rows"]],
         available=any(g["observed"] for g in groups.values()),
     )
+
+
+def evolution(history):
+    """Use actual recorded snapshots in order. Never connect missing values."""
+    lines = {}
+    for mark in reversed(history):
+        lines.setdefault(mark["currency"],[]).append(mark)
+    result = []
+    for currency,marks in lines.items():
+        values = [Decimal(r["net"]) for r in marks]
+        if len(values)<2:
+            continue
+        low,high = min(values),max(values)
+        points = []
+        for i,(r,value) in enumerate(zip(marks,values)):
+            x = 12+Decimal(776)*i/(len(values)-1)
+            y = 90 if high==low else 165-150*(value-low)/(high-low)
+            points.append(dict(x=f"{x:.2f}",y=f"{y:.2f}",day=r["recorded"],
+                               net=value,partial=r["missing"]>0))
+        result.append(dict(currency=currency,points=points,low=low,high=high,
+                           change=values[-1]-values[-2],
+                           partial=any(p["partial"] for p in points[-2:])))
+    return result

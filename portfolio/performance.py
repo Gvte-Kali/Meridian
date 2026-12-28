@@ -145,7 +145,7 @@ def metrics(rows):
         )
 
 
-def view(db, owner):
+def series(db, owner):
     result = []
     for b in db.execute(
         "SELECT id,name FROM book WHERE owner=? AND kind IN ('PEA','CTO')", (owner,)
@@ -155,5 +155,21 @@ def view(db, owner):
             (SELECT max(id) FROM performance_mark WHERE book=? GROUP BY day) ORDER BY day""",
             (b["id"],),
         ).fetchall()
-        result.append(dict(book=b, rows=rows, metrics=metrics(rows)))
+        result.append(dict(book=b, rows=rows))
     return result
+
+
+def view(db, owner):
+    return [dict(g,metrics=metrics(g["rows"])) for g in series(db,owner)]
+
+
+def attribution(rows):
+    """Report flows within a book, not contributions to the entire household."""
+    if len(rows)<2:
+        return None
+    flows = [D(row["flow"]) for row in rows[1:]]
+    inflow = sum((x for x in flows if x>0), D(0))
+    outflow = -sum((x for x in flows if x<0), D(0))
+    delta = D(rows[-1]["nav"])-D(rows[0]["nav"])
+    return dict(start=rows[0]["day"],end=rows[-1]["day"],inflow=inflow,
+                outflow=outflow,change=delta,profit=delta-inflow+outflow)

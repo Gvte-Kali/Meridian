@@ -88,3 +88,5 @@ M26 TESTED — 105 tests, isolation lecteur ASGI, patrimoine ASGI, transfert chi
 M17 TESTED — 107 tests, chevauchement partiel, doublons et dates contrôlés, 21 tables restaurées. Exposition économique et change couvert non déduits.
 
 M21 TESTED — 109 tests, formulaire ETF et lecture ASGI, 22 tables restaurées. Saisie documentaire manuelle. Aucune vérification externe des données.
+
+M11 TESTED — 110 tests, dont dates, retraits, valeurs négatives, devises et couverture. Rendu ASGI et transferts vérifiés. Flux déclarés dans Analyses.

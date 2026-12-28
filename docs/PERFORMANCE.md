@@ -19,3 +19,9 @@ Cibles des titres détenus totalisant 100 %, aucune valorisation absente. Défic
 ## Simulations
 
 Simulations compare trois taux annuels saisis, y compris des hypothèses négatives. Le moteur de projection existant applique chaque mois le facteur (1 + taux annuel) à la puissance 1/12 puis le versement mensuel. La valeur réelle divise le capital final par (1 + inflation) à la puissance du nombre d’années. Scénarios indépendants du portefeuille, sans promesse de résultat. Le simulateur public reste autonome.
+
+## Évolution du patrimoine et attribution
+
+Le nuage de points est ordonné par saisie, pour les 50 derniers relevés disponibles toutes devises confondues. Une devise nécessite au moins deux valeurs. Un cercle vide signale une valorisation partielle. L’écart entre les deux derniers nets connus n’est pas assimilé à un gain.
+
+La ventilation du portefeuille reprend ses relevés déclarés, en utilisant la dernière correction pour chaque date. Le premier relevé établit la base. Pour les suivants, le résultat hors flux est la variation des valeurs nettes moins les apports plus les retraits. Cette ventilation n’est pas additionnée au niveau du patrimoine. Une opération entre deux enveloppes peut être un flux pour chacune sans être un nouvel apport global.
