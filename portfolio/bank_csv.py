@@ -1,4 +1,4 @@
-"""Local bank statements. Never persist free text or raw identifiers."""
+"""Local bank statements. Store bounded transaction labels locally; hash raw identifiers."""
 
 import csv
 import hashlib
@@ -213,6 +213,7 @@ def parse(raw, currency):
                     uid=key,
                     fingerprint=content,
                     booked=when,
+                    label=" ".join(label.split())[:250],
                     amount=value,
                     inferred=not ref,
                     statement_balance=(row.get("balance") or row.get("solde") or "") if adapt is revolut else "",
