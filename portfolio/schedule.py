@@ -465,8 +465,31 @@ def calendar_view(db, owner, month, use_cycle=False):
                 t["accounts"][label] = t["accounts"].get(label, Decimal(0)) + remaining
         t["free"] = t["salary"] + t["contributions"] - t["out"]
         t["variance"] = t["actual"] + t["remaining"] - t["out"]
+    if use_cycle:
+        from . import envelopes
+        for e in envelopes.view(db,owner,month)["rows"]:
+            if e["account_archived"] or e["category_archived"]:
+                continue
+            t = totals.setdefault(e["currency"], dict(
+                salary=Decimal(0), contributions=Decimal(0), out=Decimal(0),
+                actual=Decimal(0), remaining=Decimal(0), accounts={}, funding={},
+                savings=Decimal(0), investments=Decimal(0), transfers=Decimal(0)))
+            f = t["funding"].setdefault(e["account"], dict(name=e["account_name"],
+                income=Decimal(0), contributions=Decimal(0), outgoing=Decimal(0),
+                incoming=Decimal(0), transfers=Decimal(0)))
+            amount = e["amount"]
+            t["envelopes"] = t.get("envelopes",Decimal(0)) + amount
+            f["envelopes"] = f.get("envelopes",Decimal(0)) + amount
+            t["out"] += amount
+            f["outgoing"] += amount
+            t["actual"] += e["spent"]
+            t["remaining"] += max(Decimal(0),e["remaining"])
     for t in totals.values():
+        t.setdefault("envelopes",Decimal(0))
+        t["free"] = t["salary"] + t["contributions"] - t["out"]
+        t["variance"] = t["actual"] + t["remaining"] - t["out"]
         for f in t["funding"].values():
+            f.setdefault("envelopes",Decimal(0))
             f["required"] = max(Decimal(0), f["outgoing"] + f["transfers"] - f["income"] - f["contributions"] - f["incoming"])
             f["net"] = f["income"] + f["contributions"] + f["incoming"] - f["outgoing"] - f["transfers"]
     return dict(
