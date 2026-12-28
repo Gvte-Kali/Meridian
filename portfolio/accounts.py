@@ -16,6 +16,9 @@ def migrate(db):
         UNIQUE(owner,bank,name))""")
     if "tracking_start" not in {r[1] for r in db.execute("PRAGMA table_info(manual_account)")}:
         db.execute("ALTER TABLE manual_account ADD COLUMN tracking_start TEXT NOT NULL DEFAULT ''")
+    if "payment_default" not in {r[1] for r in db.execute("PRAGMA table_info(manual_account)")}:
+        db.execute("ALTER TABLE manual_account ADD COLUMN payment_default INTEGER NOT NULL DEFAULT 0")
+    db.execute("CREATE UNIQUE INDEX IF NOT EXISTS one_payment_default ON manual_account(owner) WHERE payment_default=1")
     db.execute("""CREATE TABLE IF NOT EXISTS manual_mark(
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account(id),
         valued TEXT NOT NULL, balance TEXT NOT NULL, share TEXT NOT NULL, rate TEXT,
@@ -37,6 +40,12 @@ def save(db, owner, form):
                          (ident, owner)).fetchone()
         if not row:
             raise ValueError("Compte indisponible.")
+        if form.get("action") == "account_payment_default":
+            if row["kind"] not in ("Courant", "Joint"):
+                raise ValueError("Sélectionnez un compte courant ou joint.")
+            db.execute("UPDATE manual_account SET payment_default=0 WHERE owner=?", (owner,))
+            db.execute("UPDATE manual_account SET payment_default=1 WHERE id=? AND owner=?", (ident,owner))
+            return
         if form.get("action") == "account_tracking":
             value = form.get("tracking_start", "").strip()
             if value:
@@ -44,7 +53,7 @@ def save(db, owner, form):
             db.execute("UPDATE manual_account SET tracking_start=? WHERE id=? AND owner=?", (value,ident,owner))
             return
         if form.get("action") == "account_archive":
-            db.execute("UPDATE manual_account SET archived=1 WHERE id=?", (ident,))
+            db.execute("UPDATE manual_account SET archived=1, payment_default=0 WHERE id=?", (ident,))
             return
         kind, currency = row["kind"], row["currency"]
         if kind in LIABILITIES and form.get("kind") in LIABILITIES:
@@ -90,6 +99,10 @@ def current_balance(db, owner, account, latest, kind, today=None):
             movements += Decimal(entry["amount"])
             count += 1
     return Decimal(latest["balance"])+movements, movements, count
+
+
+def payment_default(db, owner):
+    return db.execute("SELECT id FROM manual_account WHERE owner=? AND archived=0 AND payment_default=1 AND kind IN ('Courant','Joint')", (owner,)).fetchone()
 
 
 def overview(db, owner):
