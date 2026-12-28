@@ -24,7 +24,7 @@ CATEGORIES = (
     "Round-up",
 )
 
-QUERY = """SELECT e.id,e.booked,e.amount,e.category,e.expense_category,e.batch,a.id account,a.name,a.currency
+QUERY = """SELECT e.id,e.label,e.booked,e.amount,e.category,e.expense_category,e.batch,a.id account,a.name,a.currency
  FROM bank_entry e JOIN bank_batch b ON e.batch=b.id JOIN manual_account a ON a.id=b.account
  WHERE b.state='active' AND a.owner=?"""
 
@@ -106,6 +106,19 @@ def candidates(db, owner, row):
 def handle(db, owner, actor, form):
     if str(owner) != form.get("scope_profile"):
         raise ValueError("Profil modifié.")
+    if form["action"] == "entry_bulk":
+        ids=form.getlist("entries") if hasattr(form,"getlist") else []
+        if not ids or len(ids)>100:
+            raise ValueError("Sélection invalide.")
+        category=form.get("expense_category")
+        if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND owner=? AND archived=0",(category,owner)).fetchone():
+            raise ValueError("Catégorie indisponible.")
+        for ident in set(ids):
+            rows=entries(db,owner," AND e.id=?",(ident,),tracked=True)
+            if not rows or Decimal(rows[0]["amount"])>=0 or rows[0]["category"] not in ("À classer","Dépense variable") or db.execute("SELECT 1 FROM declared_expense WHERE entry=? UNION SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",(ident,ident,ident)).fetchone():
+                raise ValueError("Sélection contenant une opération non éligible.")
+            db.execute("UPDATE bank_entry SET category='Dépense variable',expense_category=? WHERE id=?",(category,ident))
+        return
     if form["action"] == "entry_manual":
         return manual(db, owner, actor, form)
     found = entries(db, owner, " AND e.id=?", (form["entry"],))
@@ -147,15 +160,31 @@ def handle(db, owner, actor, form):
     db.execute("UPDATE bank_entry SET category=?,expense_category=? WHERE id=?", (category,expense,row["id"]))
 
 
-def page(db, owner, index, classified=False):
-    index = int(index) if index.isascii() and index.isdigit() and len(index) <= 6 else 0
-    rows = entries(
-        db, owner, " AND e.category " + ("!=" if classified else "=") + " ? ORDER BY e.booked DESC,e.id DESC LIMIT 26 OFFSET ?", ("À classer", 25 * index,), tracked=True
-    )
-    items = []
-    for r in rows[:25]:
-        linked = r["category"].startswith("Interne #")
-        items.append(
-            dict(r, linked=linked, choices=[] if linked else candidates(db, owner, r))
-        )
-    return dict(rows=items, more=len(rows) > 25, index=index, categories=CATEGORIES, expense_categories=expense_categories(db,owner), classified=classified, pending=db.execute("SELECT count(*) FROM (" + QUERY + TRACKING + " AND e.category=?)", (owner,"À classer")).fetchone()[0])
+def page(db,owner,index,classified=False,filters=None):
+    from urllib.parse import urlencode
+    filters=filters or {}
+    index=int(index) if index.isascii() and index.isdigit() and len(index)<=6 else 0
+    clauses=[]; params=[]
+    state=filters.get("state","all")
+    if state in ("pending","classified"):
+        clauses.append("e.category "+("=" if state=="pending" else "!=")+" ?");params.append("À classer")
+    for key,col in (("account","a.id"),("nature","e.category"),("expense","e.expense_category")):
+        if filters.get(key):
+            clauses.append(col+"=?");params.append(filters[key])
+    for key,op in (("from",">="),("to","<=")):
+        if filters.get(key):
+            clauses.append("e.booked"+op+"?");params.append(day(filters[key]))
+    q=filters.get("q","").strip()[:150]
+    if q:
+        clauses.append("instr(lower(e.label || ' ' || a.name || ' ' || e.amount || ' ' || e.booked),lower(?))>0");params.append(q)
+    sort=filters.get("sort","date")
+    order={"date":"e.booked","label":"e.label COLLATE NOCASE","account":"a.name COLLATE NOCASE","amount":"CAST(e.amount AS REAL)","nature":"e.category"}.get(sort,"e.booked")
+    direction="ASC" if filters.get("dir")=="asc" else "DESC"
+    clause="".join(" AND "+c for c in clauses)
+    tracked=filters.get("history")!="1"
+    rows=entries(db,owner,clause+" ORDER BY "+order+" "+direction+",e.id DESC LIMIT 51 OFFSET ?",(*params,50*index),tracked=tracked)
+    items=[]
+    for r in rows[:50]:
+        declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
+        items.append(dict(r,linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
+    return dict(rows=items,more=len(rows)>50,index=index,categories=CATEGORIES,expense_categories=expense_categories(db,owner),filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
