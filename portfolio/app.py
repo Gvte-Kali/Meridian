@@ -8,7 +8,7 @@ import threading
 from collections import deque
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
-from decimal import localcontext
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
@@ -86,7 +86,7 @@ pages = {
 
 def money(value):
     return (
-        f"{value:,.2f}".replace(",", " ").replace(".", ",") + " €"
+        f"{Decimal(str(value)):,.2f}".replace(",", " ").replace(".", ",") + " €"
         if value is not None
         else "—"
     )
@@ -95,7 +95,7 @@ def money(value):
 templates.env.filters["eur"] = money
 
 def plain_decimal(value):
-    return format(value,"f").replace(".",",")
+    return format(Decimal(str(value)), "f").replace(".", ",")
 
 templates.env.filters["plain_decimal"] = plain_decimal
 
