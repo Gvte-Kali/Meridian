@@ -1,19 +1,19 @@
 <div class="tabs" aria-label="Budget">
-{% for key,label in [('actual','Ce mois-ci'),('monthly','Budget prévisionnel'),('expenses','Enveloppes'),('journal','Transactions')] %}
-<a href="?tab=budget&amp;view={{ key }}{% if key=="monthly" %}&amp;month={{ budget.month }}{% endif %}" {% if budget_view==key %}aria-current="page"{% endif %}>{{ label }}</a>
+{% for key,label in [('actual','Ce mois-ci'),('monthly','Budget prévisionnel'),('deadlines','Échéances'),('expenses','Enveloppes'),('journal','Transactions')] %}
+<a href="?tab=budget&amp;view={{ key }}{% if key in ("monthly","deadlines") %}&amp;month={{ budget.month }}{% endif %}" {% if budget_view==key %}aria-current="page"{% endif %}>{{ label }}</a>
 {% endfor %}</div>
 {% if budget_view=='journal' %}
 {% include 'banking.html' %}
 {% elif budget_view=='expenses' %}
 {% include 'envelopes.html' %}
 {% else %}
-{% if budget_view=="monthly" %}<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
+{% if budget_view in ("monthly","deadlines") %}<form method="get" class="budget-month"><input type="hidden" name="tab" value="budget">
 <input type="hidden" name="view" value="{{ budget_view }}"><input type="hidden" name="month" value="{{ budget.month }}">
 <label>Mois<select data-budget-month aria-label="Mois">{% for name in ("Janvier","Février","Mars","Avril","Mai","Juin","Juillet","Août","Septembre","Octobre","Novembre","Décembre") %}<option value="{{ '%02d'|format(loop.index) }}" {% if loop.index == budget.month[5:7]|int %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
 {% set year = budget.month[:4]|int %}
 <label>Année<select data-budget-year aria-label="Année">{% for y in range([year-10,2]|max,[year+101,10000]|min) %}<option value="{{ '%04d'|format(y) }}" {% if y==year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select></label>
 <button type="submit" data-budget-submit>Afficher</button></form>{% endif %}
-{% if budget_view=='monthly' %}
+{% if budget_view in ('monthly','deadlines') %}
 {% include 'schedule.html' %}
 {% for g in budget.groups %}<p>{{ g.currency }} · {{ g.before.start|fr_date }} — {{ g.before.end|fr_date }} · {{ g.before.count }} opération(s) au cycle précédent</p>{% if g.now.missing %}<p role="alert">Résultats partiels · {{ g.now.missing }} opération(s) à vérifier ce cycle.</p>{% endif %}{% endfor %}
 {% else %}
