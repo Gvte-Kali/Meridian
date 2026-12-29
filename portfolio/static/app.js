@@ -479,14 +479,14 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  if(d && d.querySelector('[data-wizard-choose]')){
  const choose=d.querySelector('[data-wizard-choose]'),fields=d.querySelector('[data-wizard-fields]'),review=d.querySelector('[data-wizard-review]'),progress=d.querySelector('[data-wizard-progress]');
  let type='',form=null,approved=false;
- const titles={expense:'Nouvelle dépense',refund:'Remboursement d’une dépense avancée',transfer:'Virement interne'};
+ const titles={expense:'Nouvelle dépense',refund:'Remboursement d’une dépense avancée',transfer:'Virement interne',debt:'Rembourser une dette personnelle',receivable:'Encaisser une créance'};
  const stage=n=>{choose.hidden=n!==1;fields.hidden=n!==2;review.hidden=n!==3;progress.textContent='Étape '+n+' sur 3';};
  const reset=()=>{approved=false;form=null;stage(1);};
  d.addEventListener('close',reset);
  for(const button of d.querySelectorAll('[data-wizard-type]'))button.addEventListener('click',()=>{
  type=button.dataset.wizardType;approved=false;
- for(const p of d.querySelectorAll('[data-operation-panel]'))p.hidden=p.dataset.operationPanel!==(type==='expense'?'expense':'transfer');
- form=d.querySelector('[data-operation-panel="'+(type==='expense'?'expense':'transfer')+'"] form');
+ for(const p of d.querySelectorAll('[data-operation-panel]'))p.hidden=p.dataset.operationPanel!==(type==='refund'?'transfer':type);
+ form=d.querySelector('[data-operation-panel="'+(type==='refund'?'transfer':type)+'"] form');
  d.querySelector('[data-wizard-heading]').textContent=titles[type];
  for(const [key,normal,refundLabel] of [['source','Compte source','Compte qui est censé financer la dépense'],['dest','Compte destinataire','Compte ayant avancé la dépense'],['amount','Montant','Montant à rembourser']]){const el=d.querySelector('[data-wizard-'+key+'-label]');if(el)el.textContent=type==='refund'?refundLabel:normal;}
  const refund=d.querySelector('[name=refund_envelope]');
@@ -506,7 +506,8 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  const selected=el=>el?.selectedOptions?.[0]?.textContent?.trim()||'';
  add('Type',titles[type]);add('Compte',selected(source||f.querySelector('[data-expense-account]')));
  if(dest)add('Destination',selected(dest));
- if(type!=='transfer')add('Enveloppe',selected(f.elements.envelope||f.elements.refund_envelope));
+ if(type==='expense'||type==='refund')add('Enveloppe',selected(f.elements.envelope||f.elements.refund_envelope));
+ if(f.elements.debt){add('Dette ou créance',selected(f.elements.debt));add('Impact bancaire',f.elements.included.checked?'Déjà compris':'Mettre à jour le solde');}
  add('Montant',f.elements.amount.value);add('Date',f.elements.booked.value);
  if(type==='expense'){add('Solde avant',f.querySelector('[data-balance-before]').textContent);add('Solde après',f.querySelector('[data-balance-after]').textContent);add('Impact sur le solde',f.elements.included_in_balance.checked?'Déjà compris — aucune déduction':'Déduire la dépense');}
  const label=f.elements.label||f.elements.name;if(label?.value)add('Libellé',label.value);
@@ -573,4 +574,17 @@ for(const form of document.querySelectorAll('[data-create-wizard]')){
  form.addEventListener('submit',ev=>{if(stage<steps.length){ev.preventDefault();advance();}});
  form.addEventListener('invalid',ev=>{const idx=steps.findIndex(el=>el.contains(ev.target));if(idx>=0&&idx!==stage){stage=idx;show();}},true);
  form.closest('dialog')?.addEventListener('close',()=>{stage=0;show();});show();
+}
+
+for(const f of document.querySelectorAll('[data-debt-operation]')){
+ const debt=f.elements.debt,account=f.elements.account,amount=f.elements.amount;
+ function update(){
+  const opt=debt.selectedOptions[0];if(!opt)return;
+  for(const a of account.options)a.disabled=!!a.value&&a.dataset.currency!==opt.dataset.currency;
+  if(account.selectedOptions[0]?.disabled)account.value='';
+  const n=Number(amount.value.replace(',','.')),remaining=Number(opt.dataset.remaining);
+  amount.setCustomValidity(amount.value&&(!Number.isFinite(n)||n<=0||n>remaining)?'Montant supérieur au restant ou invalide.':'');
+  f.querySelector('[data-debt-preview]').textContent=n>0&&n<=remaining?'Restant après remboursement : '+(remaining-n).toLocaleString('fr-FR',{style:'currency',currency:opt.dataset.currency}):'';
+ }
+ f.addEventListener('input',update);f.addEventListener('change',update);update();
 }
