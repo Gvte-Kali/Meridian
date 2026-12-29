@@ -31,6 +31,9 @@ def migrate(db):
         account INTEGER NOT NULL REFERENCES manual_account(id), booked TEXT NOT NULL,
         amount TEXT NOT NULL, entry INTEGER UNIQUE REFERENCES bank_entry(id),
         note TEXT NOT NULL DEFAULT '')""")
+    for column,definition in (("included","INTEGER NOT NULL DEFAULT 1"),("reference_mark","INTEGER")):
+        if column not in {r[1] for r in db.execute("PRAGMA table_info(debt_repayment)")}:
+            db.execute(f"ALTER TABLE debt_repayment ADD COLUMN {column} {definition}")
     db.execute("CREATE INDEX IF NOT EXISTS mark_date ON manual_mark(account,valued DESC,id DESC)")
 
 
@@ -148,6 +151,7 @@ def overview(db, owner):
         if row["kind"] not in NON_CASH:
             from .schedule import execution_adjustment
             balance += execution_adjustment(db,owner,row["id"],latest,date.today().isoformat())
+            balance += repayment_adjustment(db,owner,row["id"],latest)
         estimated=balance-pending
         amount = (balance*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)
@@ -176,10 +180,22 @@ def repay(db,owner,form):
     booked=date.fromisoformat(form["booked"]).isoformat()
     if not 0<amount<=Decimal(latest["balance"]) or booked<latest["valued"] or booked>date.today().isoformat():
         raise ValueError("Montant ou date de remboursement invalide.")
-    if form.get("included")!="yes":
-        raise ValueError("Confirmez que le remboursement est déjà intégré au solde bancaire.")
+    included=form.get("included")=="yes"
+    reference=db.execute("SELECT * FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",(account["id"],)).fetchone()
+    if not included and booked<reference["valued"]:
+        raise ValueError("Ce remboursement précède le solde de référence. Indiquez s’il est déjà inclus.")
     note=form.get("note","").strip()
     if len(note)>500:
         raise ValueError("Commentaire trop long.")
-    db.execute("INSERT INTO debt_repayment(debt,account,booked,amount,note) VALUES(?,?,?,?,?)",(debt["id"],account["id"],booked,str(amount),note))
+    db.execute("INSERT INTO debt_repayment(debt,account,booked,amount,note,included,reference_mark) VALUES(?,?,?,?,?,?,?)",(debt["id"],account["id"],booked,str(amount),note,int(included),reference["id"]))
     db.execute("INSERT INTO manual_mark(account,valued,balance,share,rate) VALUES(?,?,?,?,?)",(debt["id"],booked,str(Decimal(latest["balance"])-amount),latest["share"],latest["rate"]))
+
+
+def repayment_adjustment(db,owner,account,latest):
+    total=Decimal(0)
+    for r in db.execute("""SELECT r.*,d.kind FROM debt_repayment r JOIN manual_account d ON d.id=r.debt
+        WHERE d.owner=? AND r.account=? AND r.included=0 AND r.entry IS NULL
+        AND r.booked<=? AND (r.booked>? OR (r.booked=? AND r.reference_mark=?))""",
+        (owner,account,date.today().isoformat(),latest["valued"],latest["valued"],latest["id"])):
+        total+=Decimal(r["amount"])*(1 if r["kind"]=="Créance personnelle" else -1)
+    return total
