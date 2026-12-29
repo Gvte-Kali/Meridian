@@ -562,8 +562,6 @@ main .current-budget-card{padding:12px;border-radius:12px}
 }
 
 /* Mobile current cycle: restrained semantic icons, no extra rows. */
-.cycle-icon{display:none}
-@media(max-width:600px){
 .current-budget-card .cycle-icon{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:6px;color:var(--ui-blue,var(--blue))}
 .current-budget-card h3 .cycle-icon{width:19px;height:19px;vertical-align:-4px}
 .current-budget-card .cycle-icon-calendar,.current-budget-card .cycle-icon-envelope{color:var(--ui-amber,var(--orange))}
@@ -573,4 +571,14 @@ main .current-budget-card{padding:12px;border-radius:12px}
 .current-budget-card .current-available{background:color-mix(in srgb,var(--ui-blue,var(--blue)) 6%,transparent);border-radius:0 6px 6px 0}
 .current-budget-card .current-available.negative{background:color-mix(in srgb,var(--ui-amber,var(--orange)) 8%,transparent)}
 .current-budget-card .current-events li.due-upcoming{background:color-mix(in srgb,var(--ui-amber,var(--orange)) 5%,transparent);border-radius:5px}
+
+/* Consistent current-cycle accents on desktop and mobile. */
+.current-budget-card .current-due-events li:is(.due-upcoming,.due-overdue){
+ border-left-width:8px;
+ padding:7px 10px 7px 14px;
+}
+@media(min-width:601px){
+ .current-budget-card .cycle-icon{width:18px;height:18px;vertical-align:-4px;margin-right:8px}
+ .current-budget-card h3 .cycle-icon{width:21px;height:21px}
+ .current-budget-card .current-due-events li:is(.due-upcoming,.due-overdue){border-left-width:10px;padding:9px 12px 9px 16px}
 }
