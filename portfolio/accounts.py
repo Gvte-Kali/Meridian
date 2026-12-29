@@ -4,8 +4,9 @@ from datetime import date
 from decimal import Decimal, ROUND_HALF_UP
 
 KINDS = ("Courant", "Joint", "Livret A", "Livret Bleu", "Autre livret",
-         "Assurance-vie", "Actif manuel", "Crédit", "Dette personnelle")
+         "Assurance-vie", "Actif manuel", "Crédit", "Dette personnelle", "Créance personnelle")
 LIABILITIES = ("Dette", "Crédit", "Dette personnelle")
+NON_CASH = LIABILITIES + ("Créance personnelle",)
 
 
 def migrate(db):
@@ -67,7 +68,7 @@ def save(db, owner, form):
         raise ValueError("Type ou devise invalide.")
     balance, share = number(form["balance"]), number(form["share"])
     rate = str(number(form["rate"])) if form.get("rate") else None
-    if not 0 < share <= 100 or (kind in LIABILITIES and balance<0):
+    if not 0 < share <= 100 or (kind in NON_CASH and balance<0):
         raise ValueError("Part entre 0 exclu et 100 %. Saisissez une dette en positif.")
     try:
         valued = date.fromisoformat(form["valued"])
@@ -90,7 +91,7 @@ def current_balance(db, owner, account, latest, kind, today=None):
     today = today or date.today().isoformat()
     movements = Decimal(0)
     count = 0
-    if kind not in LIABILITIES:
+    if kind not in NON_CASH:
         for entry in db.execute("""SELECT e.amount FROM bank_entry e
             JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account
             WHERE a.owner=? AND a.id=? AND b.state='active'
@@ -115,12 +116,12 @@ def overview(db, owner):
         latest = history[0]
         balance, movements, count = current_balance(db, owner, row["id"], latest, row["kind"])
         pending=Decimal(0)
-        if row["kind"] not in LIABILITIES:
+        if row["kind"] not in NON_CASH:
             pending=sum((Decimal(d[0]) for d in db.execute("""SELECT d.amount FROM declared_expense d
                 JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
                 AND d.entry IS NULL AND d.included_in_balance=0 AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
                 (owner,row["id"],latest["valued"],latest["id"],date.today().isoformat()))),Decimal(0))
-        if row["kind"] not in LIABILITIES:
+        if row["kind"] not in NON_CASH:
             from .schedule import execution_adjustment
             balance += execution_adjustment(db,owner,row["id"],latest,date.today().isoformat())
         estimated=balance-pending

@@ -235,7 +235,7 @@ def handle(db, owner, form):
             str(r[0]): r[1]
             for r in db.execute(
                 """SELECT id,currency FROM manual_account
-                 WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
+                 WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle','Créance personnelle')""",
                 (owner,),
             )
         }
@@ -521,7 +521,7 @@ def calendar_view(db, owner, month, use_cycle=False):
         kinds=KINDS,
         accounts=db.execute(
             """SELECT id,name,currency FROM manual_account
-                    WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle')""",
+                    WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle','Créance personnelle')""",
             (owner,),
         ).fetchall(),
     )
@@ -552,7 +552,7 @@ def execution_adjustment(db, owner, account, latest, today):
 
 def treasury(db, owner, lines, start, end, today=None):
     """Project remaining flows from the current real balance, never mutate it."""
-    from .accounts import overview, LIABILITIES
+    from .accounts import overview, NON_CASH
     today = today or date.today().isoformat()
     if not start <= today < end:
         return []
@@ -565,7 +565,7 @@ def treasury(db, owner, lines, start, end, today=None):
         provisions[e["account"]]=provisions.get(e["account"],Decimal(0))+e["provision"]
     result = {}
     for a in overview(db,owner)["rows"]:
-        if a["archived"] or a["kind"] in LIABILITIES:
+        if a["archived"] or a["kind"] in NON_CASH:
             continue
         result[a["id"]] = dict(id=a["id"],name=a["name"],currency=a["currency"],
             balance=a["estimated_balance"],bank_balance=a["balance"],pending_expenses=a["pending_expenses"],envelope_provision=provisions.get(a["id"],Decimal(0)),envelope_rows=envelope_rows.get(a["id"],[]),reference=a["latest"]["valued"],events=[],days=[], contributions=Decimal(0), incoming_transfers=Decimal(0),
