@@ -508,3 +508,13 @@ main .forecast-compact-metric:nth-child(2){border-top:3px solid var(--ui-amber)}
 .envelope-progress.warning,.envelope-progress.full,.envelope-progress.over{accent-color:var(--ui-amber,var(--orange))}
 .envelope-declarations{padding:12px;margin:14px 0}
 @media(max-width:600px){.envelope-simple-summary{gap:5px}.envelope-simple-summary>div{padding:8px}.envelope-simple-summary b{font-size:.95rem}.envelope-simple-summary small{font-size:.72rem}}
+
+.forecast-simple-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.forecast-simple-summary>div{display:grid;gap:4px;padding:12px;border:1px solid var(--line);border-left:3px solid var(--ui-teal);border-radius:10px;background:var(--panel)}
+.forecast-simple-summary>div:nth-child(2){border-left-color:var(--ui-amber)}
+.forecast-simple-summary b{font-size:1.25rem;font-variant-numeric:tabular-nums}
+.forecast-transfer-list{display:grid;gap:5px;margin:8px 0 16px}
+.forecast-transfer-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:.9rem}
+.forecast-transfer-row b{white-space:nowrap;font-variant-numeric:tabular-nums}
+.forecast-arrow{color:var(--ui-blue,var(--blue));padding:0 3px}
+@media(max-width:600px){.forecast-simple-summary>div{padding:9px}.forecast-simple-summary b{font-size:1.05rem}.forecast-transfer-row{padding:8px;font-size:.82rem}}
