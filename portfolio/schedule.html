@@ -16,15 +16,15 @@
 <dialog class="account-dialog" id="salary-cycle"><div class="accounts-heading"><h3>Cycle de salaire</h3><button type="button" data-account-close>×</button></div><form method="post">{{ plan('cycle_save') }}<label>Mode<select name="mode">{% for k,label in [('civil','Mois civil'),('start','Début de mois'),('middle','Milieu de mois'),('end','Fin de mois (budget du mois suivant)')] %}<option value="{{ k }}" {% if calendar.cycle.mode==k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>{{ field('Jour habituel du salaire','cycle_day',calendar.cycle.day,'number') }}<label>Premier mois du nouveau cycle (laisser vide uniquement pour la première configuration)<input type="month" name="effective_period"></label>{% for v in calendar.cycle.versions %}<p>{{ v.period }} · {{ v.mode }} · jour {{ v.day }}</p>{% endfor %}<small>Le cycle commence au jour indiqué et se termine la veille du salaire suivant. Le jour doit correspondre à celui de votre échéance Salaire.</small><button>Enregistrer</button></form></dialog>
 {% if calendar.accounts %}
 <dialog class="account-dialog" id="new-plan"><div class="accounts-heading"><h3>Ajouter un mouvement prévu</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
-<form method="post">{{ plan('plan_new') }}{{ field('Nom','name') }}
+<form method="post" data-create-wizard>{{ plan('plan_new') }}<section data-create-step="Nature de l’échéance">
 <label>Nature<select name="kind">{% for k in calendar.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-{% for key,label in [('account','Compte débité ou crédité'),('destination','Compte destinataire (virement interne ou épargne)')] %}
+{{ field('Nom','name') }}</section><section data-create-step="Comptes et montant">{% for key,label in [('account','Compte débité ou crédité'),('destination','Compte destinataire (virement interne ou épargne)')] %}
 <label>{{ label }}<select name="{{ key }}">{% if key=='destination' %}<option value="">Aucune</option>{% endif %}
 {% for a in calendar.accounts %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>{% endfor %}
-{{ terms() }}{{ field('Catégorie','category','',required=false) }}
-<label><input type="checkbox" name="variable" value="yes">Variable</label>
+{{ field('Montant positif','amount') }}{{ field('Catégorie','category','',required=false) }}
+<label><input type="checkbox" name="variable" value="yes">Variable</label></section><section data-create-step="Dates et fréquence">{{ field('Jour de provision ou versement','due','1','number') }}<label><input name="enabled" type="checkbox" value="yes" checked>Actif</label>
 {{ field('Début','starts',calendar.cycle_start,'date') }}{{ duration() }}
-{{ field('Commentaire','note','',required=false) }}<button>Créer</button></form></dialog>
+{{ field('Commentaire','note','',required=false) }}</section><button>Créer</button></form></dialog>
 {% endif %}
 {% macro cash(value,c) %}{{ value|eur if c=='EUR' else value ~ ' ' ~ c }}{% endmacro %}
 {% if budget_view=="monthly" %}{% for c,t in calendar.totals.items() %}

@@ -517,3 +517,49 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  reset();
  }
 }
+
+/* Shared creation wizard: preserve native forms and server validation. */
+for(const form of document.querySelectorAll('[data-create-wizard]')){
+ const steps=Array.from(form.querySelectorAll('[data-create-step]'));
+ if(!steps.length)continue;
+ const submit=form.querySelector('button:not([type]),button[type=submit]');
+ if(!submit)continue;
+ const make=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;return el;};
+ const progress=make('p','');progress.className='wizard-progress';form.prepend(progress);
+ const heading=make('h4','');progress.after(heading);
+ const review=document.createElement('dl');review.className='wizard-review';form.insertBefore(review,submit);
+ const back=make('button','Retour'),next=make('button','Continuer');back.type=next.type='button';back.className='account-secondary';
+ const actions=document.createElement('div');actions.className='execution-actions';submit.before(actions);actions.append(back,next,submit);
+ let stage=0;
+ const kind=form.elements.kind,source=form.elements.account,dest=form.elements.destination;
+ function conditional(){
+  if(!dest)return;
+  const allowed=['Virement interne','Épargne'].includes(kind.value);
+  dest.disabled=!allowed;dest.required=kind.value==='Virement interne';dest.closest('label').hidden=!allowed;
+  if(!allowed)dest.value='';
+  for(const opt of dest.options)opt.disabled=!!opt.value&&opt.value===source.value;
+  if(dest.value===source.value)dest.value='';
+  const variable=form.elements.variable;if(variable){variable.closest('label').hidden=kind.value!=='Dépense';if(kind.value!=='Dépense')variable.checked=false;}
+ }
+ function show(){
+  conditional();
+  steps.forEach((el,i)=>el.hidden=i!==stage);
+  review.hidden=stage!==steps.length;
+  progress.textContent='Étape '+(stage+1)+' sur '+(steps.length+1);
+  heading.textContent=stage===steps.length?'Vérifiez votre saisie':steps[stage].dataset.createStep;
+  back.hidden=stage===0;next.hidden=stage===steps.length;submit.hidden=stage!==steps.length;
+  if(stage===steps.length){review.replaceChildren();for(const el of form.querySelectorAll('input,select,textarea')){
+   if(el.type==='hidden'||el.disabled||!el.name||(!el.value&&el.type!=='checkbox'))continue;
+   const label=el.closest('label');if(!label||label.hidden)continue;
+   const title=Array.from(label.childNodes).filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim()||el.name;
+   const value=el.type==='checkbox'?(el.checked?'Oui':'Non'):el.tagName==='SELECT'?el.selectedOptions[0]?.textContent:el.value;
+   review.append(make('dt',title),make('dd',value||'—'));
+  }}
+ }
+ function advance(){for(const el of steps[stage].querySelectorAll('input,select,textarea'))if(!el.checkValidity()){el.reportValidity();return;}stage++;show();}
+ next.addEventListener('click',advance);back.addEventListener('click',()=>{stage--;show();});
+ form.addEventListener('change',conditional);
+ form.addEventListener('submit',ev=>{if(stage<steps.length){ev.preventDefault();advance();}});
+ form.addEventListener('invalid',ev=>{const idx=steps.findIndex(el=>el.contains(ev.target));if(idx>=0&&idx!==stage){stage=idx;show();}},true);
+ form.closest('dialog')?.addEventListener('close',()=>{stage=0;show();});show();
+}
