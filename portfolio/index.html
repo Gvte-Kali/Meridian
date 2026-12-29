@@ -30,7 +30,7 @@
 'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5','M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5'] %}
 {% macro links(start,end,short=false) %}
 {% for key,title,url in sections[start:end] %}
-<a href="/{{ url }}" {% if (key==current and not importing and tab!="finance_export") or (key=="imports" and importing) or (key=="exports" and page=="parametres" and tab=="finance_export") %}aria-current="page"{% endif %}>
+<a class="nav-section-{{ key }}" href="/{{ url }}" {% if (key==current and not importing and tab!="finance_export") or (key=="imports" and importing) or (key=="exports" and page=="parametres" and tab=="finance_export") %}aria-current="page"{% endif %}>
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ glyphs[start+loop.index0] }}"/></svg>
 {{ ['Accueil','Comptes','Budget','Analyses'][loop.index0] if short else title }}</a>
 {% endfor %}

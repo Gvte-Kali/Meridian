@@ -461,3 +461,36 @@ main .current-available strong{color:inherit}
  :root.dark #quick-expense [data-wizard-type="debt"]{--operation-color:#f9a8d4}
  :root.dark #quick-expense [data-wizard-type="receivable"]{--operation-color:#5eead4}
 }
+
+/* Shared visual language: readable typography and semantic accents. */
+:root{--ui-blue:#2563eb;--ui-violet:#7c3aed;--ui-amber:#a16207;--ui-teal:#087f75;--ui-rose:#be185d}
+:root.dark{--ui-blue:#85bdff;--ui-violet:#c4b5fd;--ui-amber:#fbbf24;--ui-teal:#5eead4;--ui-rose:#f9a8d4}
+body{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main :is(h1,h2,h3,h4){letter-spacing:-.025em;font-weight:600}
+main strong:not(.brand){letter-spacing:normal;font-weight:600}
+main :is(button,summary){font-weight:550;letter-spacing:normal}
+nav a{font-weight:550}
+.nav-section-dashboard,.nav-section-budget{--nav-accent:var(--ui-blue)}
+.nav-section-courant,.nav-section-exports{--nav-accent:var(--ui-teal)}
+.nav-section-analysis,.nav-section-imports{--nav-accent:var(--ui-amber)}
+.nav-section-simulateur,.nav-section-parametres{--nav-accent:var(--ui-violet)}
+nav a:not([aria-current]) .nav-icon{color:var(--nav-accent,var(--blue))}
+nav a[aria-current] .nav-icon{color:inherit}
+.section-symbol{width:1.15em;height:1.15em;vertical-align:-.18em;margin-right:.45em;color:var(--ui-blue)}
+.symbol-envelopes,.symbol-deadlines{color:var(--ui-amber)}
+.symbol-debt{color:var(--ui-rose)}
+.symbol-export,.symbol-accounts{color:var(--ui-teal)}
+.symbol-analysis{color:var(--ui-violet)}
+main .tabs a{font-weight:550;letter-spacing:normal}
+main .tabs a:not([aria-current]):hover{background:color-mix(in srgb,var(--ui-blue) 9%,var(--panel))}
+main .settings-panel h3{color:var(--ui-blue)}
+main .forecast-compact-metric:nth-child(1){border-top:3px solid var(--ui-teal)}
+main .forecast-compact-metric:nth-child(2){border-top:3px solid var(--ui-amber)}
+#quick-expense .operation-choices button{grid-template-columns:30px minmax(0,1fr);align-items:center;gap:10px;border-left-color:var(--operation-color,var(--ui-violet))}
+#quick-expense .operation-icon{display:block;width:24px;height:24px;color:var(--operation-color,var(--ui-violet));justify-self:center}
+#quick-expense [data-wizard-type="expense"]{--operation-color:var(--ui-amber)}
+#quick-expense [data-wizard-type="refund"]{--operation-color:var(--ui-violet)}
+#quick-expense [data-wizard-type="transfer"]{--operation-color:var(--ui-blue)}
+#quick-expense [data-wizard-type="debt"]{--operation-color:var(--ui-rose)}
+#quick-expense [data-wizard-type="receivable"]{--operation-color:var(--ui-teal)}
+#quick-expense .operation-choices strong{font-size:1rem;font-weight:600;letter-spacing:normal}
