@@ -533,6 +533,17 @@ for(const form of document.querySelectorAll('[data-create-wizard]')){
  let stage=0;
  const kind=form.elements.kind,source=form.elements.account,dest=form.elements.destination;
  function conditional(){
+  const credit=form.elements.credit_create_schedule;
+  if(credit){
+   const option=form.querySelector('[data-credit-option]'),fields=form.querySelector('[data-credit-fields]');
+   const isCredit=kind.value==='Crédit';option.hidden=!isCredit;credit.disabled=!isCredit;
+   if(!isCredit)credit.checked=false;
+   fields.hidden=!credit.checked;
+   for(const el of fields.querySelectorAll('input,select'))el.disabled=!credit.checked;
+   const source=form.elements.credit_source;
+   for(const opt of source.options)opt.disabled=!!opt.value&&opt.dataset.currency!==form.elements.currency.value.toUpperCase();
+   if(source.selectedOptions[0]?.disabled)source.value='';
+  }
   if(!dest)return;
   const allowed=['Virement interne','Épargne'].includes(kind.value);
   dest.disabled=!allowed;dest.required=kind.value==='Virement interne';dest.closest('label').hidden=!allowed;

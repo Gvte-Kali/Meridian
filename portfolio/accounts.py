@@ -24,6 +24,8 @@ def migrate(db):
         id INTEGER PRIMARY KEY, account INTEGER NOT NULL REFERENCES manual_account(id),
         valued TEXT NOT NULL, balance TEXT NOT NULL, share TEXT NOT NULL, rate TEXT,
         recorded TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
+    if "credit_schedule" not in {r[1] for r in db.execute("PRAGMA table_info(manual_account)")}:
+        db.execute("ALTER TABLE manual_account ADD COLUMN credit_schedule INTEGER")
     db.execute("CREATE INDEX IF NOT EXISTS mark_date ON manual_mark(account,valued DESC,id DESC)")
 
 
@@ -36,6 +38,7 @@ def number(value):
 
 def save(db, owner, form):
     ident = form.get("account")
+    creating = not ident
     if ident:
         row = db.execute("SELECT * FROM manual_account WHERE id=? AND owner=? AND archived=0",
                          (ident, owner)).fetchone()
@@ -84,6 +87,20 @@ def save(db, owner, form):
                             VALUES(?,?,?,?,?,?)""",(owner,name,bank,kind,currency,note)).lastrowid
     db.execute("INSERT INTO manual_mark(account,valued,balance,share,rate) VALUES(?,?,?,?,?)",
                (ident,valued.isoformat(),str(balance),str(share),rate))
+    if creating and kind=="Crédit" and form.get("credit_create_schedule")=="yes":
+        from . import schedule
+        source=form.get("credit_source","")
+        if not db.execute("SELECT 1 FROM manual_account WHERE id=? AND owner=? AND archived=0 AND currency=? AND kind IN ('Courant','Joint')",(source,owner,currency)).fetchone():
+            raise ValueError("Compte de prélèvement incompatible.")
+        start=date.fromisoformat(form["credit_start"])
+        if start<date.today():
+            raise ValueError("La première échéance doit être aujourd’hui ou ultérieure.")
+        item=schedule.handle(db,owner,dict(action="plan_new",scope_profile=str(owner),
+            period=start.isoformat()[:7],starts=start.isoformat(),end_month=form.get("credit_end",""),
+            unlimited="yes" if not form.get("credit_end") else "",kind="Dépense",name=name,
+            account=source,destination="",category="Crédit",note="Mensualité du crédit",
+            amount=form["credit_amount"],due=str(start.day),enabled="yes"))
+        db.execute("UPDATE manual_account SET credit_schedule=? WHERE id=?",(item,ident))
 
 
 def current_balance(db, owner, account, latest, kind, today=None):
