@@ -436,3 +436,28 @@ main .current-available strong{color:inherit}
  #quick-expense .wizard-review{gap:8px;margin:12px 0;font-size:.9rem}
  #quick-expense [data-wizard-back]{margin-top:8px}
 }
+
+/* Mobile operation choices: distinct icons, accessible contrast and readable type. */
+.operation-choices .operation-icon{display:none}
+.operation-copy{display:grid;gap:inherit}
+@media(max-width:600px){
+ #quick-expense{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;padding:15px}
+ #quick-expense .accounts-heading h3{font-weight:600;letter-spacing:0}
+ #quick-expense h4{font-weight:500;letter-spacing:0}
+ #quick-expense .operation-choices{gap:9px}
+ #quick-expense .operation-choices button{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:10px;padding:12px 10px;min-height:54px;border-left-color:var(--operation-color);font-family:inherit;letter-spacing:normal}
+ #quick-expense .operation-copy{gap:4px}
+ #quick-expense .operation-choices strong{font-family:inherit;font-weight:600;font-size:.98rem;letter-spacing:0;line-height:1.35;color:var(--ink)}
+ #quick-expense .operation-choices small{font-family:inherit;font-weight:400;font-size:.85rem;line-height:1.4;letter-spacing:0}
+ #quick-expense .operation-icon{display:block;width:24px;height:24px;color:var(--operation-color);justify-self:center}
+ #quick-expense [data-wizard-type="expense"]{--operation-color:#b45309}
+ #quick-expense [data-wizard-type="refund"]{--operation-color:#7c3aed}
+ #quick-expense [data-wizard-type="transfer"]{--operation-color:#2563eb}
+ #quick-expense [data-wizard-type="debt"]{--operation-color:#be185d}
+ #quick-expense [data-wizard-type="receivable"]{--operation-color:#087f75}
+ :root.dark #quick-expense [data-wizard-type="expense"]{--operation-color:#fbbf24}
+ :root.dark #quick-expense [data-wizard-type="refund"]{--operation-color:#c4b5fd}
+ :root.dark #quick-expense [data-wizard-type="transfer"]{--operation-color:#60a5fa}
+ :root.dark #quick-expense [data-wizard-type="debt"]{--operation-color:#f9a8d4}
+ :root.dark #quick-expense [data-wizard-type="receivable"]{--operation-color:#5eead4}
+}
