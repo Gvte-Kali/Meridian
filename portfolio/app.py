@@ -851,6 +851,7 @@ async def index(request: Request, page: str = "patrimoine"):
             expense_today = datetime.now(UTC).date()
             expense_period = schedule.cycle_month(expense_today,schedule.cycle_settings(db,owner))
             context["quick_expenses"] = envelopes.view(db,owner,expense_period)["rows"]
+            context["expense_balances"] = {a["id"]: a for a in accounts.overview(db,owner)["rows"]}
             context["expense_today"] = expense_today.isoformat()
             context["transfer_accounts"] = db.execute("SELECT id,name,currency FROM manual_account WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle') ORDER BY name",(owner,)).fetchall()
             favorite = accounts.payment_default(db,owner)

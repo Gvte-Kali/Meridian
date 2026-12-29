@@ -16,6 +16,8 @@ def migrate(db):
         entry INTEGER UNIQUE REFERENCES bank_entry(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
     if "after_mark" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}:
         db.execute("ALTER TABLE declared_expense ADD COLUMN after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL")
+    if "included_in_balance" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}:
+        db.execute("ALTER TABLE declared_expense ADD COLUMN included_in_balance INTEGER NOT NULL DEFAULT 0")
     db.execute("CREATE INDEX IF NOT EXISTS expense_date ON declared_expense(envelope,booked)")
     for table in ("envelope_version","envelope_override"):
         db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
@@ -93,18 +95,22 @@ def declare(db,owner,form):
         raise ValueError("Enveloppe indisponible à cette date.")
     if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND archived=0",(env["category"],)).fetchone():
         raise ValueError("Catégorie archivée.")
+    included=int(form.get("included_in_balance")=="yes") if "balance_mode" in form else (row["included_in_balance"] if ident else 0)
     mark=None
-    if form.get("after_mark")=="yes":
+    if not included and (form.get("after_mark")=="yes" or "balance_mode" in form):
         latest=db.execute("SELECT id,valued FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",
                           (env["account"],)).fetchone()
-        if latest["valued"]!=booked.isoformat():
+        if latest["valued"]==booked.isoformat():
+            mark=latest["id"]
+        elif form.get("after_mark")=="yes":
             raise ValueError("Cette option nécessite la date du dernier solde.")
-        mark=latest["id"]
-    values=(env["id"],booked.isoformat(),str(amount),label,mark)
+        elif booked.isoformat()<latest["valued"]:
+            raise ValueError("Cette dépense précède le dernier solde : cochez l’option déjà incluse.")
+    values=(env["id"],booked.isoformat(),str(amount),label,mark,included)
     if ident:
-        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=?,after_mark=? WHERE id=?",(*values,ident))
+        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=?,after_mark=?,included_in_balance=? WHERE id=?",(*values,ident))
     else:
-        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label,after_mark) VALUES(?,?,?,?,?)",values)
+        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label,after_mark,included_in_balance) VALUES(?,?,?,?,?,?)",values)
 
 def view(db,owner,period):
     settings=schedule.cycle_settings(db,owner)

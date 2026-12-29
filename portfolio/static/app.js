@@ -312,7 +312,14 @@ for(const form of document.querySelectorAll('[data-quick-expense]')){
   const options=Array.from(envelope.options), preview=form.querySelector('[data-expense-preview]');
   function update(){
     const option=envelope.selectedOptions[0], amount=Number(form.elements.amount.value.replace(',','.'));
-    if(!option || !Number.isFinite(amount) || amount<=0){preview.textContent='';return;}
+    const selected=account.selectedOptions[0], balance=Number(selected?.dataset.balance);
+    const included=form.elements.included_in_balance;
+    const valid=Number.isFinite(amount)&&amount>0;
+    const format=v=>v.toLocaleString('fr-FR',{style:'currency',currency:option?.dataset.currency||'EUR'});
+    const before=form.querySelector('[data-balance-before]'),after=form.querySelector('[data-balance-after]');
+    if(before&&after){before.textContent=Number.isFinite(balance)?format(balance):'—';after.textContent=Number.isFinite(balance)&&valid?format(balance-(included.checked?0:amount)):'—';}
+    if(included)form.elements.booked.setCustomValidity(!included.checked&&form.elements.booked.value<selected?.dataset.reference?'Cette dépense précède le dernier solde. Cochez l’option si elle est déjà comprise dans ce solde.':'');
+    if(!option || !valid){preview.textContent='';return;}
     if(form.elements.booked.value!==form.elements.booked.defaultValue){preview.textContent='Le budget sera recalculé pour le cycle de la date saisie.';return;}
     const remaining=Number(option.dataset.remaining)-amount;
     const value=Math.abs(remaining).toLocaleString('fr-FR',{style:'currency',currency:option.dataset.currency});
@@ -501,6 +508,7 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  if(dest)add('Destination',selected(dest));
  if(type!=='transfer')add('Enveloppe',selected(f.elements.envelope||f.elements.refund_envelope));
  add('Montant',f.elements.amount.value);add('Date',f.elements.booked.value);
+ if(type==='expense'){add('Solde avant',f.querySelector('[data-balance-before]').textContent);add('Solde après',f.querySelector('[data-balance-after]').textContent);add('Impact sur le solde',f.elements.included_in_balance.checked?'Déjà compris — aucune déduction':'Déduire la dépense');}
  const label=f.elements.label||f.elements.name;if(label?.value)add('Libellé',label.value);
  stage(3);
  });

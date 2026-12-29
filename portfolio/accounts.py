@@ -118,7 +118,7 @@ def overview(db, owner):
         if row["kind"] not in LIABILITIES:
             pending=sum((Decimal(d[0]) for d in db.execute("""SELECT d.amount FROM declared_expense d
                 JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
-                AND d.entry IS NULL AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
+                AND d.entry IS NULL AND d.included_in_balance=0 AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
                 (owner,row["id"],latest["valued"],latest["id"],date.today().isoformat()))),Decimal(0))
         if row["kind"] not in LIABILITIES:
             from .schedule import execution_adjustment
