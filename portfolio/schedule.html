@@ -18,7 +18,7 @@
 <dialog class="account-dialog" id="new-plan"><div class="accounts-heading"><h3>Ajouter un mouvement prévu</h3><button type="button" data-account-close aria-label="Fermer">×</button></div>
 <form method="post">{{ plan('plan_new') }}{{ field('Nom','name') }}
 <label>Nature<select name="kind">{% for k in calendar.kinds %}<option>{{ k }}</option>{% endfor %}</select></label>
-{% for key,label in [('account','Compte débité ou crédité'),('destination','Destination du virement interne')] %}
+{% for key,label in [('account','Compte débité ou crédité'),('destination','Compte destinataire (virement interne ou épargne)')] %}
 <label>{{ label }}<select name="{{ key }}">{% if key=='destination' %}<option value="">Aucune</option>{% endif %}
 {% for a in calendar.accounts %}<option value="{{ a.id }}">{{ a.name }} · {{ a.currency }}</option>{% endfor %}</select></label>{% endfor %}
 {{ terms() }}{{ field('Catégorie','category','',required=false) }}

@@ -249,7 +249,7 @@ def handle(db, owner, form):
             or (
                 dest
                 and (
-                    kind != "Virement interne"
+                    kind not in ("Virement interne","Épargne")
                     or dest == account
                     or valid.get(dest) != valid[account]
                 )
@@ -379,7 +379,7 @@ def choices(db, owner, row, month):
         )
         if (Decimal(e["amount"]) > 0) == (row["kind"] in ("Salaire","Contribution"))
         and (not e["category"].startswith("Interne #") or (
-            row["kind"]=="Virement interne" and journal.entries(
+            row["kind"] in ("Virement interne","Épargne") and journal.entries(
                 db, owner, " AND e.id=? AND a.id=? AND e.category=?",
                 (e["category"].split("#")[1], row["destination"], f"Interne #{e['id']}"))))
         and (row["kind"] != "Plan d’épargne" or e["category"] in ("Plan", "Achat de titres", "À classer"))
@@ -467,6 +467,11 @@ def calendar_view(db, owner, month, use_cycle=False):
                 target["incoming"] += amount
         else:
             f["outgoing"] += amount
+            if row["kind"]=="Épargne" and row["destination"]:
+                dest=db.execute("SELECT id,name FROM manual_account WHERE id=? AND owner=? AND archived=0",(row["destination"],owner)).fetchone()
+                if dest:
+                    target=t["funding"].setdefault(dest["id"],dict(name=dest["name"],income=Decimal(0),contributions=Decimal(0),outgoing=Decimal(0),incoming=Decimal(0),transfers=Decimal(0)))
+                    target["incoming"]+=amount
             if row["kind"] in ("Épargne", "Plan d’épargne"):
                 t["savings"] += amount
             if row["kind"] == "Plan d’épargne":
@@ -530,7 +535,7 @@ def execution_adjustment(db, owner, account, latest, today):
         (owner,account,account,latest["valued"],today)).fetchall()
     for x in executions:
         source=x["account"]==account
-        if not source and x["kind"]!="Virement interne":
+        if not source and x["kind"] not in ("Virement interne","Épargne"):
             continue
         mark=x["source_mark"] if source else x["destination_mark"]
         if x["executed"]==latest["valued"] and mark is not None and mark!=latest["id"]:
@@ -573,7 +578,7 @@ def treasury(db, owner, lines, start, end, today=None):
         when=max(today,r["when"])
         if not amount:
             # Only a confirmed journal pair proves receipt on the destination.
-            if r["kind"] == "Virement interne" and r["destination"] in result and r["linked"]:
+            if r["kind"] in ("Virement interne","Épargne") and r["destination"] in result and r["linked"]:
                 debit = r["linked"][0]
                 if not debit["category"].startswith("Interne #"):
                     target = result[r["destination"]]
@@ -591,7 +596,7 @@ def treasury(db, owner, lines, start, end, today=None):
             a["contributions"]+=amount
         if key=="investments":
             a["plans" if r["kind"]=="Plan d’épargne" else "saving"] += amount
-        if r["kind"]=="Virement interne" and r["destination"] in result:
+        if r["kind"] in ("Virement interne","Épargne") and r["destination"] in result:
             target=result[r["destination"]]
             if target["currency"]==a["currency"]:
                 target["events"].append(dict(when=when,name=r["name"],kind=r["kind"],amount=amount,overdue=r["when"]<today))

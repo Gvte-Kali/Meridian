@@ -262,10 +262,6 @@ def write(db, session, form, owner, context):
         from . import performance
         return performance.save(db,owner,form)
 
-    if action in ("saving_create","saving_duration","saving_change","saving_link","saving_unlink"):
-        from . import plans
-        return plans.save(db,owner,form)
-
     if action in ("instrument_fact","market_listing","watch"):
         from . import catalog
         return catalog.save(db,owner,form)
@@ -844,9 +840,6 @@ async def index(request: Request, page: str = "patrimoine"):
                 context["returns"] = performance.view(db,owner)
                 from . import budget
                 context["analysis_budget"] = budget.view(db,owner,request.query_params.get("month",""))
-            if page=="patrimoine" and context["tab"]=="projection":
-                from . import plans
-                context["saving"] = plans.view(db,owner,datetime.now(UTC).date())
             from . import envelopes, schedule, accounts
             expense_today = datetime.now(UTC).date()
             expense_period = schedule.cycle_month(expense_today,schedule.cycle_settings(db,owner))
