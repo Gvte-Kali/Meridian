@@ -120,6 +120,9 @@ def overview(db, owner):
                 JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
                 AND d.entry IS NULL AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
                 (owner,row["id"],latest["valued"],latest["id"],date.today().isoformat()))),Decimal(0))
+        if row["kind"] not in LIABILITIES:
+            from .schedule import execution_adjustment
+            balance += execution_adjustment(db,owner,row["id"],latest,date.today().isoformat())
         estimated=balance-pending
         amount = (balance*Decimal(latest["share"])/100).quantize(
             Decimal(".01"), rounding=ROUND_HALF_UP)

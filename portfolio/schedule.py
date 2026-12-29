@@ -43,6 +43,10 @@ def migrate(db):
 
     db.execute("""CREATE TABLE IF NOT EXISTS occurrence_execution(item INTEGER NOT NULL REFERENCES recurring, period TEXT NOT NULL, executed TEXT NOT NULL, PRIMARY KEY(item,period))""")
 
+    for column in ("source_mark","destination_mark"):
+        if column not in {r[1] for r in db.execute("PRAGMA table_info(occurrence_execution)")}:
+            db.execute(f"ALTER TABLE occurrence_execution ADD COLUMN {column} INTEGER")
+
     def additional(row, old, end):
         month = old.isoformat()[:7]
         rule = rule_at(db,row["id"],month)
@@ -306,7 +310,10 @@ def handle(db, owner, form):
                 raise ValueError("Rapprochez les transactions réelles pour une dépense variable.")
             db.execute("INSERT OR IGNORE INTO confirmed_occurrence VALUES(?,?)",(item,month))
             if form.get("quick_execution")=="yes":
-                db.execute("INSERT OR IGNORE INTO occurrence_execution VALUES(?,?,?)",(item,month,date.today().isoformat()))
+                def mark(account):
+                    latest=db.execute("SELECT id FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",(account,)).fetchone()
+                    return latest[0] if latest else None
+                db.execute("INSERT OR IGNORE INTO occurrence_execution(item,period,executed,source_mark,destination_mark) VALUES(?,?,?,?,?)",(item,month,date.today().isoformat(),mark(row["account"]),mark(row["destination"])))
             return
         if action == "plan_unpay":
             db.execute("DELETE FROM occurrence_execution WHERE item=? AND period=?",(item,month))
@@ -514,6 +521,30 @@ def calendar_view(db, owner, month, use_cycle=False):
         ).fetchall(),
     )
 
+def execution_adjustment(db, owner, account, latest, today):
+    """Unmatched manual executions not yet included in the balance reference."""
+    adjustment=Decimal(0)
+    executions=db.execute("""SELECT x.*,r.account,r.destination,r.kind FROM occurrence_execution x
+        JOIN recurring r ON r.id=x.item JOIN confirmed_occurrence c ON c.item=x.item AND c.period=x.period
+        WHERE r.owner=? AND (r.account=? OR r.destination=?) AND x.executed>=? AND x.executed<=?""",
+        (owner,account,account,latest["valued"],today)).fetchall()
+    for x in executions:
+        source=x["account"]==account
+        if not source and x["kind"]!="Virement interne":
+            continue
+        mark=x["source_mark"] if source else x["destination_mark"]
+        if x["executed"]==latest["valued"] and mark is not None and mark!=latest["id"]:
+            continue
+        if payments(db,x["item"],x["period"]):
+            continue
+        row=next((r for r in occurrences(db,owner,x["period"]) if r["id"]==x["item"]),None)
+        if row is None:
+            continue
+        amount=Decimal(row["amount"])
+        adjustment += amount if not source or x["kind"] in ("Salaire","Contribution") else -amount
+    return adjustment
+
+
 def treasury(db, owner, lines, start, end, today=None):
     """Project remaining flows from the current real balance, never mutate it."""
     from .accounts import overview, LIABILITIES
@@ -541,14 +572,6 @@ def treasury(db, owner, lines, start, end, today=None):
         amount=r["remaining"]
         when=max(today,r["when"])
         if not amount:
-            if r.get("executed") and not r["linked"]:
-                value=Decimal(r["amount"])
-                if r["executed"] > (a["reference"] or ""):
-                    a["balance"] += value if r["kind"] in ("Salaire","Contribution") else -value
-                if r["kind"]=="Virement interne" and r["destination"] in result:
-                    target=result[r["destination"]]
-                    if r["executed"] > (target["reference"] or ""):
-                        target["balance"] += value
             # Only a confirmed journal pair proves receipt on the destination.
             if r["kind"] == "Virement interne" and r["destination"] in result and r["linked"]:
                 debit = r["linked"][0]
