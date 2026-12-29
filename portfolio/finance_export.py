@@ -65,12 +65,14 @@ def export(db,owner,form):
         for mark in a["history"]:
             if lo<=mark["valued"]<=hi:
                 add(marks,a["id"],mark["valued"],Decimal(mark["balance"]),Decimal(mark["share"]),Decimal(mark["rate"]) if mark["rate"] else None)
-    ops=sheet("Opérations",["ID opération","Date","ID compte","Compte","Devise","Montant signé","Libellé","Nature","Catégorie budget","ID lot","ID déclaration liée","ID échéance liée","ID virement partenaire"])
+    ops=sheet("Opérations",["ID opération","Date","ID compte","Compte","Devise","Montant signé","Libellé","Nature","Catégorie budget","ID enveloppe","ID lot","ID déclaration liée","ID échéance liée","ID virement partenaire"])
     cats={r["id"]:r["name"] for r in journal.expense_categories(db,owner)}
     for r in journal.entries(db,owner," AND e.booked>=? AND e.booked<=? ORDER BY e.booked,e.id",(lo,hi)):
-        declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
+        declared=db.execute("SELECT id,envelope FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
+        assigned=db.execute("SELECT envelope FROM bank_envelope_assignment WHERE entry=?",(r["id"],)).fetchone()
+        linked_envelope=declared["envelope"] if declared else assigned["envelope"] if assigned else None
         linked=db.execute("SELECT item FROM paid WHERE entry=? UNION SELECT item FROM partial_payment WHERE entry=?",(r["id"],r["id"])).fetchone()
-        add(ops,r["id"],r["booked"],r["account"],r["name"],r["currency"],Decimal(r["amount"]),r["label"],r["category"],cats.get(r["expense_category"]),r["batch"],declared[0] if declared else None,linked[0] if linked else None,r["category"].split("#",1)[1] if r["category"].startswith("Interne #") else None)
+        add(ops,r["id"],r["booked"],r["account"],r["name"],r["currency"],Decimal(r["amount"]),r["label"],r["category"],cats.get(r["expense_category"]),linked_envelope,r["batch"],declared[0] if declared else None,linked[0] if linked else None,r["category"].split("#",1)[1] if r["category"].startswith("Interne #") else None)
     dec=sheet("Déclarations",["ID","Date","ID enveloppe","ID compte","Devise","Montant dépense","Libellé","ID opération liée","Déjà inclus dans solde"])
     for r in db.execute("""SELECT d.*,x.account,a.currency FROM declared_expense d JOIN manual_account a ON a.id=d.account WHERE a.owner=? AND d.booked BETWEEN ? AND ? ORDER BY d.booked""",(owner,lo,hi)):
         add(dec,r["id"],r["booked"],r["envelope"],r["account"],r["currency"],Decimal(r["amount"]),r["label"],r["entry"],bool(r["included_in_balance"]))

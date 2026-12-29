@@ -128,6 +128,27 @@ def handle(db, owner, actor, form):
     if not found:
         raise ValueError("Opération indisponible.")
     row = found[0]
+    if form["action"] == "entry_envelope":
+        if Decimal(row["amount"])>=0 or row["category"].startswith("Interne #"):
+            raise ValueError("Seule une dépense bancaire peut être associée à une enveloppe.")
+        if db.execute("SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",
+                      (row["id"],row["id"])).fetchone():
+            raise ValueError("Opération liée à une échéance : dissociez son rapprochement d'abord.")
+        from . import envelopes
+        selected=form.get("envelope") or None
+        if selected:
+            selected=envelopes.active_envelope(db,owner,selected,row["account"],row["booked"])["id"]
+        declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(row["id"],)).fetchone()
+        if declared:
+            # One economic expense: update the linked declaration, not a second bank allocation.
+            db.execute("UPDATE declared_expense SET envelope=? WHERE id=?",(selected,declared["id"]))
+            db.execute("DELETE FROM bank_envelope_assignment WHERE entry=?",(row["id"],))
+        elif selected is None:
+            db.execute("DELETE FROM bank_envelope_assignment WHERE entry=?",(row["id"],))
+        else:
+            db.execute("""INSERT INTO bank_envelope_assignment(entry,envelope) VALUES(?,?)
+                ON CONFLICT(entry) DO UPDATE SET envelope=excluded.envelope""",(row["id"],selected))
+        return
     if db.execute("SELECT 1 FROM declared_expense WHERE entry=?",(row["id"],)).fetchone():
         raise ValueError("Dissociez la dépense déclarée avant modification.")
     if row["category"] != form["previous"]:
@@ -153,6 +174,7 @@ def handle(db, owner, actor, form):
             "UPDATE bank_entry SET category=?,expense_category=NULL WHERE id=?",
             (f"Interne #{row['id']}", partner["id"]),
         )
+        db.execute("DELETE FROM bank_envelope_assignment WHERE entry IN (?,?)",(row["id"],partner["id"]))
     elif category not in CATEGORIES:
         raise ValueError("Catégorie invalide.")
     expense = form.get("expense_category") or None
@@ -178,14 +200,15 @@ def page(db,owner,index,classified=False,filters=None):
         x,y=Decimal(a),Decimal(b)
         return (x>y)-(x<y)
     db.create_collation("money_order",compare_amount)
-    sql = "WITH journal AS (SELECT bank.*, 'bank' source FROM ("+QUERY+(TRACKING if tracked else "")+""") bank
+    sql = "WITH journal AS (SELECT bank.*, 'bank' source, NULL envelope FROM ("+QUERY+(TRACKING if tracked else "")+""") bank
         UNION ALL SELECT d.id,d.label,d.booked,'-'||d.amount,
-        'Dépense variable',x.category,NULL,a.id,a.name,a.currency,'declared'
-        FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
-        JOIN manual_account a ON a.id=x.account WHERE x.owner=? AND a.owner=? AND d.entry IS NULL
+        'Dépense variable',x.category,NULL,a.id,a.name,a.currency,'declared',d.envelope
+        FROM declared_expense d JOIN manual_account a ON a.id=d.account
+        LEFT JOIN expense_envelope x ON x.id=d.envelope
+        WHERE a.owner=? AND d.entry IS NULL
         AND (?=0 OR a.tracking_start='' OR d.booked>=a.tracking_start))
         SELECT * FROM journal WHERE 1"""
-    args=[owner,owner,owner,int(tracked)]
+    args=[owner,owner,int(tracked)]
     sql+=dict(pending=" AND category='À classer'",classified=" AND category!='À classer' AND source='bank'",
               declared=" AND source='declared'").get(filters.get("state"),"")
     for key,col in (("account","account"),("nature","category"),("expense","expense_category"),("source","source")):
@@ -208,9 +231,30 @@ def page(db,owner,index,classified=False,filters=None):
     items=[]
     for r in db.execute(sql+" ORDER BY "+order+" LIMIT 50 OFFSET ?",(*args,index*50)):
         if r["source"]=="declared":
-            items.append(dict(r,bulk=False,linked=False,declared=True,choices=[]))
+            assoc=db.execute("""SELECT x.id,c.name FROM declared_expense d
+                LEFT JOIN expense_envelope x ON x.id=d.envelope
+                LEFT JOIN expense_category c ON c.id=x.category WHERE d.id=?""",(r["id"],)).fetchone()
+            items.append(dict(r,bulk=False,linked=False,declared=True,assignable=False,choices=[],
+                              envelope=assoc["id"] if assoc else None,
+                              envelope_name=assoc["name"] if assoc else None))
             continue
-        declared=db.execute("SELECT id FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
+        declared=db.execute("SELECT id,envelope FROM declared_expense WHERE entry=?",(r["id"],)).fetchone()
+        allocated=db.execute("SELECT envelope FROM bank_envelope_assignment WHERE entry=?",(r["id"],)).fetchone()
+        association=declared["envelope"] if declared else allocated["envelope"] if allocated else None
+        label=db.execute("""SELECT c.name FROM expense_envelope x JOIN expense_category c ON c.id=x.category
+            WHERE x.id=?""",(association,)).fetchone() if association else None
         protected=bool(db.execute("SELECT 1 FROM paid WHERE entry=? UNION SELECT 1 FROM partial_payment WHERE entry=?",(r["id"],r["id"])).fetchone())
-        items.append(dict(r,bulk=tracked and not protected and not declared and Decimal(r["amount"])<0 and r["category"] in ("À classer","Dépense variable"),linked=r["category"].startswith("Interne #"),declared=bool(declared),choices=[] if declared or r["category"].startswith("Interne #") else candidates(db,owner,r)))
-    return dict(rows=items,total=total,more=total>(index+1)*50,index=index,categories=CATEGORIES,expense_categories=expense_categories(db,owner),filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
+        internal=r["category"].startswith("Interne #")
+        items.append(dict(r,bulk=tracked and not protected and not declared and Decimal(r["amount"])<0 and r["category"] in ("À classer","Dépense variable"),
+                          linked=internal,declared=bool(declared),assignable=not protected and not internal and Decimal(r["amount"])<0,
+                          envelope=association,envelope_name=label[0] if label else None,
+                          choices=[] if declared or internal else candidates(db,owner,r)))
+    envelope_choices=db.execute("""SELECT x.id,x.account,x.starts,x.ends,c.name category_name,
+        c.archived category_archived,a.archived account_archived
+        FROM expense_envelope x JOIN expense_category c ON c.id=x.category
+        JOIN manual_account a ON a.id=x.account
+        WHERE x.owner=? ORDER BY a.name,c.name""",(owner,)).fetchall()
+    return dict(rows=items,total=total,more=total>(index+1)*50,index=index,categories=CATEGORIES,
+                expense_categories=expense_categories(db,owner),envelopes=envelope_choices,
+                filters=filters,query=urlencode({k:v for k,v in filters.items() if k not in ("offset","tab","view")}),
+                pending=db.execute("SELECT count(*) FROM ("+QUERY+TRACKING+" AND e.category=?)",(owner,"À classer")).fetchone()[0])
