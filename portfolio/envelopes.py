@@ -199,10 +199,10 @@ def view(db,owner,period):
         amounts=db.execute("""SELECT e.amount FROM bank_entry e JOIN bank_envelope_assignment be ON be.entry=e.id JOIN bank_batch b ON b.id=e.batch
             JOIN manual_account a ON a.id=b.account WHERE a.owner=? AND a.id=? AND b.state='active'
             AND be.envelope=? AND e.booked>=? AND e.booked<? AND (a.tracking_start='' OR e.booked>=a.tracking_start)
-            AND (? IS NULL OR e.booked<=?) AND e.category IN ('Dépense fixe','Dépense variable','Prélèvement','Frais')
+            AND (? IS NULL OR e.booked<=?) AND e.category NOT LIKE 'Interne #%'
             AND NOT EXISTS(SELECT 1 FROM declared_expense WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id)
-            AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)""",(owner,r["account"],r["category"],lo,end.isoformat(),r["ends"],r["ends"]))
+            AND NOT EXISTS(SELECT 1 FROM partial_payment WHERE entry=e.id)""",(owner,r["account"],r["id"],lo,end.isoformat(),r["ends"],r["ends"]))
         spent=sum((-Decimal(a[0]) for a in amounts if Decimal(a[0])<0),Decimal(0))
         pending=sum((Decimal(d[0]) for d in db.execute("""SELECT amount FROM declared_expense
             WHERE envelope=? AND booked>=? AND booked<? AND entry IS NULL AND (? IS NULL OR booked<=?)""",
