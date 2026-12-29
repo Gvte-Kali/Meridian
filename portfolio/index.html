@@ -18,7 +18,7 @@
  ('budget','Budget','patrimoine?tab=budget'),
  ('analysis','Analyses','patrimoine?tab=analysis'),
  ('simulateur','Simulations','simulateur'),
- ('parametres','Paramètres','parametres'), ('imports','Imports','activite?tab=import')] %}
+ ('parametres','Paramètres','parametres'), ('imports','Imports','activite?tab=import'), ('exports','Exports','parametres?tab=finance_export')] %}
 {% set current = ('courant' if (selected_group and tab=='dashboard') or tab=='investments' else ('simulateur' if tab=='projection' else tab)) if page=='patrimoine' else ('simulateur' if page=='revente' else 'parametres' if page=='activite' else page) %}
 {% set importing = page=='activite' and (tab=='import' or (preview and not report_state) or bank_preview or import_issues) %}
 {% set glyphs = [
@@ -27,10 +27,10 @@
 'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8',
 'M4 20V9 M10 20V3 M16 20V12 M22 20V7',
 'M5 2h14v20H5z M8 7h8 M8 12h2m4 0h2M8 17h2m4 0h2',
-'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5'] %}
+'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5','M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5'] %}
 {% macro links(start,end,short=false) %}
 {% for key,title,url in sections[start:end] %}
-<a href="/{{ url }}" {% if (key==current and not importing) or (key=="imports" and importing) %}aria-current="page"{% endif %}>
+<a href="/{{ url }}" {% if (key==current and not importing and tab!="finance_export") or (key=="imports" and importing) or (key=="exports" and page=="parametres" and tab=="finance_export") %}aria-current="page"{% endif %}>
 <svg class="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="{{ glyphs[start+loop.index0] }}"/></svg>
 {{ ['Accueil','Comptes','Budget','Analyses'][loop.index0] if short else title }}</a>
 {% endfor %}
@@ -38,10 +38,10 @@
 <body{% if active %} class="with-nav"{% endif %}>
 {% if active %}
 <aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>
-<nav aria-label="Navigation principale">{{ links(0,7) }}</nav>
+<nav aria-label="Navigation principale">{{ links(0,8) }}</nav>
 <div class="mobile-tools dock">{{ links(0,4,true) }}
 <details><summary><span aria-hidden="true">•••</span>Plus</summary>
-<nav aria-label="Autres rubriques">{{ links(4,7) }}</nav></details></div></aside>
+<nav aria-label="Autres rubriques">{{ links(4,8) }}</nav></details></div></aside>
 {% endif %}
 <main class="{{ 'login' if not active }}">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -56,7 +56,7 @@
 <div class="header-controls"><button type="button" class="account-secondary" data-account-open="quick-expense">+ Opération</button>
 <a href="/patrimoine?tab=notifications" aria-label="Rappels de dépenses"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 17h16l-2-4V9a6 6 0 0 0-12 0v4zM10 20h4"/></svg> {{ inbox.alerts|length }}</a><details class="profile-picker"><summary aria-label="Menu du profil {{ active.name }}">{{ active.name[:1]|upper }}</summary><div class="profile-popover"><small>Profil actif : {{ active.name }}</small><form method="post">{{ token('switch') }}<label>Choisir un profil<select name="profile" required>{% for p in profiles if not p.archived %}<option value="{{ p.id }}" {% if active.id==p.id %}selected{% endif %}>{{ p.name }}</option>{% endfor %}</select></label><button>Valider</button></form><a href="/parametres?tab=profiles">Gérer mes profils</a><form method="post" class="header-theme">{{ token('theme_toggle') }}<button type="submit" class="theme-icon" aria-label="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}" title="{{ 'Activer le thème clair' if display.theme=='dark' else 'Activer le thème sombre' }}">{% if display.theme=='dark' %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/></svg>{% else %}<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/></svg>{% endif %}</button></form><form method="post" class="header-logout">{{ token('logout') }}<button class="danger">Se déconnecter</button></form></div></details></div></header>
 {% include "quick_expense.html" %}
-{% if page=='patrimoine' %}
+{% if page=="parametres" and tab=="finance_export" %}{% include "finance_export.html" %}{% elif page=='patrimoine' %}
 {% if tab=='dashboard' %}
 {% if selected_group %}<a href="?tab=courant&amp;view=savings">← Épargne</a>{% endif %}
 {% if not selected_group %}

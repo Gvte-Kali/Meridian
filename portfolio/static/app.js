@@ -588,3 +588,8 @@ for(const f of document.querySelectorAll('[data-debt-operation]')){
  }
  f.addEventListener('input',update);f.addEventListener('change',update);update();
 }
+
+for(const f of document.querySelectorAll('[data-finance-export]')){
+ function update(){for(const panel of f.querySelectorAll('[data-export-mode]')){panel.hidden=panel.dataset.exportMode!==f.elements.export_mode.value;for(const el of panel.querySelectorAll('input'))el.disabled=panel.hidden;}}
+ f.elements.export_mode.addEventListener('change',update);update();
+}

@@ -216,6 +216,11 @@ def write(db, session, form, owner, context):
         if actor["access_profile"] != owner or action not in ("logout", "theme_toggle"):
             raise HTTPException(403)
 
+    if action=="finance_export":
+        from . import finance_export
+        context["finance_download"]=finance_export.export(db,owner,form)
+        return
+
     if action in ("profile_export", "profile_archive_check"):
         from . import profile_archive
         if str(owner) != form.get("scope_profile"):
@@ -780,6 +785,9 @@ async def index(request: Request, page: str = "patrimoine"):
                         persistence.remember(db, session["uid"], owner, form)
                     if session.get("profile", owner) != owner:
                         session["csrf"] = secrets.token_urlsafe()
+                if "finance_download" in context:
+                    return Response(content=context["finance_download"],media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                        headers={"Content-Disposition":"attachment; filename=Meridian_Export_Finances.xlsx","Cache-Control":"no-store"})
                 if "archive_download" in context:
                     return Response(content=context["archive_download"], media_type="application/octet-stream",
                         headers={"Content-Disposition": "attachment; filename=meridian-profile.meridian",
@@ -846,6 +854,7 @@ async def index(request: Request, page: str = "patrimoine"):
             context["quick_expenses"] = envelopes.view(db,owner,expense_period)["rows"]
             context["expense_balances"] = {a["id"]: a for a in accounts.overview(db,owner)["rows"]}
             context["expense_today"] = expense_today.isoformat()
+            context["export_cycle"] = expense_period
             context["transfer_accounts"] = db.execute("SELECT id,name,currency FROM manual_account WHERE owner=? AND archived=0 AND kind NOT IN ('Dette','Crédit','Dette personnelle','Créance personnelle') ORDER BY name",(owner,)).fetchall()
             favorite = accounts.payment_default(db,owner)
             context["expense_favorite"] = favorite[0] if favorite else None
