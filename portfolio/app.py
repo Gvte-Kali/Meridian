@@ -307,7 +307,7 @@ def write(db, session, form, owner, context):
         from . import banking
         return banking.handle(db,owner,actor["id"],form,context)
 
-    if action in ("account_mark", "account_archive", "account_tracking", "account_payment_default"):
+    if action in ("account_mark", "account_archive", "account_tracking", "account_payment_default", "debt_repay"):
         from . import accounts
         if form.get("scope_profile") != str(owner):
             raise ValueError("Profil modifié. Rechargez la page.")

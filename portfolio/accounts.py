@@ -26,6 +26,11 @@ def migrate(db):
         recorded TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
     if "credit_schedule" not in {r[1] for r in db.execute("PRAGMA table_info(manual_account)")}:
         db.execute("ALTER TABLE manual_account ADD COLUMN credit_schedule INTEGER")
+    db.execute("""CREATE TABLE IF NOT EXISTS debt_repayment(
+        id INTEGER PRIMARY KEY, debt INTEGER NOT NULL REFERENCES manual_account(id),
+        account INTEGER NOT NULL REFERENCES manual_account(id), booked TEXT NOT NULL,
+        amount TEXT NOT NULL, entry INTEGER UNIQUE REFERENCES bank_entry(id),
+        note TEXT NOT NULL DEFAULT '')""")
     db.execute("CREATE INDEX IF NOT EXISTS mark_date ON manual_mark(account,valued DESC,id DESC)")
 
 
@@ -37,6 +42,8 @@ def number(value):
 
 
 def save(db, owner, form):
+    if form.get("action")=="debt_repay":
+        return repay(db,owner,form)
     ident = form.get("account")
     creating = not ident
     if ident:
@@ -146,10 +153,33 @@ def overview(db, owner):
             Decimal(".01"), rounding=ROUND_HALF_UP)
         if row["kind"] in LIABILITIES:
             amount = -amount
-        accounts.append(dict(row, history=history, latest=latest, amount=amount, balance=balance, estimated_balance=estimated, pending_expenses=pending, movements=movements, movement_count=count))
+        accounts.append(dict(row, repayments=db.execute("SELECT r.*,a.name account_name FROM debt_repayment r JOIN manual_account a ON a.id=r.account WHERE r.debt=? ORDER BY r.booked DESC,r.id DESC",(row["id"],)).fetchall() if row["kind"] in NON_CASH else [], history=history, latest=latest, amount=amount, balance=balance, estimated_balance=estimated, pending_expenses=pending, movements=movements, movement_count=count))
         if not row["archived"]:
             group = totals.setdefault(row["currency"], dict(gross=Decimal(0), debt=Decimal(0), net=Decimal(0)))
             group["gross"] += max(0,amount)
             group["debt"] -= min(0,amount)
             group["net"] += amount
     return dict(rows=accounts, totals=totals, kinds=KINDS, today=date.today().isoformat())
+
+
+def repay(db,owner,form):
+    if str(owner)!=form.get("scope_profile"):
+        raise ValueError("Profil modifié.")
+    debt=db.execute("SELECT * FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Dette','Dette personnelle','Créance personnelle')",(form.get("debt"),owner)).fetchone()
+    if not debt:
+        raise ValueError("Dette ou créance indisponible.")
+    account=db.execute("SELECT * FROM manual_account WHERE id=? AND owner=? AND archived=0 AND kind IN ('Courant','Joint') AND currency=?",(form.get("account"),owner,debt["currency"])).fetchone()
+    if not account:
+        raise ValueError("Compte incompatible.")
+    latest=db.execute("SELECT * FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",(debt["id"],)).fetchone()
+    amount=number(form["amount"])
+    booked=date.fromisoformat(form["booked"]).isoformat()
+    if not 0<amount<=Decimal(latest["balance"]) or booked<latest["valued"] or booked>date.today().isoformat():
+        raise ValueError("Montant ou date de remboursement invalide.")
+    if form.get("included")!="yes":
+        raise ValueError("Confirmez que le remboursement est déjà intégré au solde bancaire.")
+    note=form.get("note","").strip()
+    if len(note)>500:
+        raise ValueError("Commentaire trop long.")
+    db.execute("INSERT INTO debt_repayment(debt,account,booked,amount,note) VALUES(?,?,?,?,?)",(debt["id"],account["id"],booked,str(amount),note))
+    db.execute("INSERT INTO manual_mark(account,valued,balance,share,rate) VALUES(?,?,?,?,?)",(debt["id"],booked,str(Decimal(latest["balance"])-amount),latest["share"],latest["rate"]))
