@@ -560,3 +560,17 @@ main .current-budget-card{padding:12px;border-radius:12px}
 .current-budget-card>small{font-size:.7rem}
 .current-budget .current-note{font-size:.72rem;line-height:1.4;margin:8px 0}
 }
+
+/* Mobile current cycle: restrained semantic icons, no extra rows. */
+.cycle-icon{display:none}
+@media(max-width:600px){
+.current-budget-card .cycle-icon{display:inline-block;width:16px;height:16px;flex:none;vertical-align:-3px;margin-right:6px;color:var(--ui-blue,var(--blue))}
+.current-budget-card h3 .cycle-icon{width:19px;height:19px;vertical-align:-4px}
+.current-budget-card .cycle-icon-calendar,.current-budget-card .cycle-icon-envelope{color:var(--ui-amber,var(--orange))}
+.current-budget-card .cycle-icon-incoming,.current-budget-card .cycle-incoming-heading{color:var(--ui-teal,var(--blue))}
+.current-budget-card .cycle-icon-transfer,.current-budget-card .cycle-transfer-heading{color:var(--ui-violet,var(--blue))}
+.current-budget-card .current-envelope-list h4{color:var(--ui-amber,var(--orange))}
+.current-budget-card .current-available{background:color-mix(in srgb,var(--ui-blue,var(--blue)) 6%,transparent);border-radius:0 6px 6px 0}
+.current-budget-card .current-available.negative{background:color-mix(in srgb,var(--ui-amber,var(--orange)) 8%,transparent)}
+.current-budget-card .current-events li.due-upcoming{background:color-mix(in srgb,var(--ui-amber,var(--orange)) 5%,transparent);border-radius:5px}
+}
