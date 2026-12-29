@@ -423,16 +423,16 @@ main .current-available strong{color:inherit}
 
 /* Compact operation wizard on phones only. */
 @media(max-width:600px){
- #quick-expense{padding:12px;max-height:90dvh}
- #quick-expense .accounts-heading{margin-bottom:6px}
- #quick-expense .accounts-heading h3{margin:0;font-size:1.05rem}
- #quick-expense .wizard-progress{margin:0 0 6px;font-size:.75rem}
- #quick-expense h4{margin:6px 0 8px;font-size:.95rem}
- #quick-expense .operation-choices{gap:5px}
- #quick-expense .operation-choices button{padding:7px 10px;gap:2px;min-height:44px;line-height:1.25}
- #quick-expense .operation-choices strong{font-size:.88rem}
- #quick-expense .operation-choices small{font-size:.75rem;line-height:1.25;margin:0}
- #quick-expense form{gap:8px}
- #quick-expense .wizard-review{gap:5px 8px;margin:8px 0;font-size:.85rem}
+ #quick-expense{padding:14px;max-height:90dvh}
+ #quick-expense .accounts-heading{margin-bottom:8px}
+ #quick-expense .accounts-heading h3{margin:0;font-size:1.1rem}
+ #quick-expense .wizard-progress{margin:0 0 9px;font-size:.8rem}
+ #quick-expense h4{margin:8px 0 10px;font-size:1rem}
+ #quick-expense .operation-choices{gap:8px}
+ #quick-expense .operation-choices button{padding:10px 12px;gap:4px;min-height:48px;line-height:1.35}
+ #quick-expense .operation-choices strong{font-size:.95rem}
+ #quick-expense .operation-choices small{font-size:.82rem;line-height:1.35;margin:0}
+ #quick-expense form{gap:10px}
+ #quick-expense .wizard-review{gap:8px;margin:12px 0;font-size:.9rem}
  #quick-expense [data-wizard-back]{margin-top:8px}
 }
