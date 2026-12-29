@@ -23,7 +23,8 @@ TABLES = {
     "expense_envelope": "owner=?",
     "envelope_version": "envelope IN (SELECT id FROM expense_envelope WHERE owner=?)",
     "envelope_override": "envelope IN (SELECT id FROM expense_envelope WHERE owner=?)",
-    "declared_expense": "envelope IN (SELECT id FROM expense_envelope WHERE owner=?)",
+    "declared_expense": "account IN (SELECT id FROM manual_account WHERE owner=?)",
+    "bank_envelope_assignment": "entry IN (SELECT e.id FROM bank_entry e JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account WHERE a.owner=?)",
     "recurring": "owner=?",
     "recurrence_version": "item IN (SELECT id FROM recurring WHERE owner=?)",
     "recurrence_override": "item IN (SELECT id FROM recurring WHERE owner=?)",
@@ -60,7 +61,7 @@ def inspect(data, password):
     if not isinstance(archive, dict) or archive.get("format") != "meridian-profile" or archive.get("version") != 1:
         raise ValueError("Version de sauvegarde incompatible.")
     tables = archive.get("tables")
-    if not isinstance(tables, dict) or set(tables) != set(TABLES):
+    if not isinstance(tables, dict) or set(tables) not in (set(TABLES), set(TABLES)-{"bank_envelope_assignment"}):
         raise ValueError("Tables de sauvegarde incompatibles.")
     if any(not isinstance(rows,list) or any(not isinstance(row,dict) for row in rows)
            for rows in tables.values()) or len(tables["profile"]) != 1:
