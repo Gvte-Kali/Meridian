@@ -16,7 +16,6 @@
  ('dashboard','Vue d’ensemble','patrimoine'),
  ('courant','Comptes','patrimoine?tab=courant'),
  ('budget','Budget','patrimoine?tab=budget'),
- ('analysis','Analyses','patrimoine?tab=analysis'),
  ('simulateur','Simulations','simulateur'),
  ('parametres','Paramètres','parametres'), ('imports','Imports','activite?tab=import'), ('exports','Exports','parametres?tab=finance_export')] %}
 {% set current = ('courant' if (selected_group and tab=='dashboard') or tab=='investments' else ('simulateur' if tab=='projection' else tab)) if page=='patrimoine' else ('simulateur' if page=='revente' else 'parametres' if page=='activite' else page) %}
@@ -25,7 +24,6 @@
 'M3 10 12 3l9 7v11H3z M9 21v-8h6v8',
 'M2 5h20v14H2z M2 10h20 M6 15h4',
 'M10 3a9 9 0 1 0 11 11H10z M14 2v8h8a9 9 0 0 0-8-8',
-'M4 20V9 M10 20V3 M16 20V12 M22 20V7',
 'M5 2h14v20H5z M8 7h8 M8 12h2m4 0h2M8 17h2m4 0h2',
 'M3 6h7m4 0h7M3 12h12m4 0h2M3 18h3m4 0h11M10 4h4v4h-4zM15 10h4v4h-4zM6 16h4v4H6z','M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5','M12 15V3m-5 5 5-5 5 5M4 16v5h16v-5'] %}
 {% macro links(start,end,short=false) %}
@@ -38,10 +36,10 @@
 <body{% if active %} class="with-nav"{% endif %}>
 {% if active %}
 <aside><strong class="brand"><img src="/static/icon.svg" width="38" height="38" alt="">Meridian</strong>
-<nav aria-label="Navigation principale">{{ links(0,8) }}</nav>
-<div class="mobile-tools dock">{{ links(0,4,true) }}
+<nav aria-label="Navigation principale">{{ links(0,7) }}</nav>
+<div class="mobile-tools dock">{{ links(0,3,true) }}
 <details><summary><span aria-hidden="true">•••</span>Plus</summary>
-<nav aria-label="Autres rubriques">{{ links(4,8) }}</nav></details></div></aside>
+<nav aria-label="Autres rubriques">{{ links(3,7) }}</nav></details></div></aside>
 {% endif %}
 <main class="{{ 'login' if not active }}">
 {% if error %}<p role="alert">{{ error }}</p>{% endif %}
@@ -108,17 +106,6 @@ Dividendes nets de frais {{ p.dividend|eur }} ·
 {% if p.realized is not none %}Résultat réalisé {{ delta(p.realized) }} · Frais enregistrés {{ p.fees|eur }}{% endif %}</td></tr></tbody>{% endfor %}</table></div>{% endif %}{% endfor %}</section>{% endfor %}
 {% endif %}{% elif tab=='notifications' %}{% include 'inbox.html' %}
 {% elif tab=='budget' %}{% include 'budget.html' %}
-{% elif tab=='analysis' %}
-{% set analysis_view=request.query_params.get('view','wealth') %}
-<nav class="tabs" aria-label="Analyses">{% for k,label in [('wealth','Patrimoine'),('performance','Performance boursière'),('allocation','Allocations'),('budget','Statistiques budgétaires')] %}<a href="?tab=analysis&amp;view={{ k }}" {% if analysis_view==k %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav>
-{% if analysis_view=='performance' %}{% include 'performance.html' %}
-{% elif analysis_view=='allocation' %}{% include 'allocation.html' %}
-<section><h2>Allocation · {{ active.name }}</h2>{{ pie(savings,"Portefeuilles") }}</section>
-<section><h3>Répartition des titres détenus</h3>{{ pie(assets,"Actif") }}</section>
-{% elif analysis_view=='budget' %}
-<section><h2>Statistiques budgétaires</h2><form method="get"><input type="hidden" name="tab" value="analysis"><input type="hidden" name="view" value="budget"><label>Cycle<input type="month" name="month" value="{{ analysis_budget.month }}"></label><button>Afficher</button></form>
-{% for g in analysis_budget.groups %}<article><h3>{{ g.currency }} · {{ g.now.start|fr_date }} — {{ g.now.end|fr_date }}</h3><div class="table-wrap"><table><thead><tr><th>Indicateur</th><th>Cycle sélectionné</th><th>Cycle précédent</th></tr></thead><tbody>{% for key,label in [('revenue','Revenus'),('contributions','Contributions'),('expenses','Dépenses nettes'),('capacity','Solde des flux classés'),('missing','Opérations à classer')] %}<tr><td>{{ label }}</td><td>{{ g.now[key]|plain_decimal if key!='missing' else g.now[key] }}</td><td>{{ g.before[key]|plain_decimal if key!='missing' else g.before[key] }}</td></tr>{% endfor %}</tbody></table></div><p>Calcul sur les opérations bancaires classées ; hors virements internes et investissements. Les opérations non classées peuvent modifier le résultat.</p></article>{% else %}<p>Aucune donnée bancaire.</p>{% endfor %}</section>
-{% else %}{% include 'wealth.html' %}{% endif %}
 {% elif tab=='investments' %}
 <small>Portefeuilles · {{ active.name }}</small>
 <div class="grid">{% for g in savings_groups if g.book.kind in ('PEA','CTO') %}

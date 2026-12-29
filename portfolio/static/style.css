@@ -494,3 +494,17 @@ main .forecast-compact-metric:nth-child(2){border-top:3px solid var(--ui-amber)}
 #quick-expense [data-wizard-type="debt"]{--operation-color:var(--ui-rose)}
 #quick-expense [data-wizard-type="receivable"]{--operation-color:var(--ui-teal)}
 #quick-expense .operation-choices strong{font-size:1rem;font-weight:600;letter-spacing:normal}
+
+.envelope-simple-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0}
+.envelope-simple-summary>div{display:grid;gap:3px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.envelope-simple-summary b{font-size:1.15rem;font-variant-numeric:tabular-nums}
+.envelope-simple-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:10px}
+.envelope-simple-card{margin:0;padding:14px;border-radius:12px;border-left:3px solid var(--ui-blue,var(--blue))}
+.envelope-simple-head,.envelope-simple-amount{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.envelope-simple-head h3{margin:0;font-size:1rem}
+.envelope-simple-head button{min-height:36px;padding:5px 10px;font-size:.8rem}
+.envelope-simple-amount{margin:12px 0 6px;font-size:.85rem;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.envelope-progress{width:100%;height:8px;display:block;accent-color:var(--ui-blue,var(--blue))}
+.envelope-progress.warning,.envelope-progress.full,.envelope-progress.over{accent-color:var(--ui-amber,var(--orange))}
+.envelope-declarations{padding:12px;margin:14px 0}
+@media(max-width:600px){.envelope-simple-summary{gap:5px}.envelope-simple-summary>div{padding:8px}.envelope-simple-summary b{font-size:.95rem}.envelope-simple-summary small{font-size:.72rem}}

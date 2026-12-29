@@ -756,6 +756,8 @@ async def index(request: Request, page: str = "patrimoine"):
     context["selected_book"] = request.query_params.get("book", "")
     if page=="activite" and context["tab"]=="transactions" and request.method=="GET":
         return RedirectResponse("/patrimoine?tab=courant", 303)
+    if page=="patrimoine" and context["tab"]=="analysis":
+        return RedirectResponse("/patrimoine",303)
     if page=="patrimoine" and context["tab"]=="epargne":
         context["tab"]="dashboard"
     if context["envelope"] not in ("CTO", "PEA", "LIVRET_A", "OTHER"):
@@ -871,7 +873,7 @@ async def index(request: Request, page: str = "patrimoine"):
                     from . import envelopes, accounts, journal
                     period = context["budget"]["month"]
                     context["envelopes"] = envelopes.view(db,owner,budget.period(period))
-                    context["expense_comparison"] = envelopes.comparison(db,owner,budget.period(period))
+
                     context["declared_expenses"] = envelopes.declarations(db,owner,budget.period(period))
                     context["manual"] = accounts.overview(db,owner)
                     context["expense_categories"] = journal.expense_categories(db,owner)
