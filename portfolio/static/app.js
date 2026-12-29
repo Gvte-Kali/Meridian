@@ -308,27 +308,46 @@ for (const table of document.querySelectorAll('[data-finance-table]')) {
 }
 
 for(const form of document.querySelectorAll('[data-quick-expense]')){
-  const account=form.querySelector('[data-expense-account]'), envelope=form.elements.envelope;
-  const options=Array.from(envelope.options), preview=form.querySelector('[data-expense-preview]');
+  const account=form.querySelector('[data-expense-account]');
+  const associate=form.querySelector('[data-associate-envelope]');
+  const picker=form.querySelector('[data-envelope-picker]');
+  const envelope=form.elements.envelope;
+  const options=Array.from(envelope.options);
+  const preview=form.querySelector('[data-expense-preview]');
+  const format=(value,currency)=>value.toLocaleString('fr-FR',{style:'currency',currency});
   function update(){
-    const option=envelope.selectedOptions[0], amount=Number(form.elements.amount.value.replace(',','.'));
-    const selected=account.selectedOptions[0], balance=Number(selected?.dataset.balance);
-    const included=form.elements.included_in_balance;
+    const selected=account.selectedOptions[0];
+    const balance=Number(selected?.dataset.balance);
+    const currency=selected?.dataset.currency||'EUR';
+    const amount=Number(form.elements.amount.value.replace(',','.'));
     const valid=Number.isFinite(amount)&&amount>0;
-    const format=v=>v.toLocaleString('fr-FR',{style:'currency',currency:option?.dataset.currency||'EUR'});
+    const included=form.elements.included_in_balance.checked;
+    picker.hidden=!associate.checked;
+    envelope.disabled=!associate.checked;
+    envelope.required=associate.checked;
     const before=form.querySelector('[data-balance-before]'),after=form.querySelector('[data-balance-after]');
-    if(before&&after){before.textContent=Number.isFinite(balance)?format(balance):'—';after.textContent=Number.isFinite(balance)&&valid?format(balance-(included.checked?0:amount)):'—';}
-    if(included)form.elements.booked.setCustomValidity(!included.checked&&form.elements.booked.value<selected?.dataset.reference?'Cette dépense précède le dernier solde. Cochez l’option si elle est déjà comprise dans ce solde.':'');
-    if(!option || !valid){preview.textContent='';return;}
+    before.textContent=Number.isFinite(balance)?format(balance,currency):'—';
+    after.textContent=Number.isFinite(balance)&&valid?format(balance-(included?0:amount),currency):'—';
+    form.elements.booked.setCustomValidity(!included&&form.elements.booked.value<selected?.dataset.reference?'Cette dépense précède le dernier solde. Cochez l’option si elle est déjà comprise dans ce solde.':'');
+    if(!associate.checked){preview.textContent='Aucune enveloppe associée.';return;}
+    const option=envelope.selectedOptions[0];
+    if(!option?.value){preview.textContent='Choisissez une enveloppe pour cette dépense.';return;}
+    if(!valid){preview.textContent='';return;}
     if(form.elements.booked.value!==form.elements.booked.defaultValue){preview.textContent='Le budget sera recalculé pour le cycle de la date saisie.';return;}
     const remaining=Number(option.dataset.remaining)-amount;
-    const value=Math.abs(remaining).toLocaleString('fr-FR',{style:'currency',currency:option.dataset.currency});
-    preview.textContent=remaining<0?'⚠ Enveloppe dépassée de '+value+' — enregistrement autorisé.':'Restant après dépense : '+value;
+    const value=format(Math.abs(remaining),currency);
+    preview.textContent=remaining<0?'Enveloppe dépassée de '+value+' — enregistrement autorisé.':'Restant après dépense : '+value;
   }
   function filter(){
-    envelope.replaceChildren(...options.filter(o=>o.dataset.account===account.value));update();
+    envelope.replaceChildren(...options.filter(o=>!o.value||o.dataset.account===account.value));
+    envelope.value='';
+    update();
   }
-  account.addEventListener('change',filter);form.addEventListener('input',update);filter();
+  account.addEventListener('change',filter);
+  associate.addEventListener('change',update);
+  form.addEventListener('input',update);
+  form.addEventListener('change',update);
+  filter();
 }
 
 // Civil dates only. The server independently validates and saves the term.
@@ -506,7 +525,8 @@ for(const form of document.querySelectorAll('[data-operation-panel="transfer"] f
  const selected=el=>el?.selectedOptions?.[0]?.textContent?.trim()||'';
  add('Type',titles[type]);add('Compte',selected(source||f.querySelector('[data-expense-account]')));
  if(dest)add('Destination',selected(dest));
- if(type==='expense'||type==='refund')add('Enveloppe',selected(f.elements.envelope||f.elements.refund_envelope));
+ if(type==='expense')add('Enveloppe',f.querySelector('[data-associate-envelope]')?.checked?selected(f.elements.envelope):'Aucune');
+ if(type==='refund')add('Enveloppe',selected(f.elements.refund_envelope));
  if(f.elements.debt){add('Dette ou créance',selected(f.elements.debt));add('Impact bancaire',f.elements.included.checked?'Déjà compris':'Mettre à jour le solde');}
  add('Montant',f.elements.amount.value);add('Date',f.elements.booked.value);
  if(type==='expense'){add('Solde avant',f.querySelector('[data-balance-before]').textContent);add('Solde après',f.querySelector('[data-balance-after]').textContent);add('Impact sur le solde',f.elements.included_in_balance.checked?'Déjà compris — aucune déduction':'Déduire la dépense');}

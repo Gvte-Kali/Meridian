@@ -11,14 +11,59 @@ def migrate(db):
         category INTEGER NOT NULL REFERENCES expense_category(id),
         starts TEXT NOT NULL, ends TEXT, UNIQUE(owner,account,category))""")
     db.execute("""CREATE TABLE IF NOT EXISTS declared_expense(
-        id INTEGER PRIMARY KEY, envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
+        id INTEGER PRIMARY KEY,
+        account INTEGER NOT NULL REFERENCES manual_account(id),
+        envelope INTEGER REFERENCES expense_envelope(id),
         booked TEXT NOT NULL, amount TEXT NOT NULL, label TEXT NOT NULL,
-        entry INTEGER UNIQUE REFERENCES bank_entry(id), created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP)""")
-    if "after_mark" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}:
-        db.execute("ALTER TABLE declared_expense ADD COLUMN after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL")
-    if "included_in_balance" not in {r[1] for r in db.execute("PRAGMA table_info(declared_expense)")}:
-        db.execute("ALTER TABLE declared_expense ADD COLUMN included_in_balance INTEGER NOT NULL DEFAULT 0")
+        entry INTEGER UNIQUE REFERENCES bank_entry(id),
+        created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL,
+        included_in_balance INTEGER NOT NULL DEFAULT 0)""")
+    columns={r[1]:r for r in db.execute("PRAGMA table_info(declared_expense)")}
+    if "account" not in columns or columns["envelope"][3]:
+        # SQLite cannot change NOT NULL in place. Copy historic rows without losing bank links.
+        db.execute("""CREATE TABLE declared_expense_upgrade(
+            id INTEGER PRIMARY KEY,
+            account INTEGER NOT NULL REFERENCES manual_account(id),
+            envelope INTEGER REFERENCES expense_envelope(id),
+            booked TEXT NOT NULL, amount TEXT NOT NULL, label TEXT NOT NULL,
+            entry INTEGER UNIQUE REFERENCES bank_entry(id),
+            created TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL,
+            included_in_balance INTEGER NOT NULL DEFAULT 0)""")
+        mark="d.after_mark" if "after_mark" in columns else "NULL"
+        included="d.included_in_balance" if "included_in_balance" in columns else "0"
+        db.execute(f"""INSERT INTO declared_expense_upgrade
+            (id,account,envelope,booked,amount,label,entry,created,after_mark,included_in_balance)
+            SELECT d.id,x.account,d.envelope,d.booked,d.amount,d.label,d.entry,d.created,{mark},{included}
+            FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope""")
+        db.execute("DROP TABLE declared_expense")
+        db.execute("ALTER TABLE declared_expense_upgrade RENAME TO declared_expense")
+    else:
+        if "after_mark" not in columns:
+            db.execute("ALTER TABLE declared_expense ADD COLUMN after_mark INTEGER REFERENCES manual_mark(id) ON DELETE SET NULL")
+        if "included_in_balance" not in columns:
+            db.execute("ALTER TABLE declared_expense ADD COLUMN included_in_balance INTEGER NOT NULL DEFAULT 0")
     db.execute("CREATE INDEX IF NOT EXISTS expense_date ON declared_expense(envelope,booked)")
+    db.execute("CREATE INDEX IF NOT EXISTS declared_account_date ON declared_expense(account,booked)")
+    existing=db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='bank_envelope_assignment'").fetchone()
+    db.execute("""CREATE TABLE IF NOT EXISTS bank_envelope_assignment(
+        entry INTEGER PRIMARY KEY REFERENCES bank_entry(id) ON DELETE CASCADE,
+        envelope INTEGER NOT NULL REFERENCES expense_envelope(id))""")
+    if not existing:
+        # Preserve bank expenses that were already counted by the old category-based method.
+        # Only perform the conversion once; future category classification must not assign budgets.
+        db.execute("""INSERT OR IGNORE INTO bank_envelope_assignment(entry,envelope)
+            SELECT e.id,x.id FROM bank_entry e
+            JOIN bank_batch b ON b.id=e.batch JOIN manual_account a ON a.id=b.account
+            JOIN expense_envelope x ON x.account=a.id AND x.owner=a.owner
+            WHERE b.state='active' AND e.expense_category=x.category
+            AND e.category NOT LIKE 'Interne #%'
+            AND CAST(e.amount AS REAL)<0
+            AND e.booked>=x.starts AND (x.ends IS NULL OR e.booked<=x.ends)
+            AND NOT EXISTS(SELECT 1 FROM declared_expense d WHERE d.entry=e.id)
+            AND NOT EXISTS(SELECT 1 FROM paid p WHERE p.entry=e.id)
+            AND NOT EXISTS(SELECT 1 FROM partial_payment p WHERE p.entry=e.id)""")
     for table in ("envelope_version","envelope_override"):
         db.execute(f"""CREATE TABLE IF NOT EXISTS {table}(
             envelope INTEGER NOT NULL REFERENCES expense_envelope(id),
@@ -62,21 +107,40 @@ def handle(db,owner,form):
 def declarations(db,owner,period):
     start,end=schedule.cycle_bounds(period,schedule.cycle_settings(db,owner))
     from . import expense_matching
-    rows=db.execute("""SELECT d.*,c.name category_name,c.archived category_archived,a.name account_name,a.currency
-        FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
-        JOIN expense_category c ON c.id=x.category JOIN manual_account a ON a.id=x.account
-        WHERE x.owner=? AND d.booked>=? AND d.booked<? ORDER BY d.booked DESC,d.id DESC""",
+    rows=db.execute("""SELECT d.*,COALESCE(c.name,'Sans enveloppe') category_name,
+        COALESCE(c.archived,0) category_archived,a.name account_name,a.currency
+        FROM declared_expense d
+        JOIN manual_account a ON a.id=d.account
+        LEFT JOIN expense_envelope x ON x.id=d.envelope
+        LEFT JOIN expense_category c ON c.id=x.category
+        WHERE a.owner=? AND d.booked>=? AND d.booked<?
+        ORDER BY d.booked DESC,d.id DESC""",
         (owner,start.isoformat(),end.isoformat())).fetchall()
     pending={d["id"]:d for d in expense_matching.pending(db,owner)}
     return [dict(r,choices=expense_matching.candidates(db,owner,pending[r["id"]]) if r["id"] in pending else []) for r in rows]
+
+
+def active_envelope(db,owner,ident,account,booked):
+    if not ident:
+        return None
+    period=schedule.cycle_month(date.fromisoformat(booked),schedule.cycle_settings(db,owner))
+    match=next((x for x in view(db,owner,period)["rows"] if str(x["id"])==str(ident)),None)
+    if not match or str(match["account"])!=str(account) or match["account_archived"] or match["category_archived"]:
+        raise ValueError("Enveloppe indisponible pour ce compte et cette date.")
+    if booked<match["starts"] or match["ends"] and booked>match["ends"]:
+        raise ValueError("Enveloppe inactive à cette date.")
+    return match
+
 
 def declare(db,owner,form):
     if str(owner)!=form.get("scope_profile"):
         raise ValueError("Profil modifié.")
     ident=form.get("expense")
+    row=None
     if ident:
-        row=db.execute("""SELECT d.* FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope
-            WHERE d.id=? AND x.owner=? AND d.entry IS NULL""",(ident,owner)).fetchone()
+        row=db.execute("""SELECT d.* FROM declared_expense d
+            JOIN manual_account a ON a.id=d.account
+            WHERE d.id=? AND a.owner=? AND d.entry IS NULL""",(ident,owner)).fetchone()
         if not row:
             raise ValueError("Dépense indisponible ou déjà rapprochée.")
         if form["action"]=="expense_delete":
@@ -89,28 +153,36 @@ def declare(db,owner,form):
     label=form.get("label","").strip()
     if booked>date.today() or amount<=0 or len(label)>150:
         raise ValueError("Date, montant ou libellé invalide.")
-    period=schedule.cycle_month(booked,schedule.cycle_settings(db,owner))
-    env=next((r for r in view(db,owner,period)["rows"] if str(r["id"])==form["envelope"]),None)
-    if not env or env["account_archived"] or booked.isoformat()<env["starts"] or (env["ends"] and booked.isoformat()>env["ends"]):
-        raise ValueError("Enveloppe indisponible à cette date.")
-    if not db.execute("SELECT 1 FROM expense_category WHERE id=? AND archived=0",(env["category"],)).fetchone():
-        raise ValueError("Catégorie archivée.")
-    included=int(form.get("included_in_balance")=="yes") if "balance_mode" in form else (row["included_in_balance"] if ident else 0)
+    account=form.get("account") or (row["account"] if row else None)
+    if not db.execute("""SELECT 1 FROM manual_account WHERE id=? AND owner=?
+        AND archived=0 AND kind IN ('Courant','Joint')""",(account,owner)).fetchone():
+        raise ValueError("Compte de dépense indisponible.")
+    envelope=form.get("envelope") or None
+    if envelope:
+        active_envelope(db,owner,envelope,account,booked.isoformat())
+    included=int(form.get("included_in_balance")=="yes") if "balance_mode" in form else (row["included_in_balance"] if row else 0)
     mark=None
     if not included and (form.get("after_mark")=="yes" or "balance_mode" in form):
         latest=db.execute("SELECT id,valued FROM manual_mark WHERE account=? ORDER BY valued DESC,id DESC LIMIT 1",
-                          (env["account"],)).fetchone()
+                          (account,)).fetchone()
+        if not latest:
+            raise ValueError("Solde de référence introuvable.")
         if latest["valued"]==booked.isoformat():
             mark=latest["id"]
         elif form.get("after_mark")=="yes":
             raise ValueError("Cette option nécessite la date du dernier solde.")
         elif booked.isoformat()<latest["valued"]:
             raise ValueError("Cette dépense précède le dernier solde : cochez l’option déjà incluse.")
-    values=(env["id"],booked.isoformat(),str(amount),label,mark,included)
+    values=(account,envelope,booked.isoformat(),str(amount),label,mark,included)
     if ident:
-        db.execute("UPDATE declared_expense SET envelope=?,booked=?,amount=?,label=?,after_mark=?,included_in_balance=? WHERE id=?",(*values,ident))
+        db.execute("""UPDATE declared_expense
+            SET account=?,envelope=?,booked=?,amount=?,label=?,after_mark=?,included_in_balance=?
+            WHERE id=?""",(*values,ident))
     else:
-        db.execute("INSERT INTO declared_expense(envelope,booked,amount,label,after_mark,included_in_balance) VALUES(?,?,?,?,?,?)",values)
+        db.execute("""INSERT INTO declared_expense
+            (account,envelope,booked,amount,label,after_mark,included_in_balance)
+            VALUES(?,?,?,?,?,?,?)""",values)
+
 
 def view(db,owner,period):
     settings=schedule.cycle_settings(db,owner)
@@ -124,9 +196,9 @@ def view(db,owner,period):
         WHERE x.owner=? AND v.period=(SELECT max(period) FROM envelope_version WHERE envelope=x.id AND period<=?)
         AND x.starts<? AND (x.ends IS NULL OR x.ends>=?) ORDER BY a.name,c.name""",(period,owner,period,end.isoformat(),start.isoformat())):
         lo=max(start.isoformat(),r["starts"])
-        amounts=db.execute("""SELECT e.amount FROM bank_entry e JOIN bank_batch b ON b.id=e.batch
+        amounts=db.execute("""SELECT e.amount FROM bank_entry e JOIN bank_envelope_assignment be ON be.entry=e.id JOIN bank_batch b ON b.id=e.batch
             JOIN manual_account a ON a.id=b.account WHERE a.owner=? AND a.id=? AND b.state='active'
-            AND e.expense_category=? AND e.booked>=? AND e.booked<? AND (a.tracking_start='' OR e.booked>=a.tracking_start)
+            AND be.envelope=? AND e.booked>=? AND e.booked<? AND (a.tracking_start='' OR e.booked>=a.tracking_start)
             AND (? IS NULL OR e.booked<=?) AND e.category IN ('Dépense fixe','Dépense variable','Prélèvement','Frais')
             AND NOT EXISTS(SELECT 1 FROM declared_expense WHERE entry=e.id)
             AND NOT EXISTS(SELECT 1 FROM paid WHERE entry=e.id)

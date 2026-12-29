@@ -72,7 +72,7 @@ def export(db,owner,form):
         linked=db.execute("SELECT item FROM paid WHERE entry=? UNION SELECT item FROM partial_payment WHERE entry=?",(r["id"],r["id"])).fetchone()
         add(ops,r["id"],r["booked"],r["account"],r["name"],r["currency"],Decimal(r["amount"]),r["label"],r["category"],cats.get(r["expense_category"]),r["batch"],declared[0] if declared else None,linked[0] if linked else None,r["category"].split("#",1)[1] if r["category"].startswith("Interne #") else None)
     dec=sheet("Déclarations",["ID","Date","ID enveloppe","ID compte","Devise","Montant dépense","Libellé","ID opération liée","Déjà inclus dans solde"])
-    for r in db.execute("""SELECT d.*,x.account,a.currency FROM declared_expense d JOIN expense_envelope x ON x.id=d.envelope JOIN manual_account a ON a.id=x.account WHERE x.owner=? AND d.booked BETWEEN ? AND ? ORDER BY d.booked""",(owner,lo,hi)):
+    for r in db.execute("""SELECT d.*,x.account,a.currency FROM declared_expense d JOIN manual_account a ON a.id=d.account WHERE a.owner=? AND d.booked BETWEEN ? AND ? ORDER BY d.booked""",(owner,lo,hi)):
         add(dec,r["id"],r["booked"],r["envelope"],r["account"],r["currency"],Decimal(r["amount"]),r["label"],r["entry"],bool(r["included_in_balance"]))
     rep=sheet("Remboursements",["ID","Date","ID dette ou créance","Type","ID compte","Devise","Montant","Déjà inclus","ID opération liée","Commentaire"])
     for r in db.execute("""SELECT r.*,d.kind,d.currency FROM debt_repayment r JOIN manual_account d ON d.id=r.debt WHERE d.owner=? AND r.booked BETWEEN ? AND ? ORDER BY r.booked""",(owner,lo,hi)):

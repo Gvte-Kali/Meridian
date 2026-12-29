@@ -145,7 +145,7 @@ def overview(db, owner):
         pending=Decimal(0)
         if row["kind"] not in NON_CASH:
             pending=sum((Decimal(d[0]) for d in db.execute("""SELECT d.amount FROM declared_expense d
-                JOIN expense_envelope x ON x.id=d.envelope WHERE x.owner=? AND x.account=?
+                JOIN manual_account a ON a.id=d.account WHERE a.owner=? AND d.account=?
                 AND d.entry IS NULL AND d.included_in_balance=0 AND (d.booked>? OR d.after_mark=?) AND d.booked<=?""",
                 (owner,row["id"],latest["valued"],latest["id"],date.today().isoformat()))),Decimal(0))
         if row["kind"] not in NON_CASH:
